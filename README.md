@@ -21,3 +21,13 @@ Versão V1 do LUZACODE para aprender, escrever, testar e guardar projetos.
 - Atalhos de teclado acordados para guardar, duplicar, criar ficheiros/pastas, limpar com confirmação, formatar, executar, controlar os números de linhas e mostrar/ocultar a barra lateral.
 - Novo separador no Manual: **Manual de atalhos do LUZACODE**, com explicações sobre os 15 atalhos e a diferença entre operar sobre código e sobre ficheiros.
 - Esta continua a ser a **Versão 1 (V1)** do LUZACODE; não é a V2.
+
+
+## Pré-visualização de recursos no LUZACODE V1
+- Mantém a execução de HTML, CSS e JavaScript na pré-visualização.
+- Resolve caminhos relativos para estilos, imagens, ícones, fontes, áudio e vídeo importados; CSS local e `@import` local são incorporados à pré-visualização.
+- Disponibiliza ficheiros locais de texto/JSON a chamadas `fetch("ficheiro.json")` feitas a partir da página pré-visualizada.
+- Permite pré-visualizar directamente imagens, fontes, áudio, vídeo, SVG, JSON, Markdown, CSV/TSV e outros textos.
+- Permite navegar entre páginas HTML do mesmo projecto através de links relativos.
+- Apenas o primeiro projecto criado recebe os ficheiros de demonstração `index.html`, `scripts.js` e `style.css`; projectos seguintes começam vazios.
+- Limitação: um Service Worker e a instalação PWA precisam de uma origem HTTP(S) segura; essas funções devem ser verificadas no site servido/publicado, e não no iframe isolado de pré-visualização.

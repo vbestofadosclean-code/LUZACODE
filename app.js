@@ -1563,6 +1563,8 @@ const challenges=[
 {id:6,title:"Lista interativa",lang:"JavaScript",level:"Difícil",className:"hard",goal:"Crie um campo de texto e um botão que adicionem novos itens a uma lista.",steps:["Crie input, button e ul.","Leia o valor do input.","Crie um li.","Adicione o li à lista.","Limpe o input."],tip:"Use document.createElement e appendChild."}];
 
 let projects=JSON.parse(localStorage.getItem("luzacode_projects_v1")||localStorage.getItem("luzacode_projects_v3")||"[]");
+let starterProjectAlreadyCreated=projects.length>0||localStorage.getItem("luzacode_starter_project_created_v1")==="1";
+let starterTemplateDraftUsed=starterProjectAlreadyCreated;
 let currentProjectId=null;
 let editorProject=null;
 let activeFileId=null;
@@ -1670,11 +1672,12 @@ async function loadCloudData(){
     projects=[];
     psSnap.forEach(doc=>{
       const x=doc.data();
-      projects.push(normalizeProject({id:doc.id,name:x.name,lang:x.language||"html",code:x.code||"",files:x.files||[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString()}));
+      projects.push(normalizeProject({id:doc.id,name:x.name,lang:x.language||"html",code:x.code||"",files:Array.isArray(x.files)?x.files:undefined,folders:Array.isArray(x.folders)?x.folders:[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString()}));
     });
     localStorage.setItem("luzacode_course_progress",JSON.stringify(courseProgress));
     localStorage.setItem("luzacode_completed_challenges",JSON.stringify(completedChallenges));
     localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects));
+    if(projects.length){starterProjectAlreadyCreated=true;starterTemplateDraftUsed=true;localStorage.setItem("luzacode_starter_project_created_v1","1");}
     renderProjects();renderCourses();renderChallenges();
   }catch(error){
     console.error("Erro ao carregar dados do Firebase:",error);
@@ -1812,9 +1815,15 @@ function normalizeProject(project){
       mimeType:String(file.mimeType||"application/octet-stream"),
       order:Number.isFinite(file.order)?file.order:i
     })).filter(file=>file.name);
-  }else{
+  }else if(Array.isArray(project?.files)){
+    // Uma lista vazia é um projeto intencionalmente vazio; não criar ficheiros automaticamente.
+    p.files=[];
+  }else if(String(p.code||"")){
+    // Compatibilidade com projetos antigos que guardavam apenas o campo "code".
     const filename=p.lang==="javascript"?"script.js":"index.html";
     p.files=[{id:createNodeId("file"),name:filename,parentId:null,content:String(p.code||defaultCode),order:0}];
+  }else{
+    p.files=[];
   }
   p.files.forEach(file=>{if(file.parentId&&!folderIds.has(file.parentId)) file.parentId=null;});
   const primary=getPrimaryFile(p);
@@ -2158,24 +2167,28 @@ function makeDefaultProject(){
   const cssId=createNodeId("file");
   const jsId=createNodeId("file");
   const files=[
-    {id:indexId,name:"index.html",parentId:null,order:0,content:`<!DOCTYPE html>\n<html lang="pt">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>Meu projeto</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Olá, LUZACODE!</h1>\n  <p>Edite os arquivos do projeto e execute para ver o resultado.</p>\n  <button id="btnSaudar">Clique aqui</button>\n  <script src="script.js"></script>\n</body>\n</html>`},
+    {id:indexId,name:"index.html",parentId:null,order:0,content:`<!DOCTYPE html>\n<html lang="pt">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>Meu projeto</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Olá, LUZACODE!</h1>\n  <p>Edite os arquivos do projeto e execute para ver o resultado.</p>\n  <button id="btnSaudar">Clique aqui</button>\n  <script src="scripts.js"></script>\n</body>\n</html>`},
     {id:cssId,name:"style.css",parentId:null,order:1,content:`body {\n  font-family: Arial, sans-serif;\n  padding: 40px;\n}\n\nh1 {\n  color: #4f46e5;\n}\n\nbutton {\n  padding: 10px 15px;\n  cursor: pointer;\n}`},
-    {id:jsId,name:"script.js",parentId:null,order:2,content:`const botao = document.getElementById("btnSaudar");\n\nbotao.addEventListener("click", () => {\n  console.log("Botão clicado.");\n  alert("Você executou JavaScript!");\n});`}
+    {id:jsId,name:"scripts.js",parentId:null,order:2,content:`const botao = document.getElementById("btnSaudar");\n\nbotao?.addEventListener("click", () => {\n  console.log("Botão clicado.");\n  alert("Você executou JavaScript!");\n});`}
   ];
   return {id:null,name:"Meu projeto",lang:"html",code:files[0].content,files,folders:[],favorite:false,updated:new Date().toISOString(),created:new Date().toISOString()};
 }
 
-function resetEditor(){
+function makeEmptyProject(){
+  const now=new Date().toISOString();
+  return {id:null,name:"Meu projeto",lang:"html",code:"",files:[],folders:[],favorite:false,updated:now,created:now};
+}
+function resetEditor(withStarter=false){
   currentProjectId=null;
-  editorProject=makeDefaultProject();
-  activeFileId=String(editorProject.files[0].id);
+  editorProject=withStarter?makeDefaultProject():makeEmptyProject();
+  activeFileId=String(editorProject.files[0]?.id||"")||null;
   selectedFolderId=null;
-  window.openFileIds=[activeFileId];
+  window.openFileIds=activeFileId?[String(activeFileId)]:[];
   editorDirty=false;
   $("#projectName").value="Meu projeto";
   $("#language").value="html";
   $("#codeEditor").readOnly=false;
-  $("#codeEditor").value=editorProject.files[0].content;
+  $("#codeEditor").value=editorProject.files[0]?.content||"";
   $("#codeEditor").setAttribute("aria-label","Editor de código");
   updateLines();
   renderFileSystem();
@@ -2190,11 +2203,14 @@ function ensureEditorProject(){
   if(!editorProject){resetEditor();}
   editorProject=normalizeProject(editorProject);
   if(!activeFileId||!getFileById(activeFileId)) activeFileId=String(editorProject.files[0]?.id||"");
-  window.openFileIds=Array.isArray(window.openFileIds)&&window.openFileIds.length?window.openFileIds.map(String):[String(activeFileId)];
+  window.openFileIds=Array.isArray(window.openFileIds)&&window.openFileIds.length?window.openFileIds.map(String):(activeFileId?[String(activeFileId)]:[]);
 }
 
 function newProject(){
-  resetEditor(); showPage("write"); $("#codeEditor").focus(); toast("Novo projeto criado.");
+  const withStarter=!starterProjectAlreadyCreated&&!starterTemplateDraftUsed&&projects.length===0;
+  resetEditor(withStarter);
+  if(withStarter) starterTemplateDraftUsed=true;
+  showPage("write"); $("#codeEditor").focus(); toast(withStarter?"Primeiro projeto criado com arquivos de teste.":"Novo projeto vazio criado.");
 }
 $("#newBtn").onclick=newProject;
 $("#newProjectFromPage").onclick=newProject;
@@ -2223,7 +2239,12 @@ function createFile(){
   if(ext==="html") content='<!DOCTYPE html>\n<html lang="pt">\n<head>\n  <meta charset="UTF-8">\n  <title>Novo arquivo</title>\n</head>\n<body>\n\n</body>\n</html>';
   else if(ext==="css") content='body {\n  margin: 0;\n}\n';
   else if(["js","mjs","cjs","jsx","ts","tsx"].includes(ext)) content='// Novo arquivo JavaScript\n';
-  else if(ext==="json") content='{}';
+  else if(ext==="json"||ext==="webmanifest") content=ext==="webmanifest"?JSON.stringify({name:"Meu site",short_name:"Site",start_url:"./",display:"standalone",icons:[]},null,2):'{}';
+  else if(["md","markdown"].includes(ext)) content="# Novo documento\n\nEscreva aqui a documentação do projeto.\n";
+  else if(ext==="xml") content='<?xml version="1.0" encoding="UTF-8"?>\n<root>\n</root>\n';
+  else if(ext==="svg") content='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" role="img" aria-label="Imagem de exemplo"><rect width="320" height="120" rx="16" fill="#4f46e5"/><text x="160" y="68" text-anchor="middle" font-family="Arial" font-size="24" fill="white">LUZACODE</text></svg>';
+  const binaryAssetExtensions=new Set(["png","jpg","jpeg","gif","webp","avif","ico","bmp","woff","woff2","ttf","otf","mp3","wav","ogg","m4a","aac","mp4","webm","mov","ogv"]);
+  if(binaryAssetExtensions.has(ext)) return toast(`Para criar um ficheiro ${ext.toUpperCase()} válido, utilize Importar e selecione um ficheiro real do computador.`);
   const file={id:createNodeId("file"),name,parentId:folderId,content,order:Date.now()};
   editorProject.files.push(file);
   if(folderId) expandFolderPath(folderId);
@@ -2353,7 +2374,7 @@ $("#newFileBtn").onclick=createFile;
 $("#newFolderBtn").onclick=createFolder;
 $("#importFilesBtn").onclick=()=>{pendingImportFolderId=undefined;$("#importFilesInput").click();};
 
-const textFileExtensions=new Set(["txt","html","htm","css","js","mjs","cjs","jsx","ts","tsx","json","py","md","markdown","xml","csv","svg","sql","yml","yaml","ini","conf","log","sh","bash","bat","cmd","ps1","php","java","c","h","cpp","hpp","cs","go","rs","rb","pl","swift","kt","dart","vue","svelte","tex","tsv","properties","toml","env","gitignore","lock","r","ipynb","gradle","makefile","dockerfile","graphql","gql","astro","less","scss","sass"]);
+const textFileExtensions=new Set(["txt","html","htm","css","js","mjs","cjs","jsx","ts","tsx","json","py","md","markdown","xml","csv","svg","sql","yml","yaml","ini","conf","log","sh","bash","bat","cmd","ps1","php","java","c","h","cpp","hpp","cs","go","rs","rb","pl","swift","kt","dart","vue","svelte","tex","tsv","properties","toml","env","gitignore","lock","webmanifest","r","ipynb","gradle","makefile","dockerfile","graphql","gql","astro","less","scss","sass"]);
 function bytesToBase64(bytes){
   let binary="";
   const chunkSize=0x8000;
@@ -2393,7 +2414,8 @@ async function importSelectedFiles(fileList){
     try{
       const bytes=new Uint8Array(await picked.arrayBuffer());
       const ext=getFileExtension(picked.name);
-      const isText=(picked.type||"").startsWith("text/")||textFileExtensions.has(ext)||["application/json","application/javascript","application/xml","application/x-sh","application/sql"].includes((picked.type||"").toLowerCase());
+      const isSpecialTextName=/^(?:\.env\.example|\.gitignore|\.gitattributes|\.editorconfig|\.npmrc|\.nvmrc)$/i.test(picked.name||"");
+      const isText=isSpecialTextName||(picked.type||"").startsWith("text/")||textFileExtensions.has(ext)||["application/json","application/javascript","application/xml","application/x-sh","application/sql"].includes((picked.type||"").toLowerCase());
       const content=isText?new TextDecoder("utf-8").decode(bytes):bytesToBase64(bytes);
       const binary=!isText,mimeType=picked.type||"application/octet-stream";
       const cleanName=cleanNodeName(picked.name)||"ficheiro-importado.txt";
@@ -2777,93 +2799,289 @@ function validateChallenge(code, lang, challengeId){
   }
 }
 
-function normalizeAssetReference(value){
-  return String(value||"").split("#")[0].split("?")[0].trim().replace(/^\.\//,"").replace(/^\//,"");
+function normalizeAssetReference(value,baseFilePath=""){
+  let raw=String(value||"").trim();
+  if(!raw||raw.startsWith("#")||/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw)) return null;
+  raw=raw.split("#")[0].split("?")[0].replace(/\\/g,"/");
+  try{raw=decodeURIComponent(raw);}catch{}
+  const absolute=raw.startsWith("/");
+  const parts=absolute?[]:(baseFilePath?String(baseFilePath).split("/").slice(0,-1):[]);
+  raw.split("/").forEach(part=>{
+    if(!part||part===".") return;
+    if(part===".."){if(parts.length)parts.pop();return;}
+    parts.push(part);
+  });
+  return parts.join("/");
 }
-
-function findAssetFile(files,reference){
-  const target=normalizeAssetReference(reference);
-  if(!target) return null;
-  const exact=files.find(file=>normalizeAssetReference(getNodePath(file))===target);
+function previewMimeType(file){
+  if(file?.mimeType&&file.mimeType!=="application/octet-stream") return file.mimeType;
+  const ext=getFileExtension(file?.name);
+  const types={
+    html:"text/html",htm:"text/html",css:"text/css",js:"text/javascript",mjs:"text/javascript",cjs:"text/javascript",
+    json:"application/json",webmanifest:"application/manifest+json",xml:"application/xml",csv:"text/csv",txt:"text/plain",md:"text/markdown",markdown:"text/markdown",
+    svg:"image/svg+xml",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",avif:"image/avif",ico:"image/x-icon",bmp:"image/bmp",
+    mp3:"audio/mpeg",wav:"audio/wav",ogg:"audio/ogg",m4a:"audio/mp4",aac:"audio/aac",mp4:"video/mp4",webm:"video/webm",mov:"video/quicktime",ogv:"video/ogg",
+    woff:"font/woff",woff2:"font/woff2",ttf:"font/ttf",otf:"font/otf",pdf:"application/pdf"
+  };
+  return types[ext]||"application/octet-stream";
+}
+function resolveProjectFile(project,reference,fromFile){
+  const fromPath=fromFile?projectNodePath(project,fromFile):"";
+  const target=normalizeAssetReference(reference,fromPath);
+  if(target===null) return null;
+  const files=project?.files||[];
+  const exact=files.find(file=>projectNodePath(project,file)===target);
   if(exact) return exact;
-  return files.find(file=>file.name===target.split("/").pop())||null;
+  // Keep compatibility with earlier V1 projects that referenced assets by basename.
+  const basename=target.split("/").pop();
+  return files.find(file=>file.name===basename)||null;
 }
-
-function composeProjectHtml(project){
-  const htmlFile=getPrimaryFile(project);
-  if(!htmlFile) return null;
-  let html=htmlFile.content||"";
-  const cssFiles=(project.files||[]).filter(file=>getFileExtension(file.name)==="css");
-  const jsFiles=(project.files||[]).filter(file=>["js","mjs","cjs"].includes(getFileExtension(file.name)));
+function fileToDataUrl(file){
+  if(!file) return "";
+  const mime=previewMimeType(file);
+  const encoded=file.binary?String(file.content||""):bytesToBase64(new TextEncoder().encode(String(file.content||"")));
+  return `data:${mime};base64,${encoded}`;
+}
+function rewriteCssAssetPaths(project,css,sourceFile,stack=new Set()){
+  let output=String(css||"");
+  const currentKey=sourceFile?String(sourceFile.id):"inline";
+  const nextStack=new Set(stack);nextStack.add(currentKey);
+  // Inline local @import files, preserving optional media conditions and avoiding circular imports.
+  output=output.replace(/@import\s+(?:url\(\s*)?(['"]?)([^'"\s)]+)\1\s*\)?\s*([^;]*);/gi,(whole,quote,reference,media)=>{
+    const imported=resolveProjectFile(project,reference,sourceFile);
+    if(!imported||getFileExtension(imported.name)!=="css"||imported.binary||nextStack.has(String(imported.id))) return whole;
+    const nested=rewriteCssAssetPaths(project,imported.content,imported,nextStack);
+    return media&&media.trim()?`@media ${media.trim()}{\n${nested}\n}`:nested;
+  });
+  output=output.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi,(whole,quote,reference)=>{
+    const value=String(reference||"").trim();
+    if(!value||/^(?:data:|blob:|https?:|\/\/|#)/i.test(value)) return whole;
+    const asset=resolveProjectFile(project,value,sourceFile);
+    return asset?`url(${fileToDataUrl(asset)})`:whole;
+  });
+  return output;
+}
+function rewriteSrcset(project,value,sourceFile){
+  const raw=String(value||"");
+  if(/(?:^|,)\s*data:/i.test(raw)) return raw;
+  return raw.split(",").map(candidate=>{
+    const parts=candidate.trim().split(/\s+/);
+    if(!parts[0]) return candidate;
+    const asset=resolveProjectFile(project,parts[0],sourceFile);
+    if(asset) parts[0]=fileToDataUrl(asset);
+    return parts.join(" ");
+  }).join(", ");
+}
+function previewAssetPayload(project){
+  const payload={};
+  (project?.files||[]).forEach(file=>{
+    const path=projectNodePath(project,file);
+    payload[path]={content:String(file.content||""),binary:!!file.binary,mimeType:previewMimeType(file),name:file.name};
+  });
+  return payload;
+}
+function makePreviewRuntime(project,pageFile){
+  const payload=JSON.stringify(previewAssetPayload(project)).replace(/</g,"\\u003c");
+  const pagePath=JSON.stringify(pageFile?projectNodePath(project,pageFile):"").replace(/</g,"\\u003c");
+  return `<script data-luzacode-console="1">\n(function(){\n  console.log=(...a)=>parent.postMessage({type:"log",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");\n  console.error=(...a)=>parent.postMessage({type:"error",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");\n  window.addEventListener("error",e=>parent.postMessage({type:"error",data:e.message||"Erro de execução"},"*"));\n  window.addEventListener("unhandledrejection",e=>parent.postMessage({type:"error",data:String(e.reason?.message||e.reason||"Erro assíncrono")},"*"));\n  const files=${payload}; const pagePath=${pagePath};\n  function normalize(ref,base){let raw=String(ref||"").trim().split("#")[0].split("?")[0].replace(/\\\\/g,"/");try{raw=decodeURIComponent(raw)}catch{};const absolute=raw.startsWith("/");const parts=absolute?[]:(base?String(base).split("/").slice(0,-1):[]);raw.split("/").forEach(part=>{if(!part||part===".")return;if(part===".."){if(parts.length)parts.pop();return}parts.push(part)});return parts.join("/")}\n  function localRef(raw){const value=String(raw||"");if(!value||/^(?:[a-z][a-z\\d+.-]*:|\\/\\/|#)/i.test(value))return null;return normalize(value,pagePath)}\n  const nativeFetch=window.fetch?window.fetch.bind(window):null;\n  if(nativeFetch){window.fetch=function(input,init){const raw=typeof input==="string"?input:(input&&input.url)||"";const key=localRef(raw);if(key!==null){const file=files[key];if(!file){if(/^\\/?api\\//i.test(String(raw).replace(/^\\//,"")))return nativeFetch(input,init);return Promise.resolve(new Response("Ficheiro do projeto não encontrado: "+key,{status:404,headers:{"Content-Type":"text/plain;charset=utf-8"}}))}const method=String(init?.method||(input&&input.method)||"GET").toUpperCase();if(method!=="GET"&&method!=="HEAD")return Promise.resolve(new Response("A pré-visualização não fornece um servidor de API para este ficheiro.",{status:405,headers:{"Content-Type":"text/plain;charset=utf-8"}}));let body;if(file.binary){const bin=atob(file.content||"");const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);body=method==="HEAD"?null:bytes}else body=method==="HEAD"?null:file.content;return Promise.resolve(new Response(body,{status:200,headers:{"Content-Type":file.mimeType||"text/plain"}}))}return nativeFetch(input,init)}}\n  document.addEventListener("click",function(event){const anchor=event.target&&event.target.closest?event.target.closest("a[href]"):null;if(!anchor||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||anchor.target&&anchor.target!=="_self")return;const href=anchor.getAttribute("href")||"";if(!/\\.html?(?:[?#]|$)/i.test(href)||/^(?:[a-z][a-z\\d+.-]*:|\\/\\/|#)/i.test(href))return;const target=normalize(href,pagePath);if(files[target]){event.preventDefault();parent.postMessage({type:"luzacode-navigate",path:target},"*")}});\n  try{Object.defineProperty(navigator,"serviceWorker",{configurable:true,value:{register:()=>Promise.reject(new Error("Service Workers precisam de uma origem HTTP(S) segura; utilize a pré-visualização publicada para testar esta função."))}})}catch{}\n})();\n</script>`;
+}
+function ensureHtmlDocument(html){
+  const source=String(html||"");
+  if(/<html\b/i.test(source)) return source;
+  return `<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${source}</body></html>`;
+}
+function injectPreviewRuntime(html,project,pageFile){
+  const runtime=makePreviewRuntime(project,pageFile);
+  if(/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i,match=>match+runtime);
+  if(/<html\b[^>]*>/i.test(html)) return html.replace(/<html\b[^>]*>/i,match=>match+`<head>${runtime}</head>`);
+  return runtime+html;
+}
+function composeProjectHtml(project,requestedHtmlFile=null){
+  const htmlFile=requestedHtmlFile||getPrimaryFile(project);
+  if(!htmlFile||htmlFile.binary||!(["html","htm"].includes(getFileExtension(htmlFile.name)))) return null;
+  let html=ensureHtmlDocument(htmlFile.content||"");
+  const cssFiles=(project.files||[]).filter(file=>getFileExtension(file.name)==="css"&&!file.binary);
+  const jsFiles=(project.files||[]).filter(file=>["js","mjs","cjs"].includes(getFileExtension(file.name))&&!file.binary&&!/^(?:service-worker|serviceworker|sw)\.js$/i.test(file.name));
   const usedCss=new Set(), usedJs=new Set();
 
-  html=html.replace(/<link\b([^>]*?)\bhref\s*=\s*["']([^"']+)["']([^>]*)>/gi,(tag,a,href,b)=>{
-    const file=findAssetFile(cssFiles,href);
-    if(!file) return tag;
-    usedCss.add(String(file.id));
-    return `<style data-luzacode-file="${escapeHtml(getNodePath(file))}">\n${String(file.content||"").replace(/<\/style>/gi,"<\\/style>")}\n</style>`;
+  html=html.replace(/<link\b([^>]*)>/gi,(tag,attrs)=>{
+    const hrefMatch=attrs.match(/\bhref\s*=\s*(["'])(.*?)\1/i);
+    if(!hrefMatch) return tag;
+    const href=hrefMatch[2];
+    const relMatch=attrs.match(/\brel\s*=\s*(["'])(.*?)\1/i);
+    const rel=(relMatch?.[2]||"").toLowerCase();
+    const local=resolveProjectFile(project,href,htmlFile);
+    if(local&&getFileExtension(local.name)==="css"&&(rel.includes("stylesheet")||!rel)){
+      usedCss.add(String(local.id));
+      const css=rewriteCssAssetPaths(project,local.content,local).replace(/<\/style/gi,"<\\/style");
+      const media=attrs.match(/\bmedia\s*=\s*(["'])(.*?)\1/i)?.[2];
+      return `<style data-luzacode-file="${escapeHtml(projectNodePath(project,local))}"${media?` media="${escapeHtml(media)}"`:""}>\n${css}\n</style>`;
+    }
+    if(local&&!(["html","htm"].includes(getFileExtension(local.name)))){
+      const data=fileToDataUrl(local);
+      return tag.replace(hrefMatch[0],`href="${data}"`);
+    }
+    return tag;
   });
 
-  html=html.replace(/<script\b([^>]*?)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>\s*<\/script>/gi,(tag,a,src,b)=>{
-    const file=findAssetFile(jsFiles,src);
-    if(!file) return tag;
+  html=html.replace(/<script\b([^>]*?)\bsrc\s*=\s*(["'])(.*?)\2([^>]*)>\s*<\/script>/gi,(tag,a,quote,src,b)=>{
+    const file=resolveProjectFile(project,src,htmlFile);
+    if(!file||!jsFiles.some(item=>String(item.id)===String(file.id))) return tag;
     usedJs.add(String(file.id));
     const attrs=`${a} ${b}`.trim();
-    const content=String(file.content||"").replace(/<\/script>/gi,"<\\/script>");
-    return `<script${attrs?` ${attrs}`:""} data-luzacode-file="${escapeHtml(getNodePath(file))}">\n${content}\n</script>`;
+    const content=String(file.content||"").replace(/<\/script/gi,"<\\/script");
+    return `<script${attrs?` ${attrs}`:""} data-luzacode-file="${escapeHtml(projectNodePath(project,file))}">\n${content}\n</script>`;
   });
 
+  // Rewrite assets referenced from HTML attributes (images, audio, video, icons and fonts).
+  html=html.replace(/\b(src|poster|xlink:href)\s*=\s*(["'])(.*?)\2/gi,(whole,attribute,quote,value)=>{
+    const local=resolveProjectFile(project,value,htmlFile);
+    if(!local||["html","htm","css","js","mjs","cjs"].includes(getFileExtension(local.name))) return whole;
+    return `${attribute}=${quote}${fileToDataUrl(local)}${quote}`;
+  });
+  html=html.replace(/\bsrcset\s*=\s*(["'])(.*?)\1/gi,(whole,quote,value)=>`srcset=${quote}${rewriteSrcset(project,value,htmlFile)}${quote}`);
+  html=html.replace(/\bstyle\s*=\s*(["'])([\s\S]*?)\1/gi,(whole,quote,value)=>`style=${quote}${rewriteCssAssetPaths(project,value,htmlFile)}${quote}`);
+  html=html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi,(whole,attrs,css)=>`<style${attrs}>${rewriteCssAssetPaths(project,css,htmlFile).replace(/<\/style/gi,"<\\/style")}</style>`);
+
   const unusedCss=cssFiles.filter(file=>!usedCss.has(String(file.id)));
-  const unusedJs=jsFiles.filter(file=>!usedJs.has(String(file.id)));
   if(unusedCss.length){
-    const css=`\n<style data-luzacode-assets>\n${unusedCss.map(file=>String(file.content||"").replace(/<\/style>/gi,"<\\/style>")).join("\n")}\n</style>\n`;
-    if(/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,css+"</head>");
-    else html=css+html;
+    const css=unusedCss.map(file=>rewriteCssAssetPaths(project,file.content,file).replace(/<\/style/gi,"<\\/style")).join("\n");
+    if(/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,`<style data-luzacode-assets>\n${css}\n</style></head>`);
+    else html=`<style data-luzacode-assets>\n${css}\n</style>${html}`;
   }
+  const unusedJs=jsFiles.filter(file=>!usedJs.has(String(file.id)));
   if(unusedJs.length){
-    const js=`\n<script data-luzacode-assets>\n${unusedJs.map(file=>String(file.content||"").replace(/<\/script>/gi,"<\\/script>")).join("\n")}\n</script>\n`;
-    if(/<\/body>/i.test(html)) html=html.replace(/<\/body>/i,js+"</body>");
-    else html+=js;
+    const js=unusedJs.map(file=>`\n/* ${projectNodePath(project,file).replace(/\*\//g,"* / ")} */\n${String(file.content||"").replace(/<\/script/gi,"<\\/script")}`).join("\n");
+    if(/<\/body>/i.test(html)) html=html.replace(/<\/body>/i,`<script data-luzacode-assets>\n${js}\n</script></body>`);
+    else html+=`<script data-luzacode-assets>\n${js}\n</script>`;
   }
-
-  return html.replace(/<script([^>]*)>/gi,(open,attrs)=>open.includes("data-luzacode-console")?open:`<script${attrs} data-luzacode-console="1">console.log=(...a)=>parent.postMessage({type:"log",data:a.map(String).join(" ")},"*");console.error=(...a)=>parent.postMessage({type:"error",data:a.map(String).join(" ")},"*");`);
+  html=injectPreviewRuntime(html,project,htmlFile);
+  // Route links to other project HTML files through the preview instead of navigating to the editor URL.
+  return html.replace(/<script([^>]*)>/gi,(open,attrs)=>open.includes("data-luzacode-console")?open:`<script${attrs} data-luzacode-console="1">console.log=(...a)=>parent.postMessage({type:"log",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");console.error=(...a)=>parent.postMessage({type:"error",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");`);
 }
-
-function runJavaScriptInPreview(code){
-  const safe=String(code||"").replace(/<\/script>/gi,"<\\/script>");
-  $("#preview").srcdoc=`<!doctype html><html><body style="font-family:Arial;padding:20px"><script data-luzacode-console="1">
-    console.log=(...a)=>parent.postMessage({type:"log",data:a.map(String).join(" ")},"*");
-    console.error=(...a)=>parent.postMessage({type:"error",data:a.map(String).join(" ")},"*");
-    try{${safe}}catch(e){parent.postMessage({type:"error",data:e.message},"*")}
-    <\/script></body></html>`;
+function runJavaScriptInPreview(code,project,activeFile){
+  const safe=String(code||"").replace(/<\/script/gi,"<\\/script");
+  const pageFile=activeFile||getPrimaryFile(project);
+  const runtime=makePreviewRuntime(project,pageFile);
+  const html=`<!doctype html><html><head><meta charset="utf-8">${runtime}</head><body style="font-family:Arial;padding:20px"><script data-luzacode-console="1">try{${safe}}catch(e){parent.postMessage({type:"error",data:e.message},"*")}</script></body></html>`;
+  $("#preview").srcdoc=html;
 }
-
-function runCode(){
+function renderTextPreview(file,title=file?.name||"Ficheiro"){
+  const ext=getFileExtension(file?.name);
+  let body="";
+  if(["json","webmanifest"].includes(ext)){
+    let display=String(file.content||"");
+    try{display=JSON.stringify(JSON.parse(display),null,2)}catch{}
+    body=`<pre class="source-preview">${escapeHtml(display)}</pre>`;
+    if(ext==="webmanifest") body+=`<p class="preview-note">O manifesto foi apresentado. A instalação PWA deve ser testada num site publicado através de HTTP(S); a pré-visualização isolada não pode instalar a aplicação.</p>`;
+  }else if(["md","markdown"].includes(ext)){
+    body=`<article class="markdown-preview">${renderMarkdownPreview(file.content||"")}</article>`;
+  }else if(ext==="csv"||ext==="tsv"){
+    body=renderCsvPreview(file.content||"",ext==="tsv"?"\t":",");
+  }else{
+    body=`<pre class="source-preview">${escapeHtml(String(file.content||""))}</pre>`;
+  }
+  $("#preview").srcdoc=`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px/1.55 system-ui,Arial,sans-serif;padding:24px;color:#1f2937;background:#fff}h1,h2,h3{line-height:1.25}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f6;padding:16px;border-radius:8px;overflow:auto}code{font-family:ui-monospace,monospace}.markdown-preview img{max-width:100%}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #d1d5db;padding:8px;text-align:left;}th{background:#f3f4f6}.preview-note{border-left:3px solid #d97706;background:#fffbeb;padding:10px 12px}</style><title>${escapeHtml(title)}</title></head><body>${body}</body></html>`;
+}
+function renderMarkdownPreview(markdown){
+  const source=String(markdown||"");
+  const codeBlocks=[];
+  let text=escapeHtml(source).replace(/```([^\n]*)\n([\s\S]*?)```/g,(_,language,code)=>{const token=`@@LUZCODE${codeBlocks.length}@@`;codeBlocks.push(`<pre><code>${code}</code></pre>`);return token;});
+  const inline=value=>String(value).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  const lines=text.split(/\r?\n/);let html="",paragraph=[],listType=null;
+  const closeList=()=>{if(listType){html+=`</${listType}>`;listType=null;}};
+  const flushParagraph=()=>{if(paragraph.length){html+=`<p>${inline(paragraph.join(" "))}</p>`;paragraph=[];}};
+  for(const line of lines){
+    const codeToken=line.match(/^@@LUZCODE(\d+)@@$/);
+    if(codeToken){flushParagraph();closeList();html+=codeBlocks[Number(codeToken[1])]||"";continue;}
+    if(!line.trim()){flushParagraph();closeList();continue;}
+    const heading=line.match(/^(#{1,6})\s+(.+)$/);
+    if(heading){flushParagraph();closeList();const level=heading[1].length;html+=`<h${level}>${inline(heading[2])}</h${level}>`;continue;}
+    if(/^\s*([-*])\s+/.test(line)){flushParagraph();if(listType!=="ul"){closeList();html+="<ul>";listType="ul";}html+=`<li>${inline(line.replace(/^\s*[-*]\s+/,""))}</li>`;continue;}
+    if(/^\s*\d+[.)]\s+/.test(line)){flushParagraph();if(listType!=="ol"){closeList();html+="<ol>";listType="ol";}html+=`<li>${inline(line.replace(/^\s*\d+[.)]\s+/,""))}</li>`;continue;}
+    if(/^\s*---+\s*$/.test(line)){flushParagraph();closeList();html+="<hr>";continue;}
+    closeList();paragraph.push(line);
+  }
+  flushParagraph();closeList();
+  return html.replace(/@@LUZCODE(\d+)@@/g,(_,i)=>codeBlocks[Number(i)]||"");
+}
+function parseCsvRows(text,delimiter=","){
+  const rows=[];let row=[],field="",quoted=false;const source=String(text||"");
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='"'&&quoted&&source[i+1]==='"'){field+='"';i++;}
+    else if(ch==='"'){quoted=!quoted;}
+    else if(ch===delimiter&&!quoted){row.push(field);field="";}
+    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(field);if(row.some(v=>v!=="")||field!=="")rows.push(row);row=[];field="";}
+    else field+=ch;
+  }
+  row.push(field);if(row.some(v=>v!==""))rows.push(row);
+  return rows;
+}
+function renderCsvPreview(text,delimiter){
+  const rows=parseCsvRows(text,delimiter).slice(0,501);
+  if(!rows.length)return '<p>Este ficheiro CSV ainda não contém dados.</p>';
+  const [head,...data]=rows;return `<p>Pré-visualização de dados (${rows.length}${rows.length===501?" ou mais":""} linhas)</p><div style="overflow:auto"><table><thead><tr>${head.map(value=>`<th>${escapeHtml(value)}</th>`).join("")}</tr></thead><tbody>${data.map(row=>`<tr>${head.map((_,i)=>`<td>${escapeHtml(row[i]||"")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function showMediaPreview(file){
+  const url=fileToDataUrl(file),ext=getFileExtension(file.name),mime=previewMimeType(file);
+  let content="";
+  if(mime.startsWith("image/")||ext==="svg") content=`<img alt="${escapeHtml(file.name)}" src="${url}" style="display:block;max-width:100%;max-height:85vh;margin:auto;object-fit:contain">`;
+  else if(mime.startsWith("audio/")) content=`<h2>${escapeHtml(file.name)}</h2><audio controls src="${url}" style="width:100%">O navegador não suporta este áudio.</audio>`;
+  else if(mime.startsWith("video/")) content=`<h2>${escapeHtml(file.name)}</h2><video controls src="${url}" style="display:block;max-width:100%;max-height:80vh;margin:auto">O navegador não suporta este vídeo.</video>`;
+  else if(mime.startsWith("font/")) content=`<style>@font-face{font-family:UploadedPreview;src:url("${url}")}</style><h2>${escapeHtml(file.name)}</h2><p style="font:32px UploadedPreview,sans-serif">O rápido castanho salta sobre o cão preguiçoso.</p><p style="font-family:UploadedPreview,sans-serif">1234567890 — ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>`;
+  else content=`<h2>${escapeHtml(file.name)}</h2><p>O ficheiro foi importado e está guardado no projecto. Para o utilizar, referencie-o a partir de uma página HTML ou de uma folha CSS.</p>`;
+  $("#preview").srcdoc=`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px system-ui,Arial;padding:24px;background:#fff;color:#1f2937}</style></head><body>${content}</body></html>`;
+}
+function runCode(previewFileId=null,isRouteNavigation=false){
   ensureEditorProject();
   syncTextareaToActiveFile();
-  const activeFile=getFileById(activeFileId);
-  if(activeFile?.binary){
-    $("#console").textContent="Este ficheiro é binário e não pode ser executado como código de texto. Seleccione um ficheiro HTML, CSS ou JavaScript.";
-    toast("Seleccione um ficheiro de código para executar.");
+  const activeFile=previewFileId?getFileById(previewFileId):getFileById(activeFileId);
+  if(!editorProject.files.length){
+    $("#console").textContent="Este projeto está vazio. Crie ou importe um ficheiro HTML, CSS ou JavaScript para começar a executar.";
+    $("#preview").srcdoc='<!doctype html><html lang="pt"><body style="font:16px Arial;padding:24px;color:#64748b;background:#fff"><h2>Projeto vazio</h2><p>Crie ou importe ficheiros e clique em Executar.</p></body></html>';
     return;
   }
-  const htmlFile=editorProject.files.find(file=>getFileExtension(file.name)==="html"&&!file.binary);
+  if(activeFile?.binary){
+    const mime=previewMimeType(activeFile);
+    if(mime.startsWith("image/")||mime.startsWith("audio/")||mime.startsWith("video/")||mime.startsWith("font/")){
+      $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
+      showMediaPreview(activeFile);return;
+    }
+    $("#console").textContent="Este ficheiro é binário. Pode ser preservado e utilizado como recurso, mas não é código executável.";
+    showMediaPreview(activeFile);return;
+  }
+  const activeExt=getFileExtension(activeFile?.name);
+  const serviceWorkerFile=/^(?:service-worker|serviceworker|sw)\.js$/i.test(activeFile?.name||"");
+  if(serviceWorkerFile){
+    $("#console").textContent="Service Worker detectado. O código é mostrado sem ser executado na página. Para testar registo, cache e funcionamento offline, publique/serva o projeto por HTTP(S) numa origem segura.";
+    renderTextPreview(activeFile,activeFile.name);return;
+  }
+  if(["md","markdown","json","webmanifest","csv","tsv","txt","xml"].includes(activeExt)){
+    $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
+    renderTextPreview(activeFile,activeFile.name);return;
+  }
+  if(activeExt==="svg"){
+    $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
+    showMediaPreview(activeFile);return;
+  }
+  const htmlFile=(activeFile&&["html","htm"].includes(activeExt))?activeFile:((editorProject.files||[]).find(file=>["html","htm"].includes(getFileExtension(file.name))&&!file.binary)||null);
   const activeLang=getFileLanguage(activeFile);
   $("#console").textContent="Executado. As mensagens do console aparecem aqui.";
 
   if(htmlFile){
-    const composed=composeProjectHtml(editorProject)||"";
+    const composed=composeProjectHtml(editorProject,htmlFile)||"";
     $("#preview").srcdoc=composed;
   }else if(activeLang==="javascript"||$("#language").value==="javascript"){
-    runJavaScriptInPreview(activeFile?.content||"");
+    runJavaScriptInPreview(activeFile?.content||"",editorProject,activeFile);
   }else if(activeLang==="css"){
-    const safeCss=String(activeFile?.content||"");
-    $("#preview").srcdoc=`<!doctype html><html><head><style>${safeCss.replace(/<\/style>/gi,"<\\/style>")}</style></head><body><div style="font-family:Arial;padding:20px">Pré-visualização do CSS. Crie um <strong>index.html</strong> para aplicar este estilo ao projeto.</div></body></html>`;
+    const safeCss=rewriteCssAssetPaths(editorProject,String(activeFile?.content||""),activeFile).replace(/<\/style/gi,"<\\/style");
+    $("#preview").srcdoc=`<!doctype html><html><head><meta charset="utf-8"><style>${safeCss}</style></head><body><div style="font-family:Arial;padding:20px">Pré-visualização do CSS. Crie um <strong>index.html</strong> para aplicar este estilo ao projeto.</div></body></html>`;
   }else{
-    $("#preview").srcdoc=`<!doctype html><html><body style="font-family:Arial;padding:20px"><pre>${escapeHtml(activeFile?.content||"")}</pre></body></html>`;
+    renderTextPreview(activeFile,activeFile?.name||"Ficheiro");
   }
 
-  if(activeChallengeId!==null && !completedChallenges.includes(activeChallengeId)){
+  if(!isRouteNavigation&&activeChallengeId!==null && !completedChallenges.includes(activeChallengeId)){
     if(validateChallenge(activeFile?.content||"",$("#language").value,activeChallengeId)){
       completedChallenges.push(activeChallengeId);
       localStorage.setItem("luzacode_completed_challenges",JSON.stringify(completedChallenges));
@@ -2876,11 +3094,17 @@ function runCode(){
     }
   }
 }
-$("#runBtn").onclick=runCode;
-$("#refreshPreview").onclick=runCode;
+$("#runBtn").onclick=()=>runCode();
+$("#refreshPreview").onclick=()=>runCode();
 window.addEventListener("message",e=>{
-  if(!e.data || !e.data.type) return;
-  $("#console").textContent += `\n${e.data.type==="error"?"ERRO: ":""}${e.data.data}`;
+  if(!e.data || !e.data.type || e.source!==$("#preview").contentWindow || e.origin!=="null") return;
+  if(e.data.type==="luzacode-navigate"){
+    const wanted=String(e.data.path||"");
+    const target=(editorProject?.files||[]).find(file=>projectNodePath(editorProject,file)===wanted&&["html","htm"].includes(getFileExtension(file.name)));
+    if(target) runCode(String(target.id),true);
+    return;
+  }
+  if(e.data.type==="log"||e.data.type==="error") $("#console").textContent += `\n${e.data.type==="error"?"ERRO: ":""}${e.data.data}`;
 });
 
 function saveProject(){
@@ -2915,6 +3139,7 @@ function saveProject(){
   if(stored){editorProject=stored;$("#projectName").value=stored.name;}
   editorDirty=false;
   localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects));
+  if(projects.length){starterProjectAlreadyCreated=true;starterTemplateDraftUsed=true;localStorage.setItem("luzacode_starter_project_created_v1","1");}
   renderProjects(); renderFileSystem(); toast("Projeto guardado.");
   syncHistoryBaseline();
   if(currentUser){ syncProjectToCloud(editorProject); }
@@ -2927,7 +3152,7 @@ function openProject(id){
   currentProjectId=editorProject.id;
   activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
   selectedFolderId=null;
-  window.openFileIds=[activeFileId];
+  window.openFileIds=activeFileId?[activeFileId]:[];
   editorDirty=false;
   $("#projectName").value=editorProject.name;
   $("#language").value=editorProject.lang||"html";
@@ -2943,7 +3168,7 @@ function deleteProject(id){
   projects=projects.filter(p=>String(p.id)!==String(id));
   localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects));
   if(currentUser) deleteProjectFromCloud(id);
-  if(String(currentProjectId)===String(id)) resetEditor();
+  if(String(currentProjectId)===String(id)) resetEditor(false);
   renderProjects(); toast("Projeto apagado.");
 }
 function toggleFavorite(id){
@@ -3324,7 +3549,7 @@ $("#globalSearch").addEventListener("input",e=>{
   if(found.length) showPage(found[0].type==="Curso"?"courses":found[0].type==="Desafio"?"challenges":"manual");
 });
 
-resetEditor(); renderProjects(); renderManual(); renderCourses(); renderChallenges();
+resetEditor(!starterProjectAlreadyCreated&&projects.length===0); renderProjects(); renderManual(); renderCourses(); renderChallenges();
 
 // Ajustes de interação para toque no telemóvel — não alteram as funções do V1.
 (function mobileTouchFix(){
