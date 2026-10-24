@@ -1562,9 +1562,23 @@ const challenges=[
 {id:5,title:"Contador de cliques",lang:"JavaScript",level:"Difícil",className:"hard",goal:"Crie um botão que aumente um número sempre que for clicado.",steps:["Crie um número inicial.","Mostre o número na página.","Adicione um evento de clique.","Aumente o número e atualize o texto."],tip:"Você vai precisar de uma variável e addEventListener."},
 {id:6,title:"Lista interativa",lang:"JavaScript",level:"Difícil",className:"hard",goal:"Crie um campo de texto e um botão que adicionem novos itens a uma lista.",steps:["Crie input, button e ul.","Leia o valor do input.","Crie um li.","Adicione o li à lista.","Limpe o input."],tip:"Use document.createElement e appendChild."}];
 
-let projects=JSON.parse(localStorage.getItem("luzacode_projects_v1")||localStorage.getItem("luzacode_projects_v3")||"[]");
-let starterProjectAlreadyCreated=projects.length>0||localStorage.getItem("luzacode_starter_project_created_v1")==="1";
-let starterTemplateDraftUsed=starterProjectAlreadyCreated;
+function parseStoredJson(key,fallback){
+  try{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);}catch(error){console.warn("Dados locais inválidos em "+key,error);return fallback;}
+}
+function readLegacyArray(keys){
+  const out=[];const ids=new Set();
+  for(const key of keys){const value=parseStoredJson(key,[]);if(!Array.isArray(value))continue;for(const item of value){if(!item||typeof item!=="object")continue;const id=String(item.id||"");const signature=id||JSON.stringify(item);if(ids.has(signature))continue;ids.add(signature);out.push(item);}}
+  return out;
+}
+// Os dados globais da versão anterior ficam preservados, mas nunca são atribuídos automaticamente à primeira conta que entrar.
+const legacyLocalProjects=readLegacyArray(["luzacode_projects_v1","luzacode_projects_v3"]);
+const legacyLocalCourseProgress=parseStoredJson("luzacode_course_progress",{});
+const legacyLocalCompletedChallenges=parseStoredJson("luzacode_completed_challenges",[]);
+let projects=[];
+let starterProjectAlreadyCreated=false;
+let starterTemplateDraftUsed=false;
+let currentUser=null;
+let localOnlyMode=false;
 let currentProjectId=null;
 let editorProject=null;
 let activeFileId=null;
@@ -1572,6 +1586,7 @@ let selectedFolderId=null;
 const expandedFolderIds=new Set();
 let pendingImportFolderId;
 let editorDirty=false;
+let editorRevision=0;
 let fileClipboard=null;
 let lastInteractionZone="app";
 let fileShortcutTargetId=null;
@@ -1580,16 +1595,59 @@ const EDITOR_HISTORY_LIMIT=80;
 let manualLanguage="html";
 let manualShortcutsActive=false;
 let manualTopic=0;
-let courseProgress=JSON.parse(localStorage.getItem("luzacode_course_progress")||"{}");
-let completedChallenges=JSON.parse(localStorage.getItem("luzacode_completed_challenges")||"[]");
+let courseProgress={};
+let completedChallenges=[];
 let activeChallengeId=null;
-
+let previewHistoryProjectKey="";
+let previewPageHistory=[];
+let previewPageHistoryIndex=-1;
+let previewPageRouteState={search:"",hash:""};
+function normalizePreviewRouteState(value={}){
+  return {search:String(value?.search||""),hash:String(value?.hash||"")};
+}
+function normalizePreviewHistoryEntry(value){
+  if(value&&typeof value==="object")return {fileId:String(value.fileId||value.id||""),...normalizePreviewRouteState(value)};
+  return {fileId:String(value||""),search:"",hash:""};
+}
+function currentPreviewProjectKey(){
+  if(currentProjectId!==null&&currentProjectId!==undefined&&String(currentProjectId)!=="") return "saved:"+String(currentProjectId);
+  return "draft:"+String(editorProject?.created||editorProject?.id||editorProject?.name||"empty");
+}
+function updatePreviewHistoryControls(){
+  const back=$("#previewBackBtn"),forward=$("#previewForwardBtn");
+  if(back) back.disabled=previewPageHistoryIndex<=0;
+  if(forward) forward.disabled=previewPageHistoryIndex<0||previewPageHistoryIndex>=previewPageHistory.length-1;
+}
+function resetPreviewHistory(){
+  previewHistoryProjectKey=currentPreviewProjectKey();previewPageHistory=[];previewPageHistoryIndex=-1;previewPageRouteState={search:"",hash:""};updatePreviewHistoryControls();
+}
+function trackPreviewPage(file,isRouteNavigation=false,historyAction=null,routeState=previewPageRouteState){
+  if(!file||!["html","htm"].includes(getFileExtension(file.name))){if(!isRouteNavigation&&historyAction!=="history")resetPreviewHistory();return;}
+  const key=currentPreviewProjectKey();
+  if(previewHistoryProjectKey!==key){previewHistoryProjectKey=key;previewPageHistory=[];previewPageHistoryIndex=-1;}
+  if(historyAction==="history"){updatePreviewHistoryControls();return;}
+  const entry={fileId:String(file.id),...normalizePreviewRouteState(routeState)};
+  if(!isRouteNavigation){previewPageHistory=[entry];previewPageHistoryIndex=0;}
+  else{
+    const current=previewPageHistoryIndex>=0?normalizePreviewHistoryEntry(previewPageHistory[previewPageHistoryIndex]):null;
+    if(!current||current.fileId!==entry.fileId||current.search!==entry.search||current.hash!==entry.hash){
+      previewPageHistory=previewPageHistory.slice(0,previewPageHistoryIndex+1);previewPageHistory.push(entry);previewPageHistoryIndex=previewPageHistory.length-1;
+    }
+  }
+  updatePreviewHistoryControls();
+}
+function navigatePreviewHistory(direction){
+  const next=previewPageHistoryIndex+direction;if(next<0||next>=previewPageHistory.length)return;
+  previewPageHistoryIndex=next;updatePreviewHistoryControls();
+  const entry=normalizePreviewHistoryEntry(previewPageHistory[next]);
+  const file=getFileById(entry.fileId);
+  if(file){previewPageRouteState=normalizePreviewRouteState(entry);runCode(String(file.id),true,"history",entry);}
+}
 
 // Firebase: contas e sincronização na nuvem (mantém o modo local como fallback).
 let firebaseApp=null;
 let firebaseAuth=null;
 let firestoreDb=null;
-let currentUser=null;
 let cloudReady=false;
 
 try{
@@ -1603,144 +1661,510 @@ try{
   console.error("Erro ao iniciar Firebase:",error);
 }
 
-function updateAccountUI(){
-  const status=$("#accountStatus"), btn=$("#accountBtn");
-  if(!status||!btn) return;
-  if(currentUser){
-    status.textContent=currentUser.email||"Conta ligada";
-    btn.textContent="Sair";
-  }else{
-    status.textContent=cloudReady?"Não iniciado":"Modo local";
-    btn.textContent="Entrar";
-  }
+function activeAccountId(){
+  return currentUser?.uid || (localOnlyMode ? "guest" : null);
 }
-
-function showAuthModal(){
-  if(!cloudReady){toast("A ligação ao Firebase ainda não está disponível.");return;}
-  const old=$("#authModal"); if(old) old.remove();
-  const modal=document.createElement("div"); modal.id="authModal"; modal.className="auth-modal";
-  modal.innerHTML=`<div class="auth-box"><button class="auth-close" id="authClose">×</button><span class="eyebrow">LUZACODE</span><h2>Entrar na conta</h2><p>Crie uma conta ou entre para guardar projetos e progresso na nuvem.</p><input id="authEmail" type="email" placeholder="Email"><input id="authPassword" type="password" placeholder="Palavra-passe"><div class="auth-actions"><button class="primary" id="loginAuth">Entrar</button><button class="secondary" id="signupAuth">Criar conta</button></div><div class="auth-error" id="authError"></div></div>`;
-  document.body.appendChild(modal);
-  $("#authClose").onclick=()=>modal.remove();
-
-  async function auth(mode){
-    const email=$("#authEmail").value.trim(), password=$("#authPassword").value;
-    $("#authError").textContent="";
-    if(!email||!password){$("#authError").textContent="Preencha email e palavra-passe.";return;}
-    if(password.length<6){$("#authError").textContent="A palavra-passe deve ter pelo menos 6 caracteres.";return;}
+function accountStorageKey(base,uid=activeAccountId()){
+  return uid ? `${base}_user_${String(uid)}` : null;
+}
+const volatileAccountJSON=new Map();
+const volatileAccountJSONSavedAt=new Map();
+const idbMirrorQueues=new Map();
+let recoveryDatabasePromise=null;
+let recoveryDraftTimer=null;
+let recoveryBackupWarningShown=false;
+let recoveryDraftPromptShownFor="";
+function openRecoveryDatabase(){
+  if(!window.indexedDB)return Promise.reject(new Error("IndexedDB não está disponível neste navegador."));
+  if(recoveryDatabasePromise)return recoveryDatabasePromise;
+  recoveryDatabasePromise=new Promise((resolve,reject)=>{
+    const request=indexedDB.open("luzacode-v1-local-recovery",1);
+    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("records"))db.createObjectStore("records",{keyPath:"key"});};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("Não foi possível abrir o armazenamento de recuperação."));
+    request.onblocked=()=>reject(new Error("O armazenamento de recuperação está bloqueado por outra aba."));
+  }).catch(error=>{recoveryDatabasePromise=null;throw error;});
+  return recoveryDatabasePromise;
+}
+function idbGetRecord(key){
+  return openRecoveryDatabase().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("records","readonly"),req=tx.objectStore("records").get(String(key));req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||new Error("Não foi possível ler a cópia de recuperação."));}));
+}
+function idbPutRecord(key,serialized,savedAt){
+  return openRecoveryDatabase().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("records","readwrite");tx.objectStore("records").put({key:String(key),serialized:String(serialized),savedAt:Number(savedAt)||Date.now()});tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error||new Error("Não foi possível escrever a cópia de recuperação."));tx.onabort=()=>reject(tx.error||new Error("A gravação da cópia de recuperação foi cancelada."));}));
+}
+function idbDeleteRecord(key){
+  return openRecoveryDatabase().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("records","readwrite");tx.objectStore("records").delete(String(key));tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error||new Error("Não foi possível remover a cópia de recuperação."));tx.onabort=()=>reject(tx.error||new Error("A remoção da cópia de recuperação foi cancelada."));}));
+}
+function mirrorAccountJSONToIndexedDB(key,serialized,savedAt){
+  const prior=idbMirrorQueues.get(key)||Promise.resolve();
+  let queued;
+  queued=prior.catch(()=>{}).then(()=>idbPutRecord(key,serialized,savedAt)).finally(()=>{if(idbMirrorQueues.get(key)===queued)idbMirrorQueues.delete(key);});
+  idbMirrorQueues.set(key,queued);
+  queued.catch(error=>console.warn("Cópia de recuperação local indisponível:",error));
+  return queued;
+}
+async function restoreAccountBackupFromIndexedDB(uid){
+  if(!uid)return 0;
+  const bases=["luzacode_projects_v1","luzacode_course_progress","luzacode_completed_challenges","luzacode_pending_projects","luzacode_deleted_project_ids","luzacode_pending_course_progress","luzacode_pending_challenges"];
+  let restored=0;
+  for(const base of bases){
+    const key=`${base}_user_${String(uid)}`;
     try{
-      if(mode==="login"){
-        await firebaseAuth.signInWithEmailAndPassword(email,password);
-      }else{
-        await firebaseAuth.createUserWithEmailAndPassword(email,password);
+      const record=await idbGetRecord(key);if(!record||typeof record.serialized!=="string")continue;
+      let localRaw=null,localSavedAt=0;
+      try{localRaw=localStorage.getItem(key);localSavedAt=Number(localStorage.getItem(key+"__saved_at"))||0;}catch{}
+      if(localRaw!==null){
+        let localIsValid=false;try{JSON.parse(localRaw);localIsValid=true;}catch{}
+        // If the local payload is valid but its timestamp marker could not be stored, prefer that
+        // payload over an older IndexedDB backup; a missing marker must not cause silent rollback.
+        if(localIsValid&&(localSavedAt===0||localSavedAt>=Number(record.savedAt||0)))continue;
       }
-      modal.remove();
-    }catch(error){
-      console.error(error);
-      const messages={
-        "auth/email-already-in-use":"Este email já tem uma conta.",
-        "auth/invalid-email":"O email não é válido.",
-        "auth/weak-password":"A palavra-passe deve ter pelo menos 6 caracteres.",
-        "auth/invalid-credential":"Email ou palavra-passe incorretos.",
-        "auth/user-not-found":"Não existe uma conta com este email.",
-        "auth/wrong-password":"Palavra-passe incorreta.",
-        "auth/too-many-requests":"Muitas tentativas. Tente novamente mais tarde."
-      };
-      $("#authError").textContent=messages[error.code]||error.message||"Não foi possível concluir a operação.";
-    }
+      const parsed=JSON.parse(record.serialized);
+      volatileAccountJSON.set(key,parsed);
+      volatileAccountJSONSavedAt.set(key,Number(record.savedAt)||Date.now());
+      try{localStorage.setItem(key,record.serialized);localStorage.setItem(key+"__saved_at",String(record.savedAt||Date.now()));}catch(error){console.warn("Dados recuperados apenas em memória para esta sessão:",error);}
+      restored++;
+    }catch(error){console.warn("Falha ao recuperar dados locais de "+base,error);}
   }
-  $("#loginAuth").onclick=()=>auth("login");
-  $("#signupAuth").onclick=()=>auth("signup");
+  return restored;
 }
-
-function userCollection(name){
-  return firestoreDb.collection("users").doc(currentUser.uid).collection(name);
+function readAccountJSON(base,uid,fallback){
+  const key=accountStorageKey(base,uid);if(!key)return fallback;
+  let localRaw=null,localValue,localValid=false,localSavedAt=0;
+  try{
+    localRaw=localStorage.getItem(key);
+    localSavedAt=Number(localStorage.getItem(key+"__saved_at"))||0;
+    if(localRaw!==null){try{localValue=JSON.parse(localRaw);localValid=true;}catch(error){console.warn("Dados locais inválidos em "+key,error);}}
+  }catch(error){console.warn("Não foi possível ler localStorage:",error);}
+  const volatileAvailable=volatileAccountJSON.has(key);
+  const volatileSavedAt=Number(volatileAccountJSONSavedAt.get(key))||0;
+  // When localStorage writes hit quota, the in-memory/IndexedDB copy can be newer than the
+  // last local payload. Compare the saved-at marker before deciding which record to trust.
+  if(volatileAvailable&&(!localValid||volatileSavedAt>localSavedAt))return volatileAccountJSON.get(key);
+  if(localValid)return localValue;
+  return volatileAvailable?volatileAccountJSON.get(key):fallback;
 }
+function writeAccountJSON(base,value,uid=activeAccountId()){
+  const key=accountStorageKey(base,uid);if(!key)return false;
+  let serialized;
+  try{serialized=JSON.stringify(value);}catch(error){console.error("Os dados não puderam ser serializados:",error);return false;}
+  volatileAccountJSON.set(key,value);
+  let oldSavedAt=0;try{oldSavedAt=Number(localStorage.getItem(key+"__saved_at"))||0;}catch{}
+  const savedAt=Math.max(Date.now(),oldSavedAt+1);
+  volatileAccountJSONSavedAt.set(key,savedAt);
+  let localSaved=false;
+  try{
+    localStorage.setItem(key,serialized);localSaved=true;
+    try{localStorage.setItem(key+"__saved_at",String(savedAt));}catch(error){console.warn("O marcador de data local não pôde ser guardado:",error);}
+  }catch(error){console.error("Não foi possível guardar dados locais; será tentada uma cópia IndexedDB:",error);}
+  void mirrorAccountJSONToIndexedDB(key,serialized,savedAt);
+  return localSaved;
+}
+function storeProjects(silent=false){
+  const ok=writeAccountJSON("luzacode_projects_v1",projects);
+  if(!ok&&!silent&&activeAccountId())toast("O navegador não conseguiu guardar os projetos no armazenamento principal. O rascunho de recuperação será tentado; exporte uma cópia ZIP assim que possível.");
+  return ok;
+}
+async function storeProjectsDurably(uid=activeAccountId(),projectSnapshot=projects){
+  // A lista é congelada para esta tentativa: uma alteração de sessão ou de projecto enquanto
+  // IndexedDB termina a operação não pode fazer a verificação comparar dados de outra conta.
+  let serialized;
+  try{serialized=JSON.stringify(projectSnapshot);}catch(error){console.error("Não foi possível serializar os projectos para guardar:",error);return {ok:false,method:null};}
+  const key=accountStorageKey("luzacode_projects_v1",uid);
+  const sessionMatches=String(activeAccountId()||"")===String(uid||"");
+  const localSaved=sessionMatches?storeProjects(true):false;
+  if(localSaved)return {ok:true,method:"localStorage"};
+  try{
+    const queued=key?idbMirrorQueues.get(key):null;if(queued)await queued;
+    if(!key)return {ok:false,method:null};
+    const record=await idbGetRecord(key);
+    if(record&&record.serialized===serialized)return {ok:true,method:"IndexedDB"};
+  }catch(error){console.warn("Não foi possível confirmar a gravação IndexedDB:",error);}
+  return {ok:false,method:null};
+}
+function storeCourseProgress(){writeAccountJSON("luzacode_course_progress",courseProgress);}
+function storeCompletedChallenges(){writeAccountJSON("luzacode_completed_challenges",completedChallenges);}
+function starterMarkerKey(uid=activeAccountId()){return uid?`luzacode_starter_project_created_v1_user_${uid}`:null;}
+function markStarterProjectCreated(uid=activeAccountId()){
+  const key=starterMarkerKey(uid);if(key){try{localStorage.setItem(key,"1");}catch(error){console.warn(error);}}
+  starterProjectAlreadyCreated=true;starterTemplateDraftUsed=true;
+}
+function loadAccountCache(uid){
+  projects=readAccountJSON("luzacode_projects_v1",uid,[]);
+  if(!Array.isArray(projects))projects=[];
+  projects=projects.filter(p=>p&&typeof p==="object").map(normalizeProject);
+  courseProgress=readAccountJSON("luzacode_course_progress",uid,{});
+  if(!courseProgress||typeof courseProgress!=="object"||Array.isArray(courseProgress))courseProgress={};
+  completedChallenges=readAccountJSON("luzacode_completed_challenges",uid,[]);
+  if(!Array.isArray(completedChallenges))completedChallenges=[];
+  const marker=starterMarkerKey(uid);
+  starterProjectAlreadyCreated=!!(marker&&localStorage.getItem(marker)==="1")||projects.length>0;
+  starterTemplateDraftUsed=starterProjectAlreadyCreated;
+}
+function setAuthFeedback(message,isError=false){
+  const errorEl=$("#authError"),statusEl=$("#authStatus");
+  if(errorEl){errorEl.textContent=isError?String(message||""):"";}
+  if(statusEl&&!isError)statusEl.textContent=String(message||"");
+}
+function setAuthBusy(busy){
+  const login=$("#loginAuth"),signup=$("#signupAuth");
+  if(login){login.disabled=!!busy;login.textContent=busy?"A aguardar…":"Entrar";}
+  if(signup){signup.disabled=!!busy;signup.textContent=busy?"A aguardar…":"Criar conta";}
+}
+function updateAccountUI(){
+  const status=$("#accountStatus"),btn=$("#accountBtn");
+  if(status){
+    if(currentUser)status.textContent=currentUser.email||"Conta ligada";
+    else if(localOnlyMode)status.textContent="Modo local";
+    else status.textContent=cloudReady?"Sessão não iniciada":"Serviço de contas indisponível";
+  }
+  if(btn){btn.textContent=(currentUser||localOnlyMode)?"Terminar sessão":"Entrar";}
+}
+function showAuthModal(){
+  document.body.classList.add("auth-required");
+  const email=$("#authEmail");if(email)email.focus();
+}
+function translateAuthError(error){
+  const messages={
+    "auth/email-already-in-use":"Este email já tem uma conta.",
+    "auth/invalid-email":"O email não é válido.",
+    "auth/weak-password":"A palavra-passe deve ter pelo menos 6 caracteres.",
+    "auth/invalid-credential":"Email ou palavra-passe incorretos.",
+    "auth/user-not-found":"Não existe uma conta com este email.",
+    "auth/wrong-password":"Palavra-passe incorreta.",
+    "auth/too-many-requests":"Muitas tentativas. Tente novamente mais tarde.",
+    "auth/network-request-failed":"Falha de ligação. Verifique a internet e tente novamente.",
+    "auth/operation-not-allowed":"Este método de autenticação ainda não está activado no Firebase."
+  };
+  return messages[error?.code]||error?.message||"Não foi possível concluir a operação.";
+}
+async function authenticate(mode){
+  if(!cloudReady||!firebaseAuth){setAuthFeedback("O serviço de contas não está disponível. Verifique a configuração do Firebase.",true);return;}
+  const email=$("#authEmail")?.value.trim()||"",password=$("#authPassword")?.value||"";
+  setAuthFeedback("");
+  if(!email||!password){setAuthFeedback("Preencha o email e a palavra-passe.",true);return;}
+  if(password.length<6){setAuthFeedback("A palavra-passe deve ter pelo menos 6 caracteres.",true);return;}
+  setAuthBusy(true);setAuthFeedback(mode==="login"?"A iniciar sessão…":"A criar a conta…");
+  try{
+    if(mode==="login")await firebaseAuth.signInWithEmailAndPassword(email,password);
+    else await firebaseAuth.createUserWithEmailAndPassword(email,password);
+    // A tela é fechada pelo observador de autenticação só depois de os dados da conta serem carregados.
+    setAuthFeedback("Autenticação concluída. A preparar os seus projectos…");
+  }catch(error){console.error(error);setAuthFeedback(translateAuthError(error),true);}
+  finally{setAuthBusy(false);}
+}
+$("#authForm")?.addEventListener("submit",event=>{event.preventDefault();authenticate("login");});
+$("#signupAuth")?.addEventListener("click",()=>authenticate("signup"));
+$("#authPassword")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();authenticate("login");}});
 
-async function loadCloudData(){
-  if(!currentUser||!firestoreDb) return;
+function userCollection(name,uid=currentUser?.uid){
+  if(!uid||!firestoreDb)throw new Error("Não há uma conta activa para aceder à nuvem.");
+  return firestoreDb.collection("users").doc(String(uid)).collection(name);
+}
+function readProjectIdList(base,uid=currentUser?.uid){
+  const value=readAccountJSON(base,uid,[]);return Array.isArray(value)?value.map(String):[];
+}
+function updateProjectIdList(base,id,add,uid=currentUser?.uid){
+  if(!uid||!id)return;
+  const values=new Set(readProjectIdList(base,uid));
+  if(add)values.add(String(id));else values.delete(String(id));
+  writeAccountJSON(base,[...values],uid);
+}
+function timestampOf(value){const n=Date.parse(value||"");return Number.isFinite(n)?n:0;}
+
+async function loadCloudData(uid=currentUser?.uid){
+  if(!uid||!firestoreDb)return;
+  // Cache privada desta conta é a cópia de recuperação se a nuvem estiver temporariamente indisponível.
+  const cachedProjects=projects.map(normalizeProject);
+  const cachedProgress={...courseProgress};
+  const cachedChallenges=[...completedChallenges];
+  const pendingIds=new Set(readProjectIdList("luzacode_pending_projects",uid));
+  const pendingCourseIds=new Set(readProjectIdList("luzacode_pending_course_progress",uid));
+  const pendingChallengeIds=new Set(readProjectIdList("luzacode_pending_challenges",uid));
+  const deletedIds=new Set(readProjectIdList("luzacode_deleted_project_ids",uid));
   try{
     const [cpSnap,chSnap,psSnap]=await Promise.all([
-      userCollection("course_progress").get(),
-      userCollection("challenge_progress").get(),
-      userCollection("projects").orderBy("updated_at","desc").get()
+      userCollection("course_progress",uid).get(),
+      userCollection("challenge_progress",uid).get(),
+      userCollection("projects",uid).get()
     ]);
-    courseProgress={};
-    cpSnap.forEach(doc=>{const x=doc.data();courseProgress[x.course_id]=x.exercises_completed||0;});
-    completedChallenges=[];
-    chSnap.forEach(doc=>{const x=doc.data();if(x.completed) completedChallenges.push(Number(x.challenge_id));});
-    projects=[];
+    if(!currentUser||currentUser.uid!==uid)return;
+    const cloudMap=new Map();
+    const rawCloudProjectIds=new Set();
     psSnap.forEach(doc=>{
+      rawCloudProjectIds.add(String(doc.id));
+      if(deletedIds.has(String(doc.id)))return;
       const x=doc.data();
-      projects.push(normalizeProject({id:doc.id,name:x.name,lang:x.language||"html",code:x.code||"",files:Array.isArray(x.files)?x.files:undefined,folders:Array.isArray(x.folders)?x.folders:[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString()}));
+      cloudMap.set(String(doc.id),normalizeProject({id:doc.id,name:x.name,lang:x.language||"html",code:x.code||"",files:Array.isArray(x.files)?x.files:undefined,folders:Array.isArray(x.folders)?x.folders:[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString()}));
     });
-    localStorage.setItem("luzacode_course_progress",JSON.stringify(courseProgress));
-    localStorage.setItem("luzacode_completed_challenges",JSON.stringify(completedChallenges));
-    localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects));
-    if(projects.length){starterProjectAlreadyCreated=true;starterTemplateDraftUsed=true;localStorage.setItem("luzacode_starter_project_created_v1","1");}
+    const merged=new Map(cloudMap);
+    for(const cached of cachedProjects){
+      const id=String(cached.id||"");if(!id||deletedIds.has(id))continue;
+      const remote=merged.get(id);
+      // Só ressuscitar um projecto ausente da nuvem se existir uma gravação local pendente.
+      if(!remote&&pendingIds.has(id)){merged.set(id,cached);continue;}
+      if(remote&&timestampOf(cached.updated)>timestampOf(remote.updated)&&pendingIds.has(id))merged.set(id,cached);
+    }
+    projects=[...merged.values()].sort((a,b)=>timestampOf(b.updated)-timestampOf(a.updated));
+
+    const cloudProgress={};
+    cpSnap.forEach(doc=>{const x=doc.data();if(x.course_id!==undefined)cloudProgress[String(x.course_id)]=Number(x.exercises_completed)||0;});
+    // Numa falha de gravação anterior, manter localmente o progresso maior em vez de o descartar.
+    courseProgress={...cloudProgress};
+    for(const [id,value] of Object.entries(cachedProgress)){
+      if(pendingCourseIds.has(String(id)))courseProgress[id]=Number(value)||0;
+      else if(!(id in courseProgress))courseProgress[id]=Number(value)||0;
+    }
+    for(const id of pendingCourseIds){if(!(id in courseProgress))courseProgress[id]=0;}
+    const cloudChallenges=[];
+    chSnap.forEach(doc=>{const x=doc.data();if(x.completed)cloudChallenges.push(Number(x.challenge_id));});
+    completedChallenges=[...new Set([...cloudChallenges,...cachedChallenges].map(Number).filter(Number.isFinite))];
+
+    storeProjects();storeCourseProgress();storeCompletedChallenges();
+    if(projects.length)markStarterProjectCreated(uid);
+
+    // Tentar recuperar automaticamente gravações que ficaram pendentes nesta conta.
+    for(const id of pendingIds){
+      if(deletedIds.has(id))continue;
+      const project=projects.find(p=>String(p.id)===id);
+      if(project){void syncProjectToCloud(project);}
+      else if(!cloudMap.has(id))updateProjectIdList("luzacode_pending_projects",id,false,uid);
+    }
+    for(const id of pendingCourseIds)void syncCourseToCloud(id);
+    for(const id of pendingChallengeIds){const numeric=Number(id);if(Number.isFinite(numeric))void syncChallengeToCloud(numeric,completedChallenges.includes(numeric));}
+    // Reaplicar eliminações pendentes sem mostrar os projectos eliminados ao utilizador.
+    for(const id of deletedIds){
+      if(rawCloudProjectIds.has(id))void deleteProjectFromCloud(id,uid);
+      else updateProjectIdList("luzacode_deleted_project_ids",id,false,uid);
+    }
+    // Se o cache da conta tinha projectos removidos noutro dispositivo, actualizar o cache para reflectir a nuvem.
     renderProjects();renderCourses();renderChallenges();
   }catch(error){
     console.error("Erro ao carregar dados do Firebase:",error);
-    toast("Não foi possível carregar os dados da nuvem.");
+    if(currentUser?.uid===uid){
+      // Não substituir listas locais válidas por arrays vazios quando a rede falha.
+      projects=cachedProjects;courseProgress=cachedProgress;completedChallenges=cachedChallenges;
+      renderProjects();renderCourses();renderChallenges();
+      toast("A nuvem não respondeu. Foram mantidos os dados locais desta conta.");
+    }
   }
 }
 
-async function syncProjectToCloud(p){
-  if(!currentUser||!firestoreDb||!p) return;
+let lastProjectSyncPromise=Promise.resolve(true);
+const projectSyncQueues=new Map();
+function syncProjectToCloud(project){
+  const uid=currentUser?.uid;
+  if(!uid||!firestoreDb||!project)return Promise.resolve(false);
+  let snapshot;
+  try{snapshot=normalizeProject(JSON.parse(JSON.stringify(project)));}catch(error){console.error("Não foi possível preparar o projecto para sincronização:",error);return Promise.resolve(false);}
+  const id=String(snapshot.id||createNodeId("project"));snapshot.id=id;
+  const key=String(uid)+":"+id;
+  const previous=projectSyncQueues.get(key)||Promise.resolve(true);
+  let queued;
+  const attempt=previous.catch(()=>false).then(()=>syncProjectSnapshotToCloud(snapshot,uid,()=>projectSyncQueues.get(key)===queued));
+  queued=attempt.finally(()=>{if(projectSyncQueues.get(key)===queued)projectSyncQueues.delete(key);});
+  projectSyncQueues.set(key,queued);
+  return queued;
+}
+async function syncProjectSnapshotToCloud(project,uid,isLatest){
+  if(!uid||!firestoreDb||!project)return false;
+  const id=String(project.id);
+  updateProjectIdList("luzacode_pending_projects",id,true,uid);
+  const payload={name:project.name||"Meu projeto",language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
+  // Firestore documents are limited to 1 MiB. Reject oversized snapshots before sending them,
+  // while retaining the locally saved copy and pending marker for a future storage upgrade.
+  const payloadBytes=new TextEncoder().encode(JSON.stringify(payload)).byteLength;
+  if(payloadBytes>850*1024){
+    console.warn("Projecto demasiado grande para um único documento Firestore:",payloadBytes);
+    if(currentUser?.uid===uid&&isLatest())toast("Projecto guardado localmente, mas demasiado grande para sincronizar num documento da nuvem. A cópia local foi preservada; exporte um ZIP de segurança.");
+    return false;
+  }
   try{
-    const id=String(p.id||Date.now());
-    const normalized=normalizeProject(p);
-    p.files=normalized.files;
-    p.folders=normalized.folders;
-    p.code=getPrimaryFile(normalized)?.content||p.code||"";
-    const ref=userCollection("projects").doc(id);
-    await ref.set({name:p.name||"Meu projeto",language:p.lang||"html",code:p.code||"",files:p.files||[],folders:p.folders||[],favorite:!!p.favorite,updated_at:p.updated||new Date().toISOString(),created_at:p.created||p.updated||new Date().toISOString()},{merge:true});
-    if(p.id!==id){p.id=id;currentProjectId=id;localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects));}
-  }catch(error){console.error(error);toast("Erro ao guardar na nuvem.");}
-}
-
-async function deleteProjectFromCloud(id){
-  if(currentUser&&firestoreDb&&id){try{await userCollection("projects").doc(String(id)).delete();}catch(error){console.error(error);}}
-}
-
-async function syncCourseToCloud(id){
-  if(!currentUser||!firestoreDb)return;
-  try{await userCollection("course_progress").doc(String(id)).set({course_id:id,exercises_completed:courseProgress[id]||0,updated_at:new Date().toISOString()},{merge:true});}
-  catch(error){console.error(error);}
-}
-
-async function syncChallengeToCloud(id,completed){
-  if(!currentUser||!firestoreDb)return;
-  try{await userCollection("challenge_progress").doc(String(id)).set({challenge_id:Number(id),completed:!!completed,completed_at:completed?new Date().toISOString():null},{merge:true});}
-  catch(error){console.error(error);}
-}
-
-async function migrateLocalData(){
-  if(!currentUser)return;
-  const marker="luzacode_firebase_migrated_"+currentUser.uid;
-  if(localStorage.getItem(marker)==="1") return;
-  for(const p of projects) await syncProjectToCloud(p);
-  for(const id of Object.keys(courseProgress)) await syncCourseToCloud(id);
-  for(const id of completedChallenges) await syncChallengeToCloud(Number(id),true);
-  localStorage.setItem(marker,"1");
-}
-
-function initFirebase(){
-  updateAccountUI();
-  if(!firebaseAuth) return;
-  firebaseAuth.onAuthStateChanged(async user=>{
-    currentUser=user||null;
-    updateAccountUI();
-    if(currentUser){
-      await migrateLocalData();
-      await loadCloudData();
+    const ref=firestoreDb.collection("users").doc(String(uid)).collection("projects").doc(id);
+    await ref.set(payload,{merge:true});
+    if(currentUser?.uid===uid){
+      const deletedIds=new Set(readProjectIdList("luzacode_deleted_project_ids",uid));
+      if(deletedIds.has(id)){
+        // A deletion may race with an earlier save. Honor the tombstone and delete again.
+        await ref.delete();
+        updateProjectIdList("luzacode_pending_projects",id,false,uid);
+        return true;
+      }
+      if(isLatest()){
+        updateProjectIdList("luzacode_pending_projects",id,false,uid);
+        writeAccountJSON("luzacode_projects_v1",projects,uid);
+      }
     }
-  });
+    return true;
+  }catch(error){
+    console.error("Erro ao guardar projecto na nuvem:",error);
+    if(currentUser?.uid===uid&&isLatest())toast("O projecto ficou guardado localmente, mas a sincronização falhou. A tentativa permanece pendente e será repetida quando voltar a entrar.");
+    return false;
+  }
+}
+async function deleteProjectFromCloud(id,uid=currentUser?.uid){
+  if(!uid||!firestoreDb||!id)return false;
+  const projectId=String(id),key=String(uid)+":"+projectId;
+  try{
+    const ref=firestoreDb.collection("users").doc(String(uid)).collection("projects").doc(projectId);
+    await ref.delete();
+    const queued=projectSyncQueues.get(key);
+    if(queued){try{await queued;}catch{};await ref.delete();}
+    updateProjectIdList("luzacode_pending_projects",projectId,false,uid);
+    updateProjectIdList("luzacode_deleted_project_ids",projectId,false,uid);
+    return true;
+  }catch(error){console.error("Erro ao apagar projecto na nuvem:",error);return false;}
+}
+async function syncCourseToCloud(id){
+  const uid=currentUser?.uid;if(!uid||!firestoreDb)return false;
+  updateProjectIdList("luzacode_pending_course_progress",id,true,uid);
+  try{
+    await userCollection("course_progress",uid).doc(String(id)).set({course_id:id,exercises_completed:Number(courseProgress[id])||0,updated_at:new Date().toISOString()},{merge:true});
+    if(currentUser?.uid===uid)updateProjectIdList("luzacode_pending_course_progress",id,false,uid);
+    return true;
+  }catch(error){console.error("Erro ao guardar progresso do curso:",error);return false;}
+}
+async function syncChallengeToCloud(id,completed){
+  const uid=currentUser?.uid;if(!uid||!firestoreDb)return false;
+  updateProjectIdList("luzacode_pending_challenges",id,true,uid);
+  try{
+    await userCollection("challenge_progress",uid).doc(String(id)).set({challenge_id:Number(id),completed:!!completed,completed_at:completed?new Date().toISOString():null},{merge:true});
+    if(currentUser?.uid===uid)updateProjectIdList("luzacode_pending_challenges",id,false,uid);
+    return true;
+  }catch(error){console.error("Erro ao guardar progresso do desafio:",error);return false;}
 }
 
-if($("#accountBtn")) $("#accountBtn").onclick=async()=>{
-  if(currentUser){await firebaseAuth.signOut();toast("Sessão terminada.");}
-  else showAuthModal();
+function clearActiveAccountMemory(){
+  projects=[];courseProgress={};completedChallenges=[];starterProjectAlreadyCreated=false;starterTemplateDraftUsed=false;
+  recoveryDraftPromptShownFor="";
+  lastProjectSyncPromise=Promise.resolve(true);
+  resetEditor(false);renderProjects();renderCourses();renderChallenges();updateAccountUI();
+}
+function showAuthGate(message="Entre na sua conta para continuar.",isError=false){
+  document.body.classList.add("auth-required");
+  setAuthFeedback(message,isError);
+  updateAccountUI();
+}
+function showLegacyImportPrompt(uid){
+  const hasLegacyProgress=legacyLocalCourseProgress&&typeof legacyLocalCourseProgress==="object"&&Object.keys(legacyLocalCourseProgress).length>0;
+  const hasLegacyChallenges=Array.isArray(legacyLocalCompletedChallenges)&&legacyLocalCompletedChallenges.length>0;
+  if(!uid||(!legacyLocalProjects.length&&!hasLegacyProgress&&!hasLegacyChallenges))return;
+  const decisionKey=`luzacode_legacy_import_decision_user_${uid}`;
+  if(localStorage.getItem(decisionKey))return;
+  const backdrop=$("#legacyImportPrompt");if(!backdrop)return;
+  const parts=[];
+  if(legacyLocalProjects.length)parts.push(`${legacyLocalProjects.length} projecto(s)`);
+  if(hasLegacyProgress)parts.push("progresso de cursos");
+  if(hasLegacyChallenges)parts.push("desafios concluídos");
+  $("#legacyImportDescription").textContent=`Foram encontrados ${parts.join(", ")} guardados por uma versão anterior do LUZACODE neste navegador. Como esses dados não indicam com segurança a que conta pertencem, não serão associados automaticamente. Só os importe se reconhecer que são seus.`;
+  $("#legacyImportConsent").checked=false;$("#legacyImportConfirm").disabled=true;backdrop.hidden=false;
+  const consent=$("#legacyImportConsent"),confirmBtn=$("#legacyImportConfirm"),skipBtn=$("#legacyImportSkip");
+  consent.onchange=()=>{confirmBtn.disabled=!consent.checked;};
+  skipBtn.onclick=()=>{localStorage.setItem(decisionKey,"kept-separate");backdrop.hidden=true;};
+  confirmBtn.onclick=async()=>{
+    if(!consent.checked||currentUser?.uid!==uid)return;
+    confirmBtn.disabled=true;confirmBtn.textContent="A importar…";
+    try{
+      const imported=legacyLocalProjects.map(old=>{
+        const n=normalizeProject(old);const now=new Date().toISOString();
+        return normalizeProject({...n,id:createNodeId("project"),created:n.created||now,updated:n.updated||now});
+      });
+      const byId=new Map(projects.map(project=>[String(project.id),project]));
+      for(const project of imported)byId.set(String(project.id),project);
+      projects=[...byId.values()];
+      const oldProgress=legacyLocalCourseProgress&&typeof legacyLocalCourseProgress==="object"?legacyLocalCourseProgress:{};
+      for(const [key,value] of Object.entries(oldProgress))courseProgress[key]=Math.max(Number(courseProgress[key])||0,Number(value)||0);
+      if(Array.isArray(legacyLocalCompletedChallenges))completedChallenges=[...new Set([...completedChallenges,...legacyLocalCompletedChallenges].map(Number).filter(Number.isFinite))];
+      storeProjects();storeCourseProgress();storeCompletedChallenges();
+      if(projects.length)markStarterProjectCreated(uid);
+      for(const project of imported){updateProjectIdList("luzacode_pending_projects",project.id,true,uid);await syncProjectToCloud(project);}
+      for(const id of Object.keys(courseProgress))await syncCourseToCloud(id);
+      for(const id of completedChallenges)await syncChallengeToCloud(Number(id),true);
+      localStorage.setItem(decisionKey,"imported");backdrop.hidden=true;renderProjects();toast("Projectos antigos importados para esta conta.");
+    }catch(error){console.error(error);confirmBtn.disabled=false;confirmBtn.textContent="Tentar importar novamente";toast("Não foi possível concluir a importação. Os dados antigos continuam preservados.");}
+  };
+}
+async function enterLocalMode(){
+  localOnlyMode=true;currentUser=null;
+  await restoreAccountBackupFromIndexedDB("guest");
+  loadAccountCache("guest");
+  const hasLegacyGuestData=legacyLocalProjects.length>0||Object.keys(legacyLocalCourseProgress||{}).length>0||(Array.isArray(legacyLocalCompletedChallenges)&&legacyLocalCompletedChallenges.length>0);
+  if(!projects.length&&hasLegacyGuestData&&localStorage.getItem("luzacode_guest_legacy_migrated_v1")!=="1"){
+    projects=legacyLocalProjects.map(old=>normalizeProject({...old,id:String(old.id||createNodeId("project"))}));
+    courseProgress=legacyLocalCourseProgress&&typeof legacyLocalCourseProgress==="object"?{...legacyLocalCourseProgress}:{};
+    completedChallenges=Array.isArray(legacyLocalCompletedChallenges)?[...legacyLocalCompletedChallenges]:[];
+    storeProjects();storeCourseProgress();storeCompletedChallenges();
+    if(projects.length)markStarterProjectCreated("guest");
+    try{localStorage.setItem("luzacode_guest_legacy_migrated_v1","1");}catch(error){console.warn(error);}
+  }
+  document.body.classList.remove("auth-required");setAuthFeedback("");
+  resetEditor(!starterProjectAlreadyCreated&&projects.length===0);renderProjects();renderManual();renderCourses();renderChallenges();updateAccountUI();showPage("home");
+  await restoreRecoveryDraft("guest");
+}
+$("#localModeBtn")?.addEventListener("click",enterLocalMode);
+
+let authTransitionId=0;
+function initFirebase(){
+  document.body.classList.add("auth-required");updateAccountUI();
+  if(!firebaseAuth||!firestoreDb||!cloudReady){
+    $("#localModeBtn").hidden=false;
+    setAuthFeedback("O serviço de contas não está disponível nesta instalação. Pode continuar em modo local.",true);
+    $("#authStatus").textContent="Os dados do modo local ficam neste navegador e não são sincronizados entre contas.";
+    return;
+  }
+  $("#localModeBtn").hidden=true;
+  setAuthBusy(true);setAuthFeedback("");$("#authStatus").textContent="A preparar uma nova sessão…";
+  // A V1 pede login sempre que é aberta. NONE mantém a sessão apenas em memória; sair ou recarregar exige autenticação novamente.
+  Promise.resolve().then(()=>firebaseAuth.setPersistence(window.firebase.auth.Auth.Persistence.NONE))
+    .then(()=>firebaseAuth.signOut())
+    .catch(error=>{console.warn("Não foi possível limpar a sessão anterior:",error);})
+    .finally(()=>{
+      setAuthBusy(false);$("#authStatus").textContent="Entre ou crie uma conta para abrir o editor.";
+      firebaseAuth.onAuthStateChanged(async user=>{
+        const transition=++authTransitionId;
+        if(!user){
+          currentUser=null;localOnlyMode=false;clearActiveAccountMemory();showAuthGate("Entre na sua conta para continuar.");
+          return;
+        }
+        currentUser=user;localOnlyMode=false;updateAccountUI();
+        setAuthFeedback("");$("#authStatus").textContent="A recuperar os dados locais desta conta…";
+        await restoreAccountBackupFromIndexedDB(user.uid);
+        if(transition!==authTransitionId||currentUser?.uid!==user.uid)return;
+        loadAccountCache(user.uid);updateAccountUI();
+        $("#authStatus").textContent="A carregar os dados da sua conta…";
+        try{await loadCloudData(user.uid);}catch(error){console.error(error);}
+        if(transition!==authTransitionId||currentUser?.uid!==user.uid)return;
+        resetEditor(!starterProjectAlreadyCreated&&projects.length===0);
+        renderProjects();renderManual();renderCourses();renderChallenges();
+        document.body.classList.remove("auth-required");
+        updateAccountUI();showPage("home");
+        $("#authPassword").value="";setAuthFeedback("");
+        await restoreRecoveryDraft(user.uid);
+        if(transition!==authTransitionId||currentUser?.uid!==user.uid)return;
+        showLegacyImportPrompt(user.uid);
+      });
+    });
+}
+
+if($("#accountBtn"))$("#accountBtn").onclick=async()=>{
+  if(localOnlyMode){
+    if(editorDirty){
+      const saveFirst=confirm("Existem alterações por guardar. Clique em OK para guardar e terminar sessão, ou Cancelar para continuar a editar.");
+      if(!saveFirst)return;
+      const saved=await saveProject();if(!saved)return;
+    }
+    await lastProjectSyncPromise;
+    localOnlyMode=false;await clearRecoveryDraft("guest");clearActiveAccountMemory();showAuthGate("Entre na sua conta para continuar.");return;
+  }
+  if(currentUser){
+    if(editorDirty){
+      const saveFirst=confirm("Existem alterações por guardar. Clique em OK para guardar e terminar sessão, ou Cancelar para continuar a editar.");
+      if(!saveFirst)return;
+      const saved=await saveProject();if(!saved)return;
+    }
+    await lastProjectSyncPromise;
+    try{await firebaseAuth.signOut();}catch(error){console.error(error);toast("Não foi possível terminar a sessão. Tente novamente.");}
+  }else showAuthModal();
 };
 initFirebase();
 
@@ -1770,9 +2194,32 @@ function createNodeId(prefix="node"){
 }
 
 function getFileExtension(name){
-  const value=String(name||"").trim().toLowerCase();
-  const parts=value.split(".");
-  return parts.length>1?parts.pop():"";
+  const value=String(name||"").trim().toLowerCase().split(/[\\/]/).pop();
+  const dot=value.lastIndexOf(".");
+  if(dot<0) return "";
+  if(dot===0&&value.indexOf(".",1)<0) return value.slice(1);
+  return value.slice(dot+1);
+}
+function isMarkdownFileName(name){
+  const base=String(name||"").split(/[\\/]/).pop().toLowerCase();
+  const ext=getFileExtension(base);
+  return ["md","markdown","mdown","mkd"].includes(ext)||base==="readme"||base==="changelog"||base==="changes";
+}
+function isPlainTextFilename(name){
+  const base=String(name||"").split(/[\\/]/).pop().trim().toLowerCase();
+  if(!base)return false;
+  const ext=getFileExtension(base);
+  // Ficheiros web executáveis/visuais devem chegar ao respectivo ramo de pré-visualização,
+  // mesmo que sejam texto no disco. Ser texto não significa que devam ser mostrados como texto.
+  const previewableExtensions=new Set([
+    "html","htm","css","js","mjs","cjs","jsx","ts","tsx","svg",
+    "png","jpg","jpeg","gif","webp","avif","ico","bmp","tif","tiff",
+    "mp3","wav","ogg","m4a","aac","mp4","webm","mov","ogv","avi",
+    "woff","woff2","ttf","otf","pdf","zip","7z","rar","gz","bz2","xz","wasm"
+  ]);
+  if(previewableExtensions.has(ext)) return false;
+  if(isMarkdownFileName(base)) return true;
+  return !ext||isKnownTextFilename(base)||["gitignore","gitattributes","gitmodules","dockerignore","editorconfig","npmrc","nvmrc","prettierrc","eslintrc","env","example"].includes(ext);
 }
 
 function getFileLanguage(file){
@@ -1832,13 +2279,28 @@ function normalizeProject(project){
 }
 
 function cleanNodeName(name){
-  return String(name||"").trim().replace(/[\\/]/g, "-").replace(/\s+/g," ");
+  let value=String(name??"")
+    .normalize("NFC")
+    .replace(/[\u0000-\u001f\u007f]/g,"")
+    .replace(/[\\/:*?"<>|]/g,"-")
+    .replace(/\s+/g," ")
+    .trim();
+  if(value==="."||value==="..") return "_";
+  value=value.replace(/[. ]+$/g,"");
+  if(!value) return "";
+  // Evita nomes especiais do Windows que não podem ser extraídos de forma segura.
+  if(/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(value)) value=`_${value}`;
+  return value;
 }
 
 function getPrimaryFile(project){
   if(!project||!Array.isArray(project.files)) return null;
-  return project.files.find(f=>getFileExtension(f.name)==="html"&&f.parentId===null)
-    || project.files.find(f=>getFileExtension(f.name)==="html")
+  const htmlFiles=project.files.filter(f=>["html","htm"].includes(getFileExtension(f.name))&&!f.binary);
+  // Quando existem várias páginas, index.html na raiz é sempre a entrada principal preferida.
+  return htmlFiles.find(f=>f.parentId===null&&String(f.name).toLowerCase()==="index.html")
+    || htmlFiles.find(f=>f.parentId===null)
+    || htmlFiles.find(f=>String(f.name).toLowerCase()==="index.html")
+    || htmlFiles[0]
     || project.files[0]
     || null;
 }
@@ -1908,6 +2370,81 @@ function sameProjectState(a,b){
   return sameRecordList(a.folders,b.folders,["id","name","parentId","order"])
     &&sameRecordList(a.files,b.files,["id","name","parentId","content","binary","mimeType","order"]);
 }
+function snapshotProjectForRecovery(){
+  if(!editorProject||!activeAccountId())return null;
+  syncTextareaToActiveFile();
+  editorProject.name=$("#projectName")?.value.trim()||editorProject.name||"Meu projeto";
+  editorProject.lang=$("#language")?.value||editorProject.lang||"html";
+  const primary=getPrimaryFile(editorProject);editorProject.code=primary?.content||"";
+  try{return {uid:String(activeAccountId()),savedAt:Date.now(),project:JSON.parse(JSON.stringify(editorProject)),currentProjectId:currentProjectId==null?null:String(currentProjectId),activeFileId:activeFileId==null?null:String(activeFileId),selectedFolderId:selectedFolderId==null?null:String(selectedFolderId),openFileIds:Array.isArray(window.openFileIds)?window.openFileIds.map(String):[],expandedFolderIds:Array.from(expandedFolderIds),projectName:$("#projectName")?.value||editorProject.name,language:$("#language")?.value||editorProject.lang,dirty:true};}catch(error){console.warn("Não foi possível criar um rascunho de recuperação:",error);return null;}
+}
+function recoveryDraftLocalKey(uid){return `luzacode_recovery_draft_v1_user_${encodeURIComponent(String(uid))}`;}
+function saveRecoveryDraftSync(draft=null){
+  const uid=activeAccountId();if(!uid||!editorDirty||!editorProject)return false;
+  const snapshot=draft||snapshotProjectForRecovery();if(!snapshot)return false;
+  try{localStorage.setItem(recoveryDraftLocalKey(uid),JSON.stringify(snapshot));return true;}
+  catch(error){console.warn("A cópia síncrona de recuperação não pôde ser guardada:",error);return false;}
+}
+async function saveRecoveryDraftNow(){
+  const uid=activeAccountId();if(!uid||!editorDirty||!editorProject)return false;
+  const draft=snapshotProjectForRecovery();if(!draft)return false;
+  try{await idbPutRecord("draft:"+String(uid),JSON.stringify(draft),draft.savedAt);recoveryBackupWarningShown=false;return true;}
+  catch(error){
+    console.warn("Não foi possível guardar o rascunho IndexedDB:",error);
+    // If IndexedDB is unavailable, keep a best-effort synchronous copy in localStorage.
+    if(saveRecoveryDraftSync(draft)){if(!recoveryBackupWarningShown){recoveryBackupWarningShown=true;toast("O rascunho foi guardado no armazenamento alternativo do navegador. Recomenda-se exportar também um ZIP de segurança.");}return true;}
+    if(!recoveryBackupWarningShown){recoveryBackupWarningShown=true;toast("Não foi possível guardar uma cópia automática de recuperação. Guarde o projecto manualmente e exporte um ZIP de segurança.");}
+    return false;
+  }
+}
+function scheduleRecoveryDraft(delay=700){
+  if(!editorDirty||!editorProject||!activeAccountId())return;
+  if(recoveryDraftTimer)clearTimeout(recoveryDraftTimer);
+  recoveryDraftTimer=setTimeout(()=>{recoveryDraftTimer=null;void saveRecoveryDraftNow();},Math.max(0,delay));
+}
+async function clearRecoveryDraft(uid=activeAccountId()){
+  if(!uid)return;
+  if(recoveryDraftTimer){clearTimeout(recoveryDraftTimer);recoveryDraftTimer=null;}
+  try{await idbDeleteRecord("draft:"+String(uid));}catch(error){console.warn("Não foi possível limpar o rascunho recuperável:",error);}
+  try{localStorage.removeItem(recoveryDraftLocalKey(uid));}catch(error){console.warn("Não foi possível limpar a cópia alternativa do rascunho:",error);}
+}
+async function restoreRecoveryDraft(uid){
+  if(!uid||recoveryDraftPromptShownFor===String(uid))return false;
+  let record=null,draft=null;
+  try{record=await idbGetRecord("draft:"+String(uid));draft=record?.serialized?JSON.parse(record.serialized):null;}catch(error){console.warn("Não foi possível procurar rascunhos em IndexedDB:",error);}
+  try{
+    const raw=localStorage.getItem(recoveryDraftLocalKey(uid));
+    if(raw){const localDraft=JSON.parse(raw);if(localDraft&&(!draft||Number(localDraft.savedAt||0)>Number(draft.savedAt||record?.savedAt||0))){draft=localDraft;record={serialized:raw,savedAt:Number(localDraft.savedAt)||0,source:"localStorage"};}}
+  }catch(error){console.warn("Não foi possível ler a cópia alternativa do rascunho:",error);}
+  if(!draft||draft.uid!==String(uid)||!draft.dirty||!draft.project||!Array.isArray(draft.project.files))return false;
+  const saved=draft.currentProjectId?projects.find(project=>String(project.id)===String(draft.currentProjectId)):null;
+  if(saved&&timestampOf(saved.updated)>=Number(draft.savedAt||record.savedAt||0)){await clearRecoveryDraft(uid);return false;}
+  if(!editorDirty&&String(activeAccountId()||"")===String(uid)){
+    recoveryDraftPromptShownFor=String(uid);
+    const accepted=confirm("Foi encontrado um rascunho não guardado deste utilizador. Deseja recuperar o trabalho anterior?");
+    if(!accepted){return false;}
+    editorProject=normalizeProject(draft.project);
+    currentProjectId=saved?String(saved.id):null;
+    if(currentProjectId)editorProject.id=currentProjectId;
+    activeFileId=draft.activeFileId&&getFileById(draft.activeFileId)?String(draft.activeFileId):String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"")||null;
+    selectedFolderId=draft.selectedFolderId&&getFolderById(draft.selectedFolderId)?String(draft.selectedFolderId):null;
+    window.openFileIds=(draft.openFileIds||[]).filter(id=>getFileById(id)).map(String);
+    if(activeFileId&&!window.openFileIds.includes(String(activeFileId)))window.openFileIds.push(activeFileId);
+    expandedFolderIds.clear();(draft.expandedFolderIds||[]).forEach(id=>{if(getFolderById(id))expandedFolderIds.add(String(id));});
+    $("#projectName").value=draft.projectName||editorProject.name||"Meu projeto";$("#language").value=draft.language||editorProject.lang||"html";
+    showFileInEditor(getFileById(activeFileId));editorDirty=true;updateLines();renderFileSystem();resetEditorHistory();showPage("write");
+    toast("Rascunho recuperado. Guarde o projecto para confirmar as alterações.");
+    return true;
+  }
+  return false;
+}
+function isEditorProjectDifferentFromSaved(){
+  if(!editorProject)return false;
+  if(!currentProjectId)return !!editorDirty||!!(editorProject.files?.length||editorProject.folders?.length);
+  const saved=projects.find(project=>String(project.id)===String(currentProjectId));if(!saved)return true;
+  const current=normalizeProject({...editorProject,name:$("#projectName")?.value.trim()||editorProject.name,lang:$("#language")?.value||editorProject.lang});
+  return !sameProjectState(normalizeProject(saved),current);
+}
 function historyStateChanged(before,after){
   if(!before||!after) return true;
   return !sameProjectState(before.project,after.project)
@@ -1954,7 +2491,11 @@ function beginTrackedEdit(){
 function finishTrackedEdit(before){
   const after=captureEditorState();
   if(historyStateChanged(before,after)) pushUndoState(before);
-  editorHistory.lastState=after;
+  const projectChanged=!!(before&&after&&before.project&&after.project&&!sameProjectState(before.project,after.project));
+  const metadataChanged=!!(before&&after&&(before.projectName!==after.projectName||before.language!==after.language));
+  if(projectChanged||metadataChanged){editorDirty=true;editorRevision++;}
+  editorHistory.lastState=captureEditorState();
+  if(editorDirty)scheduleRecoveryDraft();
 }
 function syncHistoryBaseline(){
   flushPendingTextHistory();
@@ -1962,6 +2503,7 @@ function syncHistoryBaseline(){
 }
 function restoreEditorState(snapshot){
   if(!snapshot) return;
+  editorRevision++;
   if(editorHistory.textTimer) clearTimeout(editorHistory.textTimer);
   editorHistory.textTimer=null;
   editorHistory.pendingTextBefore=null;
@@ -1992,7 +2534,9 @@ function restoreEditorState(snapshot){
   updateLines();
   renderFileSystem();
   editorHistory.restoring=false;
+  editorDirty=editorDirty||isEditorProjectDifferentFromSaved();
   editorHistory.lastState=captureEditorState();
+  if(editorDirty)scheduleRecoveryDraft();
 }
 function undoEditorAction(){
   flushPendingTextHistory();
@@ -2024,11 +2568,13 @@ function noteCodeEditorInput(){
   if(editorHistory.textTimer) clearTimeout(editorHistory.textTimer);
   fileClipboard=null;
   syncTextareaToActiveFile();
+  editorRevision++;
   updateLines();
   renderFileTree();
   renderFileTabs();
   editorHistory.lastState=captureEditorState();
   editorHistory.textTimer=setTimeout(flushPendingTextHistory,450);
+  if(editorDirty)scheduleRecoveryDraft(650);
 }
 function replaceEditorText(value,selectionStart,selectionEnd,label="Código alterado"){
   const editor=$("#codeEditor");
@@ -2075,8 +2621,17 @@ function getChildrenFiles(parentId){
 }
 
 function isNameTaken(name,parentId,type,ignoreId=null){
-  const collection=type==="folder"?(editorProject?.folders||[]):(editorProject?.files||[]);
-  return collection.some(item=>String(item.id)!==String(ignoreId)&&item.name.toLowerCase()===name.toLowerCase()&&(item.parentId||null)===(parentId||null));
+  const wanted=String(name??"").normalize("NFC").toLocaleLowerCase("pt");
+  const siblings=[
+    ...(editorProject?.folders||[]).map(item=>({...item,__nodeType:"folder"})),
+    ...(editorProject?.files||[]).map(item=>({...item,__nodeType:"file"}))
+  ];
+  return siblings.some(item=>{
+    const sameNode=item.__nodeType===type&&String(item.id)===String(ignoreId);
+    return !sameNode
+      &&String(item.name??"").normalize("NFC").toLocaleLowerCase("pt")===wanted
+      &&(item.parentId||null)===(parentId||null);
+  });
 }
 
 function getFileIcon(file){
@@ -2155,7 +2710,6 @@ function loadActiveFile(fileId,focus=false){
   window.openFileIds=Array.isArray(window.openFileIds)?window.openFileIds.map(String):[];
   if(!window.openFileIds.includes(String(file.id))) window.openFileIds.push(String(file.id));
   showFileInEditor(file);
-  editorDirty=false;
   updateLines();
   renderFileSystem();
   if(focus) $("#codeEditor").focus();
@@ -2179,6 +2733,7 @@ function makeEmptyProject(){
   return {id:null,name:"Meu projeto",lang:"html",code:"",files:[],folders:[],favorite:false,updated:now,created:now};
 }
 function resetEditor(withStarter=false){
+  resetPreviewHistory();
   currentProjectId=null;
   editorProject=withStarter?makeDefaultProject():makeEmptyProject();
   activeFileId=String(editorProject.files[0]?.id||"")||null;
@@ -2206,11 +2761,19 @@ function ensureEditorProject(){
   window.openFileIds=Array.isArray(window.openFileIds)&&window.openFileIds.length?window.openFileIds.map(String):(activeFileId?[String(activeFileId)]:[]);
 }
 
-function newProject(){
+async function newProject(){
+  if(!activeAccountId()){showAuthModal();return false;}
+  if(editorDirty){
+    if(!confirm("Existem alterações por guardar. Clique em OK para guardar antes de criar outro projecto; Cancelar mantém o trabalho actual."))return false;
+    if(!await saveProject())return false;
+  }
   const withStarter=!starterProjectAlreadyCreated&&!starterTemplateDraftUsed&&projects.length===0;
   resetEditor(withStarter);
   if(withStarter) starterTemplateDraftUsed=true;
+  editorDirty=true;
   showPage("write"); $("#codeEditor").focus(); toast(withStarter?"Primeiro projeto criado com arquivos de teste.":"Novo projeto vazio criado.");
+  scheduleRecoveryDraft(100);
+  return true;
 }
 $("#newBtn").onclick=newProject;
 $("#newProjectFromPage").onclick=newProject;
@@ -2223,6 +2786,8 @@ $("#codeEditor").oninput=noteCodeEditorInput;
 $("#codeEditor").addEventListener("focus",()=>{lastInteractionZone="editor";});
 $("#codeEditor").addEventListener("pointerdown",()=>{lastInteractionZone="editor";});
 $("#codeEditor").onscroll=()=>$("#lineNums").scrollTop=$("#codeEditor").scrollTop;
+$("#projectName")?.addEventListener("input",()=>{if(editorProject){editorDirty=true;editorRevision++;scheduleRecoveryDraft(500);}});
+$("#language")?.addEventListener("change",()=>{if(editorProject){editorDirty=true;editorRevision++;scheduleRecoveryDraft(500);}});
 
 function createFile(){
   const historyBefore=beginTrackedEdit();
@@ -2232,7 +2797,6 @@ function createFile(){
   if(name===null) return;
   name=cleanNodeName(name);
   if(!name) return toast("Indique um nome para o arquivo.");
-  if(!name.includes(".")) name += ".txt";
   if(isNameTaken(name,folderId,"file")) return toast("Já existe um arquivo com esse nome nessa pasta.");
   const ext=getFileExtension(name);
   let content="";
@@ -2290,7 +2854,6 @@ function renameNode(type,id){
   if(name===null) return;
   name=cleanNodeName(name);
   if(!name) return toast("O nome não pode ficar vazio.");
-  if(type==="file"&&!name.includes(".")) name += ".txt";
   if(isNameTaken(name,node.parentId||null,type,node.id)) return toast("Já existe um item com esse nome nesse local.");
   node.name=name;
   editorDirty=true;
@@ -2315,7 +2878,7 @@ function duplicateFile(id){
   window.openFileIds=Array.isArray(window.openFileIds)?window.openFileIds.map(String):[];
   window.openFileIds.push(String(file.id));
   showFileInEditor(file);
-  editorDirty=false;
+  editorDirty=true;
   updateLines();
   renderFileSystem();
   finishTrackedEdit(historyBefore);
@@ -2374,7 +2937,33 @@ $("#newFileBtn").onclick=createFile;
 $("#newFolderBtn").onclick=createFolder;
 $("#importFilesBtn").onclick=()=>{pendingImportFolderId=undefined;$("#importFilesInput").click();};
 
-const textFileExtensions=new Set(["txt","html","htm","css","js","mjs","cjs","jsx","ts","tsx","json","py","md","markdown","xml","csv","svg","sql","yml","yaml","ini","conf","log","sh","bash","bat","cmd","ps1","php","java","c","h","cpp","hpp","cs","go","rs","rb","pl","swift","kt","dart","vue","svelte","tex","tsv","properties","toml","env","gitignore","lock","webmanifest","r","ipynb","gradle","makefile","dockerfile","graphql","gql","astro","less","scss","sass"]);
+const textFileExtensions=new Set(["txt","html","htm","css","js","mjs","cjs","jsx","ts","tsx","json","py","md","markdown","xml","csv","svg","sql","yml","yaml","ini","conf","log","sh","bash","bat","cmd","ps1","php","java","c","h","cpp","hpp","cs","go","rs","rb","pl","swift","kt","dart","vue","svelte","tex","tsv","properties","toml","env","gitignore","gitattributes","dockerignore","editorconfig","npmrc","nvmrc","lock","webmanifest","r","ipynb","gradle","graphql","gql","astro","less","scss","sass"]);
+const textFileBasenames=new Set(["dockerfile","makefile","license","licence","readme","changelog","changes","authors","contributors","notice","procfile","gemfile","rakefile","brewfile","justfile","taskfile","cmakelists.txt","requirements","pifile","pipfile","cargo.lock","go.sum","go.mod","package-lock","copying","funding","todo","hosts","fstab","passwd","group"]);
+const knownBinaryExtensions=new Set(["png","jpg","jpeg","gif","webp","avif","ico","bmp","tif","tiff","pdf","zip","7z","rar","gz","bz2","xz","exe","dll","so","dylib","bin","woff","woff2","ttf","otf","mp3","wav","ogg","m4a","aac","mp4","webm","mov","ogv","avi","class","jar","pyc","wasm"]);
+function isKnownTextFilename(name){
+  const base=String(name||"").split(/[\/]/).pop().trim().toLowerCase();
+  if(textFileBasenames.has(base)) return true;
+  if(/^\.env(?:\..+)?$/.test(base)||/^\.(?:gitignore|gitattributes|gitmodules|dockerignore|editorconfig|npmrc|nvmrc|prettierrc|eslintrc|browserslistrc|babelrc)(?:\..*)?$/.test(base)) return true;
+  const ext=getFileExtension(base);
+  return textFileExtensions.has(ext);
+}
+function isTextPayload(name,type,bytes){
+  const base=String(name||"").split(/[\/]/).pop().trim().toLowerCase();
+  const mime=String(type||"").split(";")[0].trim().toLowerCase();
+  if(isKnownTextFilename(base)||mime.startsWith("text/")||["application/json","application/javascript","application/xml","application/x-sh","application/sql","application/manifest+json","application/yaml","application/toml"].includes(mime)) return true;
+  if(mime.startsWith("image/")||mime.startsWith("audio/")||mime.startsWith("video/")||mime.startsWith("font/")||knownBinaryExtensions.has(getFileExtension(base))) return false;
+  // Para nomes sem extensão ou formatos desconhecidos, só classificar como texto se o conteúdo
+  // for UTF-8 válido e não contiver bytes de controlo típicos de ficheiros binários.
+  try{
+    const decoded=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+    if(decoded.includes("\u0000")) return false;
+    for(let i=0;i<decoded.length;i++){
+      const code=decoded.charCodeAt(i);
+      if(code<32&&code!==9&&code!==10&&code!==12&&code!==13) return false;
+    }
+    return true;
+  }catch{return false;}
+}
 function bytesToBase64(bytes){
   let binary="";
   const chunkSize=0x8000;
@@ -2414,10 +3003,10 @@ async function importSelectedFiles(fileList){
     try{
       const bytes=new Uint8Array(await picked.arrayBuffer());
       const ext=getFileExtension(picked.name);
-      const isSpecialTextName=/^(?:\.env\.example|\.gitignore|\.gitattributes|\.editorconfig|\.npmrc|\.nvmrc)$/i.test(picked.name||"");
-      const isText=isSpecialTextName||(picked.type||"").startsWith("text/")||textFileExtensions.has(ext)||["application/json","application/javascript","application/xml","application/x-sh","application/sql"].includes((picked.type||"").toLowerCase());
+      const isText=isTextPayload(picked.name,picked.type,bytes);
       const content=isText?new TextDecoder("utf-8").decode(bytes):bytesToBase64(bytes);
-      const binary=!isText,mimeType=picked.type||"application/octet-stream";
+      const guessedMime=previewMimeType({name:picked.name,mimeType:"application/octet-stream"});
+      const binary=!isText,mimeType=(picked.type&&picked.type!=="application/octet-stream")?picked.type:(isText?(guessedMime!=="application/octet-stream"?guessedMime:"text/plain"):guessedMime);
       const cleanName=cleanNodeName(picked.name)||"ficheiro-importado.txt";
       const existing=replaceConflicts?editorProject.files.find(file=>!replacedIds.has(String(file.id))&&file.name.toLowerCase()===cleanName.toLowerCase()&&(file.parentId||null)===(parentId||null)):null;
       if(existing){
@@ -2574,6 +3163,11 @@ function pasteFileClipboard(){
 }
 
 let draggingProjectFileId=null;
+function clearFileDropHighlights(){
+  $("#fileTree").querySelectorAll(".drop-target,.dragging").forEach(node=>node.classList.remove("drop-target","dragging"));
+  $("#fileTree").classList.remove("external-file-drop");
+}
+function folderTargetFromDrop(target){return target?.closest?.('.folder-node[data-drop-target="folder"]')||null;}
 $("#fileTree").addEventListener("dragstart",e=>{
   const fileNode=e.target.closest('.file-node[data-node-type="file"]');
   if(!fileNode||!getFileById(fileNode.dataset.nodeId)) return;
@@ -2584,33 +3178,46 @@ $("#fileTree").addEventListener("dragstart",e=>{
   fileClipboard=null;
 });
 $("#fileTree").addEventListener("dragover",e=>{
-  if(!draggingProjectFileId||!getFileById(draggingProjectFileId)) return;
+  const internal=!!(draggingProjectFileId&&getFileById(draggingProjectFileId));
+  const externalFiles=Array.from(e.dataTransfer?.types||[]).includes("Files");
+  if(!internal&&!externalFiles) return;
   e.preventDefault();
-  if(e.dataTransfer) e.dataTransfer.dropEffect="move";
+  if(e.dataTransfer) e.dataTransfer.dropEffect=internal?"move":"copy";
   $("#fileTree").querySelectorAll(".drop-target").forEach(node=>node.classList.remove("drop-target"));
-  const folderNode=e.target.closest('.folder-node[data-drop-target="folder"]');
+  const folderNode=folderTargetFromDrop(e.target);
   if(folderNode) folderNode.classList.add("drop-target");
+  $("#fileTree").classList.toggle("external-file-drop",!internal&&externalFiles);
 });
 $("#fileTree").addEventListener("dragleave",e=>{
   if(e.relatedTarget&&$("#fileTree").contains(e.relatedTarget)) return;
-  $("#fileTree").querySelectorAll(".drop-target").forEach(node=>node.classList.remove("drop-target"));
+  clearFileDropHighlights();
 });
 $("#fileTree").addEventListener("drop",e=>{
-  if(!draggingProjectFileId||!getFileById(draggingProjectFileId)) return;
-  e.preventDefault();
-  const folderNode=e.target.closest('.folder-node[data-drop-target="folder"]');
-  const destination=folderNode?folderNode.dataset.nodeId:null;
-  const fileId=draggingProjectFileId;
-  const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
-  const actualDestination=folderNode?destination:(siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):null);
-  draggingProjectFileId=null;
-  $("#fileTree").querySelectorAll(".drop-target,.dragging").forEach(node=>node.classList.remove("drop-target","dragging"));
-  moveFileToFolder(fileId,actualDestination);
+  const internal=!!(draggingProjectFileId&&getFileById(draggingProjectFileId));
+  const folderNode=folderTargetFromDrop(e.target);
+  if(internal){
+    e.preventDefault();
+    const fileId=draggingProjectFileId;
+    const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
+    const actualDestination=folderNode?folderNode.dataset.nodeId:(siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):null);
+    draggingProjectFileId=null;
+    clearFileDropHighlights();
+    moveFileToFolder(fileId,actualDestination);
+    return;
+  }
+  const pickedFiles=Array.from(e.dataTransfer?.files||[]);
+  if(pickedFiles.length){
+    e.preventDefault();
+    // Arrastar ficheiros do computador importa para a pasta alvo, ou para a raiz ao largar no espaço vazio.
+    const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
+    const destination=folderNode?String(folderNode.dataset.nodeId):(siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):null);
+    pendingImportFolderId=destination;
+    if(destination) expandFolderPath(destination);
+    clearFileDropHighlights();
+    importSelectedFiles(pickedFiles);
+  }
 });
-$("#fileTree").addEventListener("dragend",()=>{
-  draggingProjectFileId=null;
-  $("#fileTree").querySelectorAll(".drop-target,.dragging").forEach(node=>node.classList.remove("drop-target","dragging"));
-});
+$("#fileTree").addEventListener("dragend",()=>{draggingProjectFileId=null;clearFileDropHighlights();});
 
 $("#lineNumbers").onchange=e=>{
   $("#codePanel").classList.toggle("show-lines",e.target.checked); updateLines();
@@ -2624,17 +3231,39 @@ function changeFont(amount){
   $("#codeEditor").style.fontSize=size+"px"; $("#lineNums").style.fontSize=size+"px";
 }
 
+let editorFullscreenScrollY=0;
+let editorFullscreenReturnFocus=null;
 function enterFullscreen(){
-  $("#codePanel").classList.add("fullscreen");
-  $("#fullscreenBtn").style.display="none";
-  $("#exitFullscreenBtn").style.display="inline-flex";
+  const panel=$("#codePanel"),button=$("#fullscreenBtn"),exitButton=$("#exitFullscreenBtn"),editor=$("#codeEditor");
+  if(!panel||panel.classList.contains("fullscreen"))return;
+  editorFullscreenScrollY=window.scrollY||window.pageYOffset||0;
+  editorFullscreenReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  panel.classList.add("fullscreen");
   document.body.classList.add("editor-fullscreen");
+  if(button){button.style.display="none";button.setAttribute("aria-pressed","true");}
+  if(exitButton)exitButton.style.display="inline-flex";
+  document.documentElement.classList.add("editor-fullscreen-root");
+  requestAnimationFrame(()=>{
+    updateLines();
+    try{editor?.focus({preventScroll:true});}catch{editor?.focus();}
+  });
 }
 function exitFullscreen(){
-  $("#codePanel").classList.remove("fullscreen");
-  $("#fullscreenBtn").style.display="inline-flex";
-  $("#exitFullscreenBtn").style.display="none";
+  const panel=$("#codePanel"),button=$("#fullscreenBtn"),exitButton=$("#exitFullscreenBtn");
+  if(!panel||!panel.classList.contains("fullscreen"))return;
+  panel.classList.remove("fullscreen");
   document.body.classList.remove("editor-fullscreen");
+  document.documentElement.classList.remove("editor-fullscreen-root");
+  if(button){button.style.display="inline-flex";button.setAttribute("aria-pressed","false");}
+  if(exitButton)exitButton.style.display="none";
+  requestAnimationFrame(()=>{
+    updateLines();
+    window.scrollTo({top:editorFullscreenScrollY,left:0,behavior:"auto"});
+    if(editorFullscreenReturnFocus&&document.contains(editorFullscreenReturnFocus)){
+      try{editorFullscreenReturnFocus.focus({preventScroll:true});}catch{editorFullscreenReturnFocus.focus();}
+    }
+    editorFullscreenReturnFocus=null;
+  });
 }
 function enterResultFullscreen(){
   $("#resultPanel").classList.add("result-fullscreen");
@@ -2695,8 +3324,8 @@ document.addEventListener("pointerdown",e=>{
   lastInteractionZone="app";
 },true);
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape" && $("#codePanel").classList.contains("fullscreen")) exitFullscreen();
-  if(e.key==="Escape" && $("#resultPanel").classList.contains("result-fullscreen")) exitResultFullscreen();
+  if(e.key==="Escape" && $("#codePanel").classList.contains("fullscreen")) { e.preventDefault(); exitFullscreen(); return; }
+  if(e.key==="Escape" && $("#resultPanel").classList.contains("result-fullscreen")) { e.preventDefault(); exitResultFullscreen(); return; }
 
   const ctrl=e.ctrlKey||e.metaKey;
   const key=String(e.key||"").toLowerCase();
@@ -2755,19 +3384,257 @@ document.addEventListener("keydown",e=>{
   }
 });
 
-function formatCode(){
-  const historyBefore=beginTrackedEdit();
-  const ta=$("#codeEditor"), code=ta.value, file=getFileById(activeFileId), fileLang=getFileLanguage(file);
-  if(file?.binary){toast("Este é um ficheiro binário e não pode ser formatado como texto.");return;}
-  if(fileLang==="javascript"||$("#language").value==="javascript"){
-    ta.value=code.replace(/;\s*/g,";\n").replace(/\{\s*/g," {\n").replace(/\}\s*/g,"}\n").replace(/\n{2,}/g,"\n").trim();
-  } else {
-    ta.value=code.replace(/>\s*</g,">\n<").replace(/\n{2,}/g,"\n").trim();
+const JS_REGEX_PREFIX_WORDS=new Set(["await","case","delete","do","else","in","instanceof","new","of","return","throw","typeof","void","yield","yield*","extends"]);
+const JS_CONTROL_PAREN_WORDS=new Set(["if","while","for","with","switch","catch"]);
+function skipJsQuoted(source,start,quote){
+  for(let i=start+1;i<source.length;i++){
+    const ch=source[i];
+    if(ch==="\\"){i++;continue;}
+    if(ch===quote)return i+1;
+    if(quote!=="`"&&(ch==="\n"||ch==="\r"))return -1;
   }
+  return -1;
+}
+function skipJsRegex(source,start){
+  let inClass=false;
+  for(let i=start+1;i<source.length;i++){
+    const ch=source[i];
+    if(ch==="\\"){i++;continue;}
+    if(ch==="\n"||ch==="\r")return -1;
+    if(ch==="["){inClass=true;continue;}
+    if(ch==="]"){inClass=false;continue;}
+    if(ch==="/"&&!inClass){i++;while(i<source.length&&/[a-z]/i.test(source[i]))i++;return i;}
+  }
+  return -1;
+}
+function skipJsTemplateExpression(source,start){
+  let i=start,depth=1,canStartRegex=true,lastWord="";
+  const parens=[];
+  while(i<source.length){
+    const ch=source[i];
+    if(/\s/.test(ch)){i++;continue;}
+    if(ch==="'"||ch==='"'){
+      const end=skipJsQuoted(source,i,ch);if(end<0)return -1;i=end;canStartRegex=false;lastWord="";continue;
+    }
+    if(ch==="`"){
+      const end=skipJsTemplate(source,i);if(end<0)return -1;i=end;canStartRegex=false;lastWord="";continue;
+    }
+    if(ch==="/"&&source[i+1]==="/"){i+=2;while(i<source.length&&source[i]!=="\n"&&source[i]!=="\r")i++;continue;}
+    if(ch==="/"&&source[i+1]==="*"){const end=source.indexOf("*/",i+2);if(end<0)return -1;i=end+2;continue;}
+    if(ch==="/"&&canStartRegex){const end=skipJsRegex(source,i);if(end>i){i=end;canStartRegex=false;lastWord="";continue;}}
+    if(/[A-Za-z_$]/.test(ch)){
+      const begin=i++;while(i<source.length&&/[\w$]/.test(source[i]))i++;
+      lastWord=source.slice(begin,i);canStartRegex=JS_REGEX_PREFIX_WORDS.has(lastWord);continue;
+    }
+    if(/[0-9]/.test(ch)){i++;while(i<source.length&&/[\w.]/.test(source[i]))i++;lastWord="";canStartRegex=false;continue;}
+    if(ch==="{"){depth++;canStartRegex=true;lastWord="";i++;continue;}
+    if(ch==="}"){depth--;if(depth===0)return i+1;canStartRegex=false;lastWord="";i++;continue;}
+    if(ch==="("){parens.push(JS_CONTROL_PAREN_WORDS.has(lastWord));canStartRegex=true;lastWord="";i++;continue;}
+    if(ch===")"){canStartRegex=!!parens.pop();lastWord="";i++;continue;}
+    if(ch==="]"){canStartRegex=false;lastWord="";i++;continue;}
+    if(ch==="."){canStartRegex=false;lastWord="";i++;continue;}
+    if((ch==="+"||ch==="-")&&source[i+1]===ch){canStartRegex=false;i+=2;lastWord="";continue;}
+    canStartRegex="=,:;!?~+-*%&|^<>/".includes(ch)||ch==="[";
+    lastWord="";i++;
+  }
+  return -1;
+}
+function skipJsTemplate(source,start){
+  for(let i=start+1;i<source.length;){
+    const ch=source[i];
+    if(ch==="\\"){i+=2;continue;}
+    if(ch==="`")return i+1;
+    if(ch==="$"&&source[i+1]==="{"){const end=skipJsTemplateExpression(source,i+2);if(end<0)return -1;i=end;continue;}
+    i++;
+  }
+  return -1;
+}
+function classifyJsBrace(source,index){
+  const prefix=source.slice(0,index).trimEnd();
+  if(!prefix||/[;}]$/.test(prefix)||/=>$/.test(prefix))return "block";
+  if(/\b(?:else|try|finally|do)\s*$/.test(prefix))return "block";
+  if(/\b(?:if|while|for|with|switch|catch)\s*\([^)]*\)\s*$/.test(prefix))return "block";
+  if(/\bfunction(?:\s+[$\w]+)?\s*\([^)]*\)(?:\s*:[^{]+)?\s*$/.test(prefix))return "block";
+  if(/\bclass(?:\s+[$\w]+)?(?:\s+extends\s+[^{}]+)?\s*$/.test(prefix))return "block";
+  // Em classes/objectos, métodos têm a forma nome(args) { ... }.
+  if(/(?:^|[,{;]\s*)[$\w]+\s*\([^)]*\)\s*$/.test(prefix))return "block";
+  return "object";
+}
+function formatJavaScriptSafely(source){
+  // Function valida a sintaxe sem executar o código do utilizador.
+  try{new Function(source);}catch(err){return {ok:false,reason:"O JavaScript contém sintaxe que o formatador não consegue validar com segurança. O conteúdo foi mantido."};}
+  let out="",indent=0,lineStart=true,parenDepth=0,lastWord="",canStartRegex=true;
+  const parens=[],braceContexts=[];
+  const emit=(text)=>{
+    if(!text)return;
+    if(lineStart&&!/^[\r\n]/.test(text)){out+="  ".repeat(Math.max(0,indent));lineStart=false;}
+    out+=text;
+    lineStart=/[\r\n]$/.test(text);
+  };
+  const newline=()=>{
+    out=out.replace(/[ \t]+$/g,"");
+    if(!out.endsWith("\n"))out+="\n";
+    lineStart=true;
+  };
+  for(let i=0;i<source.length;){
+    const ch=source[i];
+    if(/[ \t\r\n]/.test(ch)){
+      let j=i+1;while(j<source.length&&/[ \t\r\n]/.test(source[j]))j++;
+      const ws=source.slice(i,j),lineBreaks=(ws.match(/\r\n|\r|\n/g)||[]).length;
+      if(lineBreaks){
+        out=out.replace(/[ \t]+$/g,"");
+        if(!out.endsWith("\n"))out+="\n";
+        if(lineBreaks>1&&!out.endsWith("\n\n"))out+="\n";
+        lineStart=true;
+      }else if(!lineStart)out+=ws;
+      i=j;continue;
+    }
+    if(ch==="'"||ch==='"'){
+      const end=skipJsQuoted(source,i,ch);if(end<0)return {ok:false,reason:"Foi encontrada uma string incompleta. O código original foi mantido."};
+      emit(source.slice(i,end));i=end;canStartRegex=false;lastWord="";continue;
+    }
+    if(ch==="`"){
+      const end=skipJsTemplate(source,i);if(end<0)return {ok:false,reason:"Foi encontrado um template literal incompleto. O código original foi mantido."};
+      emit(source.slice(i,end));i=end;canStartRegex=false;lastWord="";continue;
+    }
+    if(ch==="/"&&source[i+1]==="/"){
+      let j=i+2;while(j<source.length&&source[j]!=="\n"&&source[j]!=="\r")j++;
+      emit(source.slice(i,j));i=j;continue;
+    }
+    if(ch==="/"&&source[i+1]==="*"){
+      const end=source.indexOf("*/",i+2);if(end<0)return {ok:false,reason:"Foi encontrado um comentário incompleto. O código original foi mantido."};
+      const j=end+2;emit(source.slice(i,j));i=j;continue;
+    }
+    if(ch==="/"&&canStartRegex){
+      const end=skipJsRegex(source,i);
+      if(end>i){emit(source.slice(i,end));i=end;canStartRegex=false;lastWord="";continue;}
+    }
+    if(/[A-Za-z_$]/.test(ch)){
+      let j=i+1;while(j<source.length&&/[\w$]/.test(source[j]))j++;
+      const word=source.slice(i,j);emit(word);i=j;lastWord=word;canStartRegex=JS_REGEX_PREFIX_WORDS.has(word);continue;
+    }
+    if(/[0-9]/.test(ch)){
+      let j=i+1;while(j<source.length&&/[\w.]/.test(source[j]))j++;
+      emit(source.slice(i,j));i=j;lastWord="";canStartRegex=false;continue;
+    }
+    if(ch==="{"){braceContexts.push(classifyJsBrace(source,i));emit(ch);indent++;newline();i++;canStartRegex=true;lastWord="";continue;}
+    if(ch==="}"){newline();indent=Math.max(0,indent-1);emit(ch);newline();const braceType=braceContexts.pop()||"block";i++;canStartRegex=braceType==="block";lastWord="";continue;}
+    if(ch==="("){parens.push(JS_CONTROL_PAREN_WORDS.has(lastWord));parenDepth++;emit(ch);i++;canStartRegex=true;lastWord="";continue;}
+    if(ch===")"){parenDepth=Math.max(0,parenDepth-1);const control=!!parens.pop();emit(ch);i++;canStartRegex=control;lastWord="";continue;}
+    if(ch==="["){emit(ch);i++;canStartRegex=true;lastWord="";continue;}
+    if(ch==="]"){emit(ch);i++;canStartRegex=false;lastWord="";continue;}
+    if(ch===";"){emit(ch);i++;if(parenDepth===0)newline();canStartRegex=true;lastWord="";continue;}
+    if(ch==="."){emit(ch);i++;canStartRegex=false;lastWord="";continue;}
+    if((ch==="+"||ch==="-")&&source[i+1]===ch){emit(ch+ch);i+=2;canStartRegex=false;lastWord="";continue;}
+    emit(ch);i++;canStartRegex="=,:;!?~+-*%&|^<>/".includes(ch)||ch==="[";lastWord="";
+  }
+  out=out.trim();
+  try{new Function(out);}catch(err){return {ok:false,reason:"A formatação não passou na validação de sintaxe. O código original foi mantido."};}
+  return {ok:true,code:out};
+}
+function formatCssSafely(source){
+  let out="",indent=0,lineStart=true,parenDepth=0;
+  const emit=(text)=>{if(!text)return;if(lineStart&&!/^[\r\n]/.test(text)){out+="  ".repeat(Math.max(0,indent));lineStart=false;}out+=text;lineStart=/[\r\n]$/.test(text);};
+  const newline=()=>{out=out.replace(/[ \t]+$/g,"");if(!out.endsWith("\n"))out+="\n";lineStart=true;};
+  for(let i=0;i<source.length;){
+    const ch=source[i];
+    if(ch==="'"||ch==='"'){
+      const end=skipJsQuoted(source,i,ch);if(end<0)return {ok:false,reason:"Foi encontrada uma string CSS incompleta. O conteúdo foi mantido."};
+      emit(source.slice(i,end));i=end;continue;
+    }
+    if(ch==="/"&&source[i+1]==="*"){
+      const end=source.indexOf("*/",i+2);if(end<0)return {ok:false,reason:"Foi encontrado um comentário CSS incompleto. O conteúdo foi mantido."};
+      emit(source.slice(i,end+2));i=end+2;continue;
+    }
+    if(ch==="\\"){emit(source.slice(i,Math.min(i+2,source.length)));i+=2;continue;}
+    if(/[ \t\r\n]/.test(ch)){
+      let j=i+1;while(j<source.length&&/[ \t\r\n]/.test(source[j]))j++;
+      const ws=source.slice(i,j),breaks=(ws.match(/\r\n|\r|\n/g)||[]).length;
+      if(breaks){out=out.replace(/[ \t]+$/g,"");if(!out.endsWith("\n"))out+="\n";if(breaks>1&&!out.endsWith("\n\n"))out+="\n";lineStart=true;}
+      else if(!lineStart)out+=ws;
+      i=j;continue;
+    }
+    if(ch==="(")parenDepth++;else if(ch===")")parenDepth=Math.max(0,parenDepth-1);
+    if(ch==="{"&&parenDepth===0){emit(ch);indent++;newline();i++;continue;}
+    if(ch==="}"&&parenDepth===0){newline();indent=Math.max(0,indent-1);emit(ch);newline();i++;continue;}
+    if(ch===";"&&parenDepth===0){emit(ch);newline();i++;continue;}
+    emit(ch);i++;
+  }
+  return {ok:true,code:out.trim()};
+}
+function parseHtmlTagSafe(source,start){
+  if(source[start]!=="<")return null;
+  let quote=null;
+  for(let i=start+1;i<source.length;i++){
+    const ch=source[i];
+    if(quote){if(ch===quote)quote=null;else if(ch==="\\")i++;continue;}
+    if(ch==="'"||ch==='"'){quote=ch;continue;}
+    if(ch===">"){
+      const raw=source.slice(start,i+1),match=raw.match(/^<\s*(\/?)\s*([A-Za-z][\w:-]*)/);
+      if(!match)return {end:i+1,text:raw,name:"",closing:false,void:true,type:"tag",block:false};
+      const name=match[2].toLowerCase(),closing=!!match[1],voidTag=/\/\s*>$/.test(raw)||/^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(name);
+      const block=/^(address|article|aside|blockquote|body|caption|dd|details|dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|head|header|hr|html|legend|li|main|nav|ol|optgroup|option|p|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)$/.test(name);
+      return {end:i+1,text:raw,name,closing,void:closing||voidTag,type:"tag",block};
+    }
+  }
+  return null;
+}
+function formatHtmlSafely(source){
+  const tokens=[];let i=0;
+  while(i<source.length){
+    if(source.startsWith("<!--",i)){
+      const end=source.indexOf("-->",i+4),stop=end<0?source.length:end+3;
+      tokens.push({type:"opaque",text:source.slice(i,stop),block:false});i=stop;continue;
+    }
+    if(source[i]==="<"){
+      const tag=parseHtmlTagSafe(source,i);
+      if(tag){
+        if(!tag.closing&&!tag.void&&["script","style","pre","textarea"].includes(tag.name)){
+          const closeRe=new RegExp("</\\s*"+tag.name+"\\s*>","ig");closeRe.lastIndex=tag.end;
+          const close=closeRe.exec(source),stop=close?close.index+close[0].length:source.length;
+          tokens.push({type:"opaque",text:source.slice(i,stop),block:true});i=stop;continue;
+        }
+        tokens.push(tag);i=tag.end;continue;
+      }
+    }
+    let j=i+1;while(j<source.length&&source[j]!=="<")j++;
+    tokens.push({type:"text",text:source.slice(i,j),block:false});i=j;
+  }
+  let out="";
+  const tagLike=token=>token&&(token.type==="tag"||token.type==="opaque");
+  for(let n=0;n<tokens.length;n++){
+    const token=tokens[n],prev=tokens[n-1],next=tokens[n+1];
+    if(token.type==="text"&&!token.text.trim()&&tagLike(prev)&&tagLike(next)&&(prev.block||next.block)){
+      out+=token.text.includes("\n")?token.text:"\n";continue;
+    }
+    if(tagLike(token)&&tagLike(prev)&&(prev.block||token.block)&&!out.endsWith("\n"))out+="\n";
+    out+=token.text;
+  }
+  return {ok:true,code:out.trim()};
+}
+function formatCode(){
+  const ta=$("#codeEditor"),code=ta.value,file=getFileById(activeFileId),ext=getFileExtension(file?.name||"");
+  if(file?.binary){toast("Este é um ficheiro binário e não pode ser formatado como texto.");return;}
+  let result;
+  if(["js","mjs","cjs"].includes(ext)||(ext==="txt"&&$("#language").value==="javascript"))result=formatJavaScriptSafely(code);
+  else if(ext==="css")result=formatCssSafely(code);
+  else if(["html","htm"].includes(ext))result=formatHtmlSafely(code);
+  else if(["json","webmanifest"].includes(ext)){
+    try{result={ok:true,code:JSON.stringify(JSON.parse(code),null,2)};}
+    catch(err){result={ok:false,reason:"O JSON contém um erro de sintaxe. O conteúdo original foi mantido."};}
+  }else if(["jsx","tsx","ts","scss","sass","less"].includes(ext)){
+    toast("A formatação automática deste formato ainda não está integrada; o ficheiro foi mantido sem alterações.");return;
+  }else{
+    toast("Este tipo de ficheiro não tem formatação automática disponível. O conteúdo foi mantido.");return;
+  }
+  if(!result.ok){toast(result.reason||"Não foi possível formatar o ficheiro. O conteúdo original foi mantido.");return;}
+  if(result.code===code){toast("O código já está organizado.");return;}
+  const historyBefore=beginTrackedEdit();
+  ta.value=result.code;
   syncTextareaToActiveFile();
-  updateLines(); renderFileTree(); renderFileTabs();
+  updateLines();renderFileTree();renderFileTabs();
   finishTrackedEdit(historyBefore);
-  toast("Código organizado.");
+  toast("Código organizado e validado.");
 }
 $("#formatBtn").onclick=formatCode;
 function clearEditorCode(){
@@ -2830,11 +3697,7 @@ function resolveProjectFile(project,reference,fromFile){
   const target=normalizeAssetReference(reference,fromPath);
   if(target===null) return null;
   const files=project?.files||[];
-  const exact=files.find(file=>projectNodePath(project,file)===target);
-  if(exact) return exact;
-  // Keep compatibility with earlier V1 projects that referenced assets by basename.
-  const basename=target.split("/").pop();
-  return files.find(file=>file.name===basename)||null;
+  return files.find(file=>projectNodePath(project,file)===target)||null;
 }
 function fileToDataUrl(file){
   if(!file) return "";
@@ -2843,22 +3706,138 @@ function fileToDataUrl(file){
   return `data:${mime};base64,${encoded}`;
 }
 function rewriteCssAssetPaths(project,css,sourceFile,stack=new Set()){
-  let output=String(css||"");
+  const input=String(css||"");
   const currentKey=sourceFile?String(sourceFile.id):"inline";
   const nextStack=new Set(stack);nextStack.add(currentKey);
-  // Inline local @import files, preserving optional media conditions and avoiding circular imports.
-  output=output.replace(/@import\s+(?:url\(\s*)?(['"]?)([^'"\s)]+)\1\s*\)?\s*([^;]*);/gi,(whole,quote,reference,media)=>{
-    const imported=resolveProjectFile(project,reference,sourceFile);
-    if(!imported||getFileExtension(imported.name)!=="css"||imported.binary||nextStack.has(String(imported.id))) return whole;
-    const nested=rewriteCssAssetPaths(project,imported.content,imported,nextStack);
-    return media&&media.trim()?`@media ${media.trim()}{\n${nested}\n}`:nested;
-  });
-  output=output.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi,(whole,quote,reference)=>{
-    const value=String(reference||"").trim();
-    if(!value||/^(?:data:|blob:|https?:|\/\/|#)/i.test(value)) return whole;
-    const asset=resolveProjectFile(project,value,sourceFile);
-    return asset?`url(${fileToDataUrl(asset)})`:whole;
-  });
+  const readQuoted=(text,start)=>{
+    const quote=text[start];let i=start+1;
+    while(i<text.length){
+      if(text[i]==="\\"){i+=2;continue;}
+      if(text[i]===quote)return {value:text.slice(start+1,i),end:i+1,quote};
+      i++;
+    }
+    return {value:text.slice(start+1),end:text.length,quote};
+  };
+  const skipSpaceAndComments=(text,start)=>{
+    let i=start;
+    while(i<text.length){
+      if(/\s/.test(text[i])){i++;continue;}
+      if(text[i]==="/"&&text[i+1]==="*"){const close=text.indexOf("*/",i+2);i=close<0?text.length:close+2;continue;}
+      break;
+    }
+    return i;
+  };
+  const findStatementEnd=(text,start)=>{
+    let i=start,quote="",paren=0;
+    while(i<text.length){
+      const ch=text[i];
+      if(quote){if(ch==="\\"){i+=2;continue;}if(ch===quote)quote="";i++;continue;}
+      if(ch==="/"&&text[i+1]==="*"){const close=text.indexOf("*/",i+2);i=close<0?text.length:close+2;continue;}
+      if(ch==="'"||ch==='"'){quote=ch;i++;continue;}
+      if(ch==="(")paren++;else if(ch===")")paren=Math.max(0,paren-1);
+      if(ch===";"&&paren===0)return i+1;
+      if(ch==="}"&&paren===0)return i;
+      i++;
+    }
+    return text.length;
+  };
+  const parseImport=(statement)=>{
+    let i=7; // length of @import
+    i=skipSpaceAndComments(statement,i);
+    let reference="";
+    if(/^url\s*\(/i.test(statement.slice(i))){
+      i+=statement.slice(i).match(/^url\s*\(/i)[0].length;
+      i=skipSpaceAndComments(statement,i);
+      if(statement[i]==="'"||statement[i]==='"'){
+        const parsed=readQuoted(statement,i);reference=parsed.value;i=parsed.end;
+        i=skipSpaceAndComments(statement,i);if(statement[i]===")")i++;
+      }else{
+        const close=statement.indexOf(")",i);if(close<0)return null;
+        reference=statement.slice(i,close).trim();i=close+1;
+      }
+    }else if(statement[i]==="'"||statement[i]==='"'){
+      const parsed=readQuoted(statement,i);reference=parsed.value;i=parsed.end;
+    }else{
+      const start=i;while(i<statement.length&&!/[\s;]/.test(statement[i]))i++;
+      reference=statement.slice(start,i).trim();
+    }
+    const semicolon=statement.lastIndexOf(";");
+    const tail=statement.slice(i,semicolon>=i?semicolon:statement.length).trim();
+    return reference?{reference,tail}:null;
+  };
+  const parseUrl=(text,openParen)=>{
+    let i=openParen+1;
+    while(i<text.length&&/\s/.test(text[i]))i++;
+    let value="";
+    if(text[i]==="'"||text[i]==='"'){
+      const parsed=readQuoted(text,i);value=parsed.value;i=parsed.end;
+      while(i<text.length&&/\s/.test(text[i]))i++;
+      if(text[i]!==")")return null;
+      return {value,end:i+1};
+    }
+    const start=i;let quote="";
+    while(i<text.length){
+      const ch=text[i];
+      if(ch==="\\"){i+=2;continue;}
+      if(ch===")")break;
+      i++;
+    }
+    if(i>=text.length)return null;
+    value=text.slice(start,i).trim();
+    return {value,end:i+1};
+  };
+  let output="",i=0;
+  while(i<input.length){
+    // Preserve comments and quoted strings byte-for-byte: url() and @import inside them are not CSS instructions.
+    if(input[i]==="/"&&input[i+1]==="*"){
+      const close=input.indexOf("*/",i+2);const end=close<0?input.length:close+2;
+      output+=input.slice(i,end);i=end;continue;
+    }
+    if(input[i]==="'"||input[i]==='"'){
+      const parsed=readQuoted(input,i);output+=input.slice(i,parsed.end);i=parsed.end;continue;
+    }
+    const before=i===0?"":input[i-1];
+    if(input.slice(i,i+7).toLowerCase()==="@import"&&!/[\w-]/.test(before)){
+      const end=findStatementEnd(input,i),statement=input.slice(i,end),parsed=parseImport(statement);
+      if(parsed){
+        const imported=resolveProjectFile(project,parsed.reference,sourceFile);
+        if(imported&&getFileExtension(imported.name)==="css"&&!imported.binary){
+          if(nextStack.has(String(imported.id))){
+            // Break a local import cycle at the repeated edge. The stylesheet has already been
+            // included higher in the chain; retaining a relative @import would fail inside srcdoc.
+            output+="/* importação CSS circular omitida na pré-visualização */";
+          }else{
+            const nested=rewriteCssAssetPaths(project,imported.content,imported,nextStack);
+            const tail=parsed.tail||"";
+            if(!tail)output+=nested;
+            else if(!/\b(?:layer|supports)\b/i.test(tail))output+=`@media ${tail}{\n${nested}\n}`;
+            else{
+              // Preserve modern @import modifiers (layer/supports) while making the stylesheet
+              // self-contained for the isolated preview.
+              const dataUrl=fileToDataUrl({...imported,content:nested,binary:false,mimeType:"text/css"});
+              output+=`@import url("${dataUrl}") ${tail};`;
+            }
+          }
+        }else output+=statement;
+      }else output+=statement;
+      i=end;continue;
+    }
+    if(input.slice(i,i+3).toLowerCase()==="url"&&!/[\w-]/.test(before)&&!/[\w-]/.test(input[i+3]||"")){
+      let open=i+3;while(open<input.length&&/\s/.test(input[open]))open++;
+      if(input[open]==="("){
+        const parsed=parseUrl(input,open);
+        if(parsed){
+          const raw=parsed.value.trim();
+          if(raw&&!/^(?:data:|blob:|https?:|\/\/|#|var\()/i.test(raw)){
+            const asset=resolveProjectFile(project,raw,sourceFile);
+            if(asset){output+=`url("${fileToDataUrl(asset)}")`;i=parsed.end;continue;}
+          }
+          output+=input.slice(i,parsed.end);i=parsed.end;continue;
+        }
+      }
+    }
+    output+=input[i];i++;
+  }
   return output;
 }
 function rewriteSrcset(project,value,sourceFile){
@@ -2880,93 +3859,213 @@ function previewAssetPayload(project){
   });
   return payload;
 }
-function makePreviewRuntime(project,pageFile){
+const previewStorageFallback=new Map();
+let activePreviewStorageKey=null;
+let activePreviewSessionStorageKey=null;
+let previewStorageWarningShown=false;
+function warnPreviewStorageNotDurable(message){
+  if(previewStorageWarningShown)return;
+  previewStorageWarningShown=true;
+  toast(message||"O navegador não conseguiu guardar permanentemente os dados usados na pré-visualização. Eles permanecem apenas nesta sessão; exporte uma cópia do projecto e evite fechar a página até resolver o armazenamento.");
+}
+function getPreviewStorageKey(project,kind="local"){
+  const account=activeAccountId()||"anonymous";
+  const projectId=String(project?.id??currentProjectId??project?.name??"unsaved-project");
+  return "luzacode_preview_"+kind+"_storage_v1:"+encodeURIComponent(String(account))+":"+encodeURIComponent(projectId);
+}
+function readPreviewStorageSnapshot(key,kind="local"){
+  const fallback=previewStorageFallback.get(key);
+  if(fallback&&typeof fallback==="object")return {...fallback};
+  try{
+    const store=kind==="session"?sessionStorage:localStorage;
+    const raw=store.getItem(key);
+    if(raw){const parsed=JSON.parse(raw);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))return Object.fromEntries(Object.entries(parsed).filter(([k,v])=>typeof k==="string"&&typeof v==="string").slice(0,1000));}
+  }catch{}
+  return {};
+}
+function persistPreviewStorageSnapshot(key,snapshot,kind="local"){
+  try{
+    const clean={};
+    for(const [name,value] of Object.entries(snapshot||{}).slice(0,1000)){
+      if(typeof name!=="string")continue;
+      clean[name.slice(0,2048)]=String(value).slice(0,65536);
+    }
+    const serialised=JSON.stringify(clean);
+    if(new TextEncoder().encode(serialised).byteLength>240*1024){
+      previewStorageFallback.set(key,clean);
+      warnPreviewStorageNotDurable("O armazenamento da pré-visualização excedeu 240 KiB. Os dados ficam apenas nesta sessão; exporte um ZIP de segurança antes de fechar o LUZACODE.");
+      return false;
+    }
+    (kind==="session"?sessionStorage:localStorage).setItem(key,serialised);
+    previewStorageFallback.set(key,clean);
+    return true;
+  }catch(error){
+    try{previewStorageFallback.set(key,{...snapshot});}catch{}
+    console.warn("Não foi possível persistir o armazenamento da pré-visualização:",error);
+    warnPreviewStorageNotDurable("O navegador não conseguiu guardar permanentemente os dados da pré-visualização. Os dados ficam apenas nesta sessão; exporte um ZIP de segurança antes de fechar o LUZACODE.");
+    return false;
+  }
+}
+function makePreviewRuntime(project,pageFile,routeState=previewPageRouteState){
   const payload=JSON.stringify(previewAssetPayload(project)).replace(/</g,"\\u003c");
   const pagePath=JSON.stringify(pageFile?projectNodePath(project,pageFile):"").replace(/</g,"\\u003c");
-  return `<script data-luzacode-console="1">\n(function(){\n  console.log=(...a)=>parent.postMessage({type:"log",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");\n  console.error=(...a)=>parent.postMessage({type:"error",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");\n  window.addEventListener("error",e=>parent.postMessage({type:"error",data:e.message||"Erro de execução"},"*"));\n  window.addEventListener("unhandledrejection",e=>parent.postMessage({type:"error",data:String(e.reason?.message||e.reason||"Erro assíncrono")},"*"));\n  const files=${payload}; const pagePath=${pagePath};\n  function normalize(ref,base){let raw=String(ref||"").trim().split("#")[0].split("?")[0].replace(/\\\\/g,"/");try{raw=decodeURIComponent(raw)}catch{};const absolute=raw.startsWith("/");const parts=absolute?[]:(base?String(base).split("/").slice(0,-1):[]);raw.split("/").forEach(part=>{if(!part||part===".")return;if(part===".."){if(parts.length)parts.pop();return}parts.push(part)});return parts.join("/")}\n  function localRef(raw){const value=String(raw||"");if(!value||/^(?:[a-z][a-z\\d+.-]*:|\\/\\/|#)/i.test(value))return null;return normalize(value,pagePath)}\n  const nativeFetch=window.fetch?window.fetch.bind(window):null;\n  if(nativeFetch){window.fetch=function(input,init){const raw=typeof input==="string"?input:(input&&input.url)||"";const key=localRef(raw);if(key!==null){const file=files[key];if(!file){if(/^\\/?api\\//i.test(String(raw).replace(/^\\//,"")))return nativeFetch(input,init);return Promise.resolve(new Response("Ficheiro do projeto não encontrado: "+key,{status:404,headers:{"Content-Type":"text/plain;charset=utf-8"}}))}const method=String(init?.method||(input&&input.method)||"GET").toUpperCase();if(method!=="GET"&&method!=="HEAD")return Promise.resolve(new Response("A pré-visualização não fornece um servidor de API para este ficheiro.",{status:405,headers:{"Content-Type":"text/plain;charset=utf-8"}}));let body;if(file.binary){const bin=atob(file.content||"");const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);body=method==="HEAD"?null:bytes}else body=method==="HEAD"?null:file.content;return Promise.resolve(new Response(body,{status:200,headers:{"Content-Type":file.mimeType||"text/plain"}}))}return nativeFetch(input,init)}}\n  document.addEventListener("click",function(event){const anchor=event.target&&event.target.closest?event.target.closest("a[href]"):null;if(!anchor||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||anchor.target&&anchor.target!=="_self")return;const href=anchor.getAttribute("href")||"";if(!/\\.html?(?:[?#]|$)/i.test(href)||/^(?:[a-z][a-z\\d+.-]*:|\\/\\/|#)/i.test(href))return;const target=normalize(href,pagePath);if(files[target]){event.preventDefault();parent.postMessage({type:"luzacode-navigate",path:target},"*")}});\n  try{Object.defineProperty(navigator,"serviceWorker",{configurable:true,value:{register:()=>Promise.reject(new Error("Service Workers precisam de uma origem HTTP(S) segura; utilize a pré-visualização publicada para testar esta função."))}})}catch{}\n})();\n</script>`;
+  const safeRouteState=JSON.stringify(normalizePreviewRouteState(routeState)).replace(/</g,"\\u003c");
+  const previewStorageKey=getPreviewStorageKey(project,"local");
+  const previewSessionStorageKey=getPreviewStorageKey(project,"session");
+  activePreviewStorageKey=previewStorageKey;
+  activePreviewSessionStorageKey=previewSessionStorageKey;
+  const safeStorageKey=JSON.stringify(previewStorageKey).replace(/</g,"\\u003c");
+  const safeSessionStorageKey=JSON.stringify(previewSessionStorageKey).replace(/</g,"\\u003c");
+  const storageSeed=JSON.stringify(readPreviewStorageSnapshot(previewStorageKey,"local")).replace(/</g,"\\u003c");
+  const sessionStorageSeed=JSON.stringify(readPreviewStorageSnapshot(previewSessionStorageKey,"session")).replace(/</g,"\\u003c");
+  return `<script data-luzacode-console="1">\n(function(){\n  console.log=(...a)=>parent.postMessage({type:"log",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");\n  console.warn=(...a)=>parent.postMessage({type:"log",data:"AVISO: "+a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");\n  console.error=(...a)=>parent.postMessage({type:"error",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");\n  window.addEventListener("error",e=>parent.postMessage({type:"error",data:e.message||"Erro de execução"},"*"));\n  window.addEventListener("unhandledrejection",e=>parent.postMessage({type:"error",data:String(e.reason?.message||e.reason||"Erro assíncrono")},"*"));\n  const files=${payload}; const pagePath=${pagePath}; const routeState=${safeRouteState}; const previewStorageKey=${safeStorageKey}; const previewSessionStorageKey=${safeSessionStorageKey}; const initialStorage=${storageSeed}; const initialSessionStorage=${sessionStorageSeed}; window.__LUZACODE_ROUTE__={path:pagePath,search:routeState.search,hash:routeState.hash}; const moduleUrls=Object.create(null); const modulesBuilding=new Set(); let inlineModuleNumber=0;
+  // The preview iframe intentionally has an opaque origin. Project-scoped storage facades keep
+  // localStorage/sessionStorage usable without granting scripts access to the editor's DOM.
+  function createStorageFacade(seed,storageType,storageKey){
+    const storageData=Object.create(null);Object.entries(seed||{}).forEach(([k,v])=>storageData[String(k)]=String(v));
+    function publishStorage(){try{parent.postMessage({type:"luzacode-preview-storage",storageType,key:storageKey,data:{...storageData}},"*")}catch{}}
+    function assertStorageQuota(){if(Object.keys(storageData).length>1000||new TextEncoder().encode(JSON.stringify(storageData)).byteLength>240*1024){const error=new Error("O armazenamento de pré-visualização atingiu o limite de 240 KiB.");error.name="QuotaExceededError";throw error;}}
+    function setValue(key,value){key=String(key);value=String(value);const had=Object.prototype.hasOwnProperty.call(storageData,key),previous=storageData[key];storageData[key]=value;try{assertStorageQuota()}catch(error){if(had)storageData[key]=previous;else delete storageData[key];throw error}publishStorage();}
+    const target={get length(){return Object.keys(storageData).length},key(index){return Object.keys(storageData)[Number(index)]??null},getItem(key){key=String(key);return Object.prototype.hasOwnProperty.call(storageData,key)?storageData[key]:null},setItem(key,value){setValue(key,value)},removeItem(key){key=String(key);if(Object.prototype.hasOwnProperty.call(storageData,key)){delete storageData[key];publishStorage()}},clear(){Object.keys(storageData).forEach(key=>delete storageData[key]);publishStorage()}};
+    return new Proxy(target,{get(obj,prop,receiver){if(typeof prop==="string"&&!(prop in obj))return Object.prototype.hasOwnProperty.call(storageData,prop)?storageData[prop]:undefined;return Reflect.get(obj,prop,receiver)},set(obj,prop,value,receiver){if(typeof prop==="string"&&!(prop in obj)){setValue(prop,value);return true}return Reflect.set(obj,prop,value,receiver)},deleteProperty(obj,prop){if(typeof prop==="string"&&Object.prototype.hasOwnProperty.call(storageData,prop)){delete storageData[prop];publishStorage();return true}return Reflect.deleteProperty(obj,prop)},ownKeys(obj){return [...new Set([...Reflect.ownKeys(obj),...Object.keys(storageData)])]},getOwnPropertyDescriptor(obj,prop){return Reflect.getOwnPropertyDescriptor(obj,prop)||(Object.prototype.hasOwnProperty.call(storageData,prop)?{configurable:true,enumerable:true,writable:true,value:storageData[prop]}:undefined)}});
+  }
+  try{Object.defineProperty(window,"localStorage",{configurable:true,enumerable:true,value:createStorageFacade(initialStorage,"localStorage",previewStorageKey)})}catch(error){parent.postMessage({type:"error",data:"Não foi possível disponibilizar localStorage na pré-visualização: "+error.message},"*")}
+  try{Object.defineProperty(window,"sessionStorage",{configurable:true,enumerable:true,value:createStorageFacade(initialSessionStorage,"sessionStorage",previewSessionStorageKey)})}catch(error){parent.postMessage({type:"error",data:"Não foi possível disponibilizar sessionStorage na pré-visualização: "+error.message},"*")}
+  function normalize(ref,base){let raw=String(ref||"").trim().split("#")[0].split("?")[0].replace(/\\\\/g,"/");try{raw=decodeURIComponent(raw)}catch{};const absolute=raw.startsWith("/");const parts=absolute?[]:(base?String(base).split("/").slice(0,-1):[]);raw.split("/").forEach(part=>{if(!part||part===".")return;if(part===".."){if(parts.length)parts.pop();return}parts.push(part)});return parts.join("/")}\n  function localRef(raw){const value=String(raw||"");if(!value||/^(?:[a-z][a-z\\d+.-]*:|\\/\\/|#)/i.test(value))return null;return normalize(value,pagePath)}\n  function resolveModulePath(ref,basePath){const value=String(ref||"");if(!/^(?:\\.\\.?\\/|\\/)/.test(value))return null;const key=normalize(value,basePath);const candidates=[key];if(!/\\.[^/]+$/.test(key))candidates.push(key+".js",key+".mjs",key+"/index.js",key+"/index.mjs");for(const candidate of candidates){if(files[candidate]&&!files[candidate].binary)return candidate;const insensitive=Object.keys(files).find(path=>path.toLowerCase()===candidate.toLowerCase());if(insensitive&&files[insensitive]&&!files[insensitive].binary)return insensitive;}throw new Error("Módulo local não encontrado: "+value+" (referência a partir de "+basePath+"). Verifique o caminho e a extensão do ficheiro.")}function tokenizeModule(source){const out=[];let i=0,line=1;while(i<source.length){const ch=source[i];if(ch==="\\n"){line++;i++;continue}if(/\\s/.test(ch)){i++;continue}if(ch==="/"&&source[i+1]==="/"){while(i<source.length&&source[i]!=="\\n")i++;continue}if(ch==="/"&&source[i+1]==="*"){i+=2;while(i<source.length&&!(source[i]==="*"&&source[i+1]==="/")){if(source[i]==="\\n")line++;i++}i=Math.min(source.length,i+2);continue}if(ch==="'"||ch==='"'){const start=i,quote=ch,startLine=line;i++;let value="";while(i<source.length){const c=source[i++];if(c==="\\\\"){if(i<source.length){const next=source[i++];if(next==="\\n"){line++;continue}value+=next==="n"?"\\n":next==="r"?"\\r":next==="t"?"\\t":next;}}else if(c===quote)break;else{if(c==="\\n")line++;value+=c}}out.push({type:"string",value,start,end:i,line:startLine});continue}if(ch==="\`"){i++;while(i<source.length){if(source[i]==="\\\\"){if(source[i+1]==="\\n")line++;i+=2;continue}if(source[i]==="\`"){i++;break}if(source[i]==="\\n")line++;i++}continue}if(/[A-Za-z_$]/.test(ch)){const start=i,startLine=line;i++;while(i<source.length&&/[A-Za-z0-9_$]/.test(source[i]))i++;out.push({type:"id",value:source.slice(start,i),start,end:i,line:startLine});continue}out.push({type:"punct",value:ch,start:i,end:i+1,line});i++}return out}\n  function moduleSpecifierHasImportMap(specifier){const maps=Array.from(document.querySelectorAll('script[type="importmap"]'));for(const map of maps){try{const data=JSON.parse(map.textContent||"{}");const all=[data.imports||{},...Object.values(data.scopes||{})];for(const table of all){for(const key of Object.keys(table||{})){if(key===specifier||(key.endsWith("/")&&specifier.startsWith(key)))return true;}}}catch{}}return false}
+  function rewriteModuleImports(source,fromPath,stack){const tokens=tokenizeModule(source),replacements=[];for(let i=0;i<tokens.length;i++){const token=tokens[i];if(token.type!=="id"||(token.value!=="import"&&token.value!=="export"))continue;let spec=null;if(token.value==="import"&&tokens[i+1]?.value==="("&&tokens[i+2]?.type==="string")spec=tokens[i+2];else if(token.value==="import"&&tokens[i+1]?.type==="string")spec=tokens[i+1];else{let brace=0,paren=0,bracket=0;for(let j=i+1;j<tokens.length&&j<i+180;j++){const t=tokens[j];if(t.value===";")break;if(t.value==="{")brace++;else if(t.value==="}")brace=Math.max(0,brace-1);else if(t.value==="(")paren++;else if(t.value===")")paren=Math.max(0,paren-1);else if(t.value==="[")bracket++;else if(t.value==="]")bracket=Math.max(0,bracket-1);if(t.value==="from"&&tokens[j+1]?.type==="string"){spec=tokens[j+1];break}if(j>i+1&&t.line>tokens[j-1].line&&brace===0&&paren===0&&bracket===0&&(t.value==="import"||t.value==="export"))break}}if(!spec)continue;const raw=spec.value;const relative=raw.startsWith("./")||raw.startsWith("../")||raw.startsWith("/");if(!relative){if(raw.startsWith("http:")||raw.startsWith("https:")||raw.startsWith("data:")||raw.startsWith("blob:"))continue;if(raw.startsWith("node:"))throw new Error("O módulo "+raw+" é próprio do Node.js e não pode ser executado no navegador da pré-visualização V1.");if(!moduleSpecifierHasImportMap(raw))throw new Error("A dependência "+raw+" não é um módulo local nem está resolvida por um import map. A V1 não instala pacotes npm automaticamente; use um import map/URL compatível ou prepare os ficheiros antes de executar.");continue;}const target=resolveModulePath(raw,fromPath);const url=createProjectModuleUrl(target,new Set(stack));replacements.push({start:spec.start,end:spec.end,value:JSON.stringify(url)});i=tokens.indexOf(spec)}replacements.sort((a,b)=>b.start-a.start);let output=source;for(const item of replacements)output=output.slice(0,item.start)+item.value+output.slice(item.end);return output}
+  function createProjectModuleUrl(path,stack){if(moduleUrls[path])return moduleUrls[path];if(modulesBuilding.has(path)||stack.has(path))throw new Error("Foi detectada uma dependência circular entre módulos. A pré-visualização V1 não consegue preparar este ciclo com segurança: "+path);const file=files[path];if(!file||file.binary)throw new Error("O módulo não existe ou é binário: "+path);modulesBuilding.add(path);try{const nextStack=new Set(stack);nextStack.add(path);const code=rewriteModuleImports(String(file.content||""),path,nextStack);const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));moduleUrls[path]=url;return url;}catch(error){delete moduleUrls[path];throw error;}finally{modulesBuilding.delete(path);}}\n  function createInlineModuleUrl(source,basePath){const virtual=basePath||"index.html";const code=rewriteModuleImports(String(source||""),virtual,new Set());return URL.createObjectURL(new Blob([code],{type:"text/javascript"}))}\n  function processModulePlaceholder(node){if(!node||node.dataset.luzacodeModuleReady==="1")return;node.dataset.luzacodeModuleReady="1";try{const isInline=node.dataset.luzacodeModuleInline==="1";const path=node.dataset.luzacodeModulePath||pagePath;const url=isInline?createInlineModuleUrl(node.textContent||"",path):createProjectModuleUrl(path,new Set());const attrs=JSON.parse(node.dataset.luzacodeModuleAttrs||"{}");const script=document.createElement("script");script.type="module";script.src=url;script.async=Object.prototype.hasOwnProperty.call(attrs,"async");Object.entries(attrs).forEach(([name,value])=>{if(name==="async"){if(value)script.async=true;return}if(value===true)script.setAttribute(name,"");else if(value!==false&&value!=null)script.setAttribute(name,String(value))});if(!Object.prototype.hasOwnProperty.call(attrs,"async"))script.async=false;script.addEventListener("error",()=>parent.postMessage({type:"error",data:"Não foi possível carregar o módulo "+(path||"inline")},"*"));node.replaceWith(script)}catch(error){parent.postMessage({type:"error",data:error.message||String(error)},"*")}}\n  function processUnsupportedScript(node){if(!node||node.dataset.luzacodeUnsupportedReported==="1")return;node.dataset.luzacodeUnsupportedReported="1";const path=node.dataset.luzacodeUnsupportedFile||"ficheiro";const ext=node.dataset.luzacodeUnsupportedExtension||"";parent.postMessage({type:"error",data:"O ficheiro "+path+" (."+ext+") requer compilação/transpilação, que ainda não está disponível na pré-visualização V1. Use JavaScript de navegador (.js/.mjs) ou converta o ficheiro antes de executar."},"*");node.remove();}
+  function scanModulePlaceholders(root){if(!root)return;const selectors='script[type="application/x-luzacode-module"],script[type="application/x-luzacode-unsupported-script"]';if(root.nodeType===1&&root.matches&&root.matches(selectors)){if(root.type==="application/x-luzacode-module")processModulePlaceholder(root);else processUnsupportedScript(root)}if(root.querySelectorAll)root.querySelectorAll(selectors).forEach(node=>{if(node.type==="application/x-luzacode-module")processModulePlaceholder(node);else processUnsupportedScript(node)})}\n  const moduleObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(scanModulePlaceholders)));moduleObserver.observe(document.documentElement||document,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",()=>scanModulePlaceholders(document));\n  const nativeFetch=window.fetch?window.fetch.bind(window):null;if(nativeFetch){window.fetch=function(input,init){const raw=typeof input==="string"?input:(input&&input.url)||"";const key=localRef(raw);if(key!==null){const file=files[key];if(!file){if(/^\\/?api\\//i.test(String(raw).replace(/^\\//,"")))return nativeFetch(input,init);return Promise.resolve(new Response("Ficheiro do projeto não encontrado: "+key,{status:404,headers:{"Content-Type":"text/plain;charset=utf-8"}}))}const method=String(init?.method||(input&&input.method)||"GET").toUpperCase();if(method!=="GET"&&method!=="HEAD")return Promise.resolve(new Response("A pré-visualização não fornece um servidor de API para este ficheiro.",{status:405,headers:{"Content-Type":"text/plain;charset=utf-8"}}));let body;if(file.binary){const bin=atob(file.content||"");const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);body=method==="HEAD"?null:bytes}else body=method==="HEAD"?null:file.content;return Promise.resolve(new Response(body,{status:200,headers:{"Content-Type":file.mimeType||"text/plain"}}))}return nativeFetch(input,init)}}\n  function resolvePreviewPage(raw){const value=String(raw||"").trim();if(!value||value.startsWith("#")||/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(value))return null;const match=value.match(/^([^?#]*)(\\?[^#]*)?(#.*)?$/s);if(!match)return null;const base=match[1]?normalize(match[1],pagePath):pagePath;const candidates=[base];if(!/\\.[^/]+$/.test(base))candidates.push(base+".html",base+".htm",base+"/index.html",base+"/index.htm");for(const path of candidates){const found=files[path]?path:Object.keys(files).find(candidate=>candidate.toLowerCase()===path.toLowerCase());if(found&&files[found]&&!files[found].binary&&/\\.html?$/i.test(found))return {path:found,search:match[2]||"",hash:match[3]||""}}return null}
+  document.addEventListener("click",function(event){const anchor=event.target&&event.target.closest?event.target.closest("a[href]"):null;if(!anchor||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||anchor.target&&anchor.target!=="_self")return;const href=anchor.getAttribute("href")||"";const target=resolvePreviewPage(href);if(target){event.preventDefault();parent.postMessage({type:"luzacode-navigate",path:target.path,search:target.search,hash:target.hash},"*")}});
+  document.addEventListener("submit",function(event){const form=event.target;if(!form||String(form.tagName||"").toLowerCase()!=="form")return;const method=String(form.getAttribute("method")||"get").toLowerCase();const rawAction=form.getAttribute("action")||"";const isLocal=!rawAction||!/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(rawAction);if(!isLocal)return;const target=rawAction?resolvePreviewPage(rawAction):{path:pagePath,search:"",hash:""};if(!target)return;if(method!=="get"){event.preventDefault();parent.postMessage({type:"error",data:"A pré-visualização é estática e não executa backends nem processa formulários POST locais. Ligue o formulário a uma API/serviço ou teste-o no ambiente publicado."},"*");return;}try{event.preventDefault();const submitted=new URLSearchParams(new FormData(form)).toString();const prior=String(target.search||"").replace(/^\\?/ ,"");const merged=[prior,submitted].filter(Boolean).join("&");parent.postMessage({type:"luzacode-navigate",path:target.path,search:merged?"?"+merged:"",hash:target.hash||""},"*")}catch(error){parent.postMessage({type:"error",data:"Não foi possível processar o formulário GET na pré-visualização: "+error.message},"*")}});
+  if(routeState.hash){const scrollToRouteHash=()=>{try{const wanted=decodeURIComponent(routeState.hash.slice(1));const target=document.getElementById(wanted)||document.getElementsByName(wanted)[0];if(target)target.scrollIntoView()}catch{}};document.addEventListener("DOMContentLoaded",scrollToRouteHash,{once:true});setTimeout(scrollToRouteHash,50);}\n  try{Object.defineProperty(navigator,"serviceWorker",{configurable:true,value:{register:()=>Promise.reject(new Error("Service Workers precisam de uma origem HTTP(S) segura; utilize a pré-visualização publicada para testar esta função."))}})}catch{}\n})();\n</script>`;
 }
 function ensureHtmlDocument(html){
   const source=String(html||"");
   if(/<html\b/i.test(source)) return source;
   return `<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${source}</body></html>`;
 }
-function injectPreviewRuntime(html,project,pageFile){
-  const runtime=makePreviewRuntime(project,pageFile);
+function injectPreviewRuntime(html,project,pageFile,routeState=previewPageRouteState){
+  const runtime=makePreviewRuntime(project,pageFile,routeState);
   if(/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i,match=>match+runtime);
   if(/<html\b[^>]*>/i.test(html)) return html.replace(/<html\b[^>]*>/i,match=>match+`<head>${runtime}</head>`);
   return runtime+html;
 }
-function composeProjectHtml(project,requestedHtmlFile=null){
+function parseModuleScriptAttributes(attrs){
+  const allowed=new Set(["async","defer","crossorigin","referrerpolicy","nonce","fetchpriority"]);
+  const result={};
+  String(attrs||"").replace(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g,(whole,name,doubleValue,singleValue,bareValue)=>{
+    const key=String(name||"").toLowerCase();
+    if(!allowed.has(key))return whole;
+    const value=doubleValue!==undefined?doubleValue:singleValue!==undefined?singleValue:bareValue;
+    result[key]=value===undefined?true:value;
+    return whole;
+  });
+  return result;
+}
+function composeProjectHtml(project,requestedHtmlFile=null,routeState=previewPageRouteState){
   const htmlFile=requestedHtmlFile||getPrimaryFile(project);
-  if(!htmlFile||htmlFile.binary||!(["html","htm"].includes(getFileExtension(htmlFile.name)))) return null;
+  if(!htmlFile||htmlFile.binary||!( ["html","htm"].includes(getFileExtension(htmlFile.name)))) return null;
   let html=ensureHtmlDocument(htmlFile.content||"");
-  const cssFiles=(project.files||[]).filter(file=>getFileExtension(file.name)==="css"&&!file.binary);
-  const jsFiles=(project.files||[]).filter(file=>["js","mjs","cjs"].includes(getFileExtension(file.name))&&!file.binary&&!/^(?:service-worker|serviceworker|sw)\.js$/i.test(file.name));
-  const usedCss=new Set(), usedJs=new Set();
 
+  // Preserve native browser loading semantics for stylesheets. Relative CSS assets and imports
+  // are rewritten before the stylesheet is served from a data URL.
   html=html.replace(/<link\b([^>]*)>/gi,(tag,attrs)=>{
     const hrefMatch=attrs.match(/\bhref\s*=\s*(["'])(.*?)\1/i);
-    if(!hrefMatch) return tag;
-    const href=hrefMatch[2];
-    const relMatch=attrs.match(/\brel\s*=\s*(["'])(.*?)\1/i);
-    const rel=(relMatch?.[2]||"").toLowerCase();
-    const local=resolveProjectFile(project,href,htmlFile);
-    if(local&&getFileExtension(local.name)==="css"&&(rel.includes("stylesheet")||!rel)){
-      usedCss.add(String(local.id));
+    if(!hrefMatch)return tag;
+    const rel=(attrs.match(/\brel\s*=\s*(["'])(.*?)\1/i)?.[2]||"").toLowerCase();
+    const local=resolveProjectFile(project,hrefMatch[2],htmlFile);
+    if(local&&getFileExtension(local.name)==="css"&&!local.binary&&(rel.includes("stylesheet")||!rel)){
       const css=rewriteCssAssetPaths(project,local.content,local).replace(/<\/style/gi,"<\\/style");
-      const media=attrs.match(/\bmedia\s*=\s*(["'])(.*?)\1/i)?.[2];
-      return `<style data-luzacode-file="${escapeHtml(projectNodePath(project,local))}"${media?` media="${escapeHtml(media)}"`:""}>\n${css}\n</style>`;
+      const data=fileToDataUrl({...local,content:css,binary:false,mimeType:"text/css"});
+      // Subresources Integrity hashes the original stylesheet bytes. Once local URLs/imports are
+      // rewritten, the bytes change, so the old integrity attribute would make the preview fail.
+      return tag.replace(hrefMatch[0],`href="${data}"`).replace(/\s+integrity\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i,"").replace(/\s+crossorigin(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/i,"");
     }
-    if(local&&!(["html","htm"].includes(getFileExtension(local.name)))){
-      const data=fileToDataUrl(local);
-      return tag.replace(hrefMatch[0],`href="${data}"`);
+    if(local&&getFileExtension(local.name)!=="html"&&getFileExtension(local.name)!=="htm"){
+      return tag.replace(hrefMatch[0],`href="${fileToDataUrl(local)}"`);
     }
     return tag;
   });
 
-  html=html.replace(/<script\b([^>]*?)\bsrc\s*=\s*(["'])(.*?)\2([^>]*)>\s*<\/script>/gi,(tag,a,quote,src,b)=>{
-    const file=resolveProjectFile(project,src,htmlFile);
-    if(!file||!jsFiles.some(item=>String(item.id)===String(file.id))) return tag;
-    usedJs.add(String(file.id));
-    const attrs=`${a} ${b}`.trim();
-    const content=String(file.content||"").replace(/<\/script/gi,"<\\/script");
-    return `<script${attrs?` ${attrs}`:""} data-luzacode-file="${escapeHtml(projectNodePath(project,file))}">\n${content}\n</script>`;
+  // External classic scripts remain external script elements (served from data URLs), so defer,
+  // async, ordering, and attributes such as type are not silently discarded.
+  html=html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,(tag,attrs,body)=>{
+    const srcMatch=attrs.match(/\bsrc\s*=\s*(["'])(.*?)\1/i);
+    const type=(attrs.match(/\btype\s*=\s*(["'])(.*?)\1/i)?.[2]||"").trim().toLowerCase();
+    if(!srcMatch){
+      if(type==="module"){
+        const moduleAttrs=parseModuleScriptAttributes(attrs);
+        return `<script type="application/x-luzacode-module" data-luzacode-module-inline="1" data-luzacode-module-attrs="${escapeHtml(JSON.stringify(moduleAttrs))}">${body}</script>`;
+      }
+      return tag;
+    }
+    const file=resolveProjectFile(project,srcMatch[2],htmlFile);
+    if(!file||file.binary)return tag;
+    const ext=getFileExtension(file.name);
+    const scriptTypeSupported=!type||type==="module"||["text/javascript","application/javascript","text/ecmascript","application/ecmascript"].includes(type);
+    if(!scriptTypeSupported)return tag;
+    const unsupportedExt=["jsx","ts","tsx","cjs"].includes(ext);
+    if(unsupportedExt){
+      const path=projectNodePath(project,file);
+      return `<script type="application/x-luzacode-unsupported-script" data-luzacode-unsupported-file="${escapeHtml(path)}" data-luzacode-unsupported-extension="${escapeHtml(ext)}"></script>`;
+    }
+    if(!["js","mjs"].includes(ext))return tag;
+    if(type==="module"){
+      const moduleAttrs=parseModuleScriptAttributes(attrs);
+      const path=projectNodePath(project,file);
+      return `<script type="application/x-luzacode-module" data-luzacode-module-path="${escapeHtml(path)}" data-luzacode-module-attrs="${escapeHtml(JSON.stringify(moduleAttrs))}"></script>`;
+    }
+    const data=fileToDataUrl({...file,mimeType:"text/javascript",binary:false});
+    return tag.replace(srcMatch[0],`src="${data}"`);
   });
 
-  // Rewrite assets referenced from HTML attributes (images, audio, video, icons and fonts).
+  // Rewrite project assets in HTML attributes, leaving external URLs untouched.
   html=html.replace(/\b(src|poster|xlink:href)\s*=\s*(["'])(.*?)\2/gi,(whole,attribute,quote,value)=>{
     const local=resolveProjectFile(project,value,htmlFile);
-    if(!local||["html","htm","css","js","mjs","cjs"].includes(getFileExtension(local.name))) return whole;
+    if(!local||["html","htm","css","js","mjs","cjs","jsx","ts","tsx"].includes(getFileExtension(local.name)))return whole;
     return `${attribute}=${quote}${fileToDataUrl(local)}${quote}`;
   });
   html=html.replace(/\bsrcset\s*=\s*(["'])(.*?)\1/gi,(whole,quote,value)=>`srcset=${quote}${rewriteSrcset(project,value,htmlFile)}${quote}`);
   html=html.replace(/\bstyle\s*=\s*(["'])([\s\S]*?)\1/gi,(whole,quote,value)=>`style=${quote}${rewriteCssAssetPaths(project,value,htmlFile)}${quote}`);
   html=html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi,(whole,attrs,css)=>`<style${attrs}>${rewriteCssAssetPaths(project,css,htmlFile).replace(/<\/style/gi,"<\\/style")}</style>`);
 
-  const unusedCss=cssFiles.filter(file=>!usedCss.has(String(file.id)));
-  if(unusedCss.length){
-    const css=unusedCss.map(file=>rewriteCssAssetPaths(project,file.content,file).replace(/<\/style/gi,"<\\/style")).join("\n");
-    if(/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,`<style data-luzacode-assets>\n${css}\n</style></head>`);
-    else html=`<style data-luzacode-assets>\n${css}\n</style>${html}`;
-  }
-  const unusedJs=jsFiles.filter(file=>!usedJs.has(String(file.id)));
-  if(unusedJs.length){
-    const js=unusedJs.map(file=>`\n/* ${projectNodePath(project,file).replace(/\*\//g,"* / ")} */\n${String(file.content||"").replace(/<\/script/gi,"<\\/script")}`).join("\n");
-    if(/<\/body>/i.test(html)) html=html.replace(/<\/body>/i,`<script data-luzacode-assets>\n${js}\n</script></body>`);
-    else html+=`<script data-luzacode-assets>\n${js}\n</script>`;
-  }
-  html=injectPreviewRuntime(html,project,htmlFile);
-  // Route links to other project HTML files through the preview instead of navigating to the editor URL.
-  return html.replace(/<script([^>]*)>/gi,(open,attrs)=>open.includes("data-luzacode-console")?open:`<script${attrs} data-luzacode-console="1">console.log=(...a)=>parent.postMessage({type:"log",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");console.error=(...a)=>parent.postMessage({type:"error",data:a.map(v=>typeof v==="string"?v:JSON.stringify(v)).join(" ")},"*");`);
+  // Do not inject unreferenced CSS or JavaScript files. Published sites only run resources that
+  // their HTML imports; auto-injecting every file made unrelated scripts run on every page.
+  html=injectPreviewRuntime(html,project,htmlFile,routeState);
+  return html;
 }
 function runJavaScriptInPreview(code,project,activeFile){
-  const safe=String(code||"").replace(/<\/script/gi,"<\\/script");
+  const source=String(code||"");
+  const safe=source.replace(/<\/script/gi,"<\\/script");
   const pageFile=activeFile||getPrimaryFile(project);
-  const runtime=makePreviewRuntime(project,pageFile);
-  const html=`<!doctype html><html><head><meta charset="utf-8">${runtime}</head><body style="font-family:Arial;padding:20px"><script data-luzacode-console="1">try{${safe}}catch(e){parent.postMessage({type:"error",data:e.message},"*")}</script></body></html>`;
+  const runtime=makePreviewRuntime(project,pageFile,previewPageRouteState);
+  const ext=getFileExtension(pageFile?.name||"");
+  // A standalone ES module must be loaded as a module so relative imports can be resolved.
+  // A conservative line-start check avoids treating ordinary strings/comments as module syntax.
+  const moduleSyntax=ext==="mjs"||/^\s*(?:import\s+(?!\()|export\s+)/m.test(source);
+  const body=moduleSyntax
+    ? `<script type="application/x-luzacode-module" data-luzacode-module-path="${escapeHtml(projectNodePath(project,pageFile))}" data-luzacode-module-attrs="{}"></script>`
+    : `<script data-luzacode-console="1">try{${safe}}catch(e){parent.postMessage({type:"error",data:e.message},"*")}</script>`;
+  const html=`<!doctype html><html><head><meta charset="utf-8">${runtime}</head><body style="font-family:Arial;padding:20px">${body}</body></html>`;
   $("#preview").srcdoc=html;
 }
-function renderTextPreview(file,title=file?.name||"Ficheiro"){
+function resolveMarkdownTarget(project,reference,sourceFile){
+  const direct=resolveProjectFile(project,reference,sourceFile);
+  if(direct) return direct;
+  const base=normalizeAssetReference(reference,sourceFile?projectNodePath(project,sourceFile):"");
+  if(base===null) return null;
+  const lower=base.toLowerCase();
+  const candidates=[];
+  if(!/\.[^/]+$/.test(base)) candidates.push(base+".html",base+".htm",base+"/index.html",base+"/index.htm");
+  for(const candidate of candidates){
+    const file=(project?.files||[]).find(item=>projectNodePath(project,item)===candidate);
+    if(file) return file;
+    const insensitive=(project?.files||[]).find(item=>projectNodePath(project,item).toLowerCase()===candidate.toLowerCase());
+    if(insensitive) return insensitive;
+  }
+  return (project?.files||[]).find(item=>projectNodePath(project,item).toLowerCase()===lower)||null;
+}
+function renderTextPreview(file,title=file?.name||"Ficheiro",project=editorProject){
   const ext=getFileExtension(file?.name);
   let body="";
   if(["json","webmanifest"].includes(ext)){
@@ -2974,36 +4073,115 @@ function renderTextPreview(file,title=file?.name||"Ficheiro"){
     try{display=JSON.stringify(JSON.parse(display),null,2)}catch{}
     body=`<pre class="source-preview">${escapeHtml(display)}</pre>`;
     if(ext==="webmanifest") body+=`<p class="preview-note">O manifesto foi apresentado. A instalação PWA deve ser testada num site publicado através de HTTP(S); a pré-visualização isolada não pode instalar a aplicação.</p>`;
-  }else if(["md","markdown"].includes(ext)){
-    body=`<article class="markdown-preview">${renderMarkdownPreview(file.content||"")}</article>`;
+  }else if(isMarkdownFileName(file?.name)){
+    body=`<article class="markdown-preview">${renderMarkdownPreview(file.content||"",file,project)}</article>`;
   }else if(ext==="csv"||ext==="tsv"){
     body=renderCsvPreview(file.content||"",ext==="tsv"?"\t":",");
   }else{
     body=`<pre class="source-preview">${escapeHtml(String(file.content||""))}</pre>`;
   }
-  $("#preview").srcdoc=`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px/1.55 system-ui,Arial,sans-serif;padding:24px;color:#1f2937;background:#fff}h1,h2,h3{line-height:1.25}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f6;padding:16px;border-radius:8px;overflow:auto}code{font-family:ui-monospace,monospace}.markdown-preview img{max-width:100%}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #d1d5db;padding:8px;text-align:left;}th{background:#f3f4f6}.preview-note{border-left:3px solid #d97706;background:#fffbeb;padding:10px 12px}</style><title>${escapeHtml(title)}</title></head><body>${body}</body></html>`;
+  const projectLinkHandler=`<script>(function(){document.addEventListener("click",function(event){var anchor=event.target&&event.target.closest?event.target.closest("a[data-luzacode-project-path]"):null;if(!anchor)return;event.preventDefault();parent.postMessage({type:"luzacode-navigate",path:anchor.getAttribute("data-luzacode-project-path")||""},"*")})})();<\/script>`;
+  const html=`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+    :root{color-scheme:light}body{font:14px/1.65 system-ui,Arial,sans-serif;padding:24px;color:#1f2937;background:#fff;overflow-wrap:anywhere}h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.25em 0 .55em}h1{font-size:2em}h2{font-size:1.6em}h3{font-size:1.3em}p{margin:.75em 0}a{color:#4338ca;text-underline-offset:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f6;padding:16px;border-radius:8px;overflow:auto}pre code{background:none;padding:0;white-space:pre}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f3f4f6;padding:.12em .28em;border-radius:4px}blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid #c7d2fe;color:#4b5563;background:#f8fafc}hr{border:0;border-top:1px solid #d1d5db;margin:1.5em 0}table{border-collapse:collapse;width:100%;display:block;overflow:auto;margin:1em 0}th,td{border:1px solid #d1d5db;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f3f4f6}tr:nth-child(even) td{background:#fafafa}.markdown-preview img{max-width:100%;height:auto}.markdown-preview figure{margin:1em 0}.markdown-preview input[type=checkbox]{margin-right:.45em}.task-list{list-style:none;padding-left:1.2em}.markdown-preview ul,.markdown-preview ol{padding-left:2em}.markdown-preview li{margin:.25em 0}.broken-image{color:#6b7280;font-style:italic}.preview-note{border-left:3px solid #d97706;background:#fffbeb;padding:10px 12px}
+    </style><title>${escapeHtml(title)}</title></head><body>${body}${isMarkdownFileName(file?.name)?projectLinkHandler:""}</body></html>`;
+  $("#preview").srcdoc=html;
 }
-function renderMarkdownPreview(markdown){
-  const source=String(markdown||"");
-  const codeBlocks=[];
-  let text=escapeHtml(source).replace(/```([^\n]*)\n([\s\S]*?)```/g,(_,language,code)=>{const token=`@@LUZCODE${codeBlocks.length}@@`;codeBlocks.push(`<pre><code>${code}</code></pre>`);return token;});
-  const inline=value=>String(value).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-  const lines=text.split(/\r?\n/);let html="",paragraph=[],listType=null;
+function markdownTableCells(line){
+  let source=String(line||"").trim();
+  if(source.startsWith("|")) source=source.slice(1);
+  if(source.endsWith("|")) source=source.slice(0,-1);
+  const cells=[];let value="",escaped=false;
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(escaped){value+=ch;escaped=false;continue;}
+    if(ch==="\\"){escaped=true;value+=ch;continue;}
+    if(ch==="|"){cells.push(value.trim().replace(/\\\|/g,"|").replace(/\\\\/g,"\\"));value="";}
+    else value+=ch;
+  }
+  cells.push(value.trim().replace(/\\\|/g,"|").replace(/\\\\/g,"\\"));
+  return cells;
+}
+function renderMarkdownInline(value,sourceFile=null,project=editorProject){
+  const slots=[];
+  const protect=html=>{const token="\u0001"+slots.length+"\u0002";slots.push(html);return token;};
+  let source=String(value||"");
+  source=source.replace(/(`+)(.+?)\1/g,(_,ticks,code)=>protect(`<code>${escapeHtml(code)}</code>`));
+  source=source.replace(/!\[([^\]]*)\]\((<[^>]+>|[^\s)]+)(?:\s+["']([^"']*)["'])?\)/g,(_,alt,rawUrl,title)=>{
+    const url=String(rawUrl||"").replace(/^<|>$/g,"");
+    const local=project&&sourceFile&&!/^(?:https?:|data:|\/\/)/i.test(url)?resolveMarkdownTarget(project,url,sourceFile):null;
+    let src="";
+    if(local&&previewMimeType(local).startsWith("image/")) src=fileToDataUrl(local);
+    else if(/^https?:\/\//i.test(url)) src=url;
+    else if(/^data:image\/(?:png|jpeg|gif|webp|avif|svg\+xml);base64,/i.test(url)) src=url;
+    const titleAttr=title?` title="${escapeHtml(title)}"`:"";
+    return protect(src?`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${titleAttr} loading="lazy">`:`<span class="broken-image">[Imagem: ${escapeHtml(alt||url)}]</span>`);
+  });
+  source=source.replace(/\[([^\]]+)\]\((<[^>]+>|[^\s)]+)(?:\s+["']([^"']*)["'])?\)/g,(_,label,rawUrl,title)=>{
+    const url=String(rawUrl||"").replace(/^<|>$/g,"");
+    const titleAttr=title?` title="${escapeHtml(title)}"`:"";
+    if(url.startsWith("#")) return protect(`<a href="${escapeHtml(url)}"${titleAttr}>${escapeHtml(label)}</a>`);
+    if(/^(?:https?:\/\/|mailto:|tel:)/i.test(url)) return protect(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${titleAttr}>${escapeHtml(label)}</a>`);
+    if(project&&sourceFile&&!/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url)){
+      const local=resolveMarkdownTarget(project,url,sourceFile);
+      if(local){const path=projectNodePath(project,local);return protect(`<a href="#" data-luzacode-project-path="${escapeHtml(path)}"${titleAttr}>${escapeHtml(label)}</a>`);}
+    }
+    return protect(`<span title="Destino local não encontrado: ${escapeHtml(url)}">${escapeHtml(label)}</span>`);
+  });
+  let html=escapeHtml(source);
+  html=html.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/__(.+?)__/g,"<strong>$1</strong>");
+  html=html.replace(/~~(.+?)~~/g,"<del>$1</del>");
+  html=html.replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,!?;:])/g,"$1<em>$2</em>");
+  html=html.replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?;:])/g,"$1<em>$2</em>");
+  html=html.replace(/\u0001(\d+)\u0002/g,(_,i)=>slots[Number(i)]||"");
+  return html;
+}
+function renderMarkdownPreview(markdown,sourceFile=null,project=editorProject,depth=0){
+  const lines=String(markdown||"").replace(/\r\n?/g,"\n").split("\n");
+  if(depth>5)return `<pre>${escapeHtml(lines.join("\n"))}</pre>`;
+  let html="",paragraph=[],i=0,listType=null;
+  const flushParagraph=()=>{if(paragraph.length){const content=paragraph.map(line=>renderMarkdownInline(line.replace(/ {2,}$/,""),sourceFile,project)).join("<br>");html+=`<p>${content}</p>`;paragraph=[];}};
   const closeList=()=>{if(listType){html+=`</${listType}>`;listType=null;}};
-  const flushParagraph=()=>{if(paragraph.length){html+=`<p>${inline(paragraph.join(" "))}</p>`;paragraph=[];}};
-  for(const line of lines){
-    const codeToken=line.match(/^@@LUZCODE(\d+)@@$/);
-    if(codeToken){flushParagraph();closeList();html+=codeBlocks[Number(codeToken[1])]||"";continue;}
-    if(!line.trim()){flushParagraph();closeList();continue;}
-    const heading=line.match(/^(#{1,6})\s+(.+)$/);
-    if(heading){flushParagraph();closeList();const level=heading[1].length;html+=`<h${level}>${inline(heading[2])}</h${level}>`;continue;}
-    if(/^\s*([-*])\s+/.test(line)){flushParagraph();if(listType!=="ul"){closeList();html+="<ul>";listType="ul";}html+=`<li>${inline(line.replace(/^\s*[-*]\s+/,""))}</li>`;continue;}
-    if(/^\s*\d+[.)]\s+/.test(line)){flushParagraph();if(listType!=="ol"){closeList();html+="<ol>";listType="ol";}html+=`<li>${inline(line.replace(/^\s*\d+[.)]\s+/,""))}</li>`;continue;}
-    if(/^\s*---+\s*$/.test(line)){flushParagraph();closeList();html+="<hr>";continue;}
-    closeList();paragraph.push(line);
+  const startsBlock=line=>/^ {0,3}(?:#{1,6}\s|```|~~~|>\s?|[-*_](?:\s*[-*_]){2,}\s*$)|^\s*(?:[-+*]|\d+[.)])\s+/.test(line);
+  const parseFence=line=>line.match(/^ {0,3}(`{3,}|~{3,})\s*([^\s]*)?.*$/);
+  while(i<lines.length){
+    const line=lines[i];
+    if(!line.trim()){flushParagraph();closeList();i++;continue;}
+    const fence=parseFence(line);
+    if(fence){
+      flushParagraph();closeList();const marker=fence[1],language=String(fence[2]||"").replace(/[^\w+#.-]/g,"");i++;const code=[];
+      while(i<lines.length&&!new RegExp("^ {0,3}"+marker[0]+"{"+marker.length+",}\\s*$").test(lines[i]))code.push(lines[i++]);
+      if(i<lines.length)i++;
+      html+=`<pre><code${language?` class="language-${escapeHtml(language)}"`:""}>${escapeHtml(code.join("\n"))}</code></pre>`;continue;
+    }
+    const heading=line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if(heading){flushParagraph();closeList();const level=heading[1].length;html+=`<h${level}>${renderMarkdownInline(heading[2],sourceFile,project)}</h${level}>`;i++;continue;}
+    if(/^ {0,3}(?:---+|___+|\*\*\*+)\s*$/.test(line)){flushParagraph();closeList();html+="<hr>";i++;continue;}
+    if(/^\s*>/.test(line)){
+      flushParagraph();closeList();const quote=[];
+      while(i<lines.length&&/^\s*>/.test(lines[i]))quote.push(lines[i++].replace(/^\s*> ?/,""));
+      html+=`<blockquote>${renderMarkdownPreview(quote.join("\n"),sourceFile,project,depth+1)}</blockquote>`;continue;
+    }
+    // GitHub-style tables: a header row followed by an alignment/separator row.
+    if(i+1<lines.length&&line.includes("|")&&/^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i+1])){
+      flushParagraph();closeList();const headers=markdownTableCells(line),aligns=markdownTableCells(lines[i+1]).map(cell=>cell.startsWith(":")&&cell.endsWith(":")?"center":cell.endsWith(":")?"right":cell.startsWith(":")?"left":"left");
+      html+="<table><thead><tr>"+headers.map((cell,index)=>`<th style="text-align:${aligns[index]||"left"}">${renderMarkdownInline(cell,sourceFile,project)}</th>`).join("")+"</tr></thead><tbody>";i+=2;
+      while(i<lines.length&&lines[i].includes("|")&&lines[i].trim()){
+        const cells=markdownTableCells(lines[i]);html+="<tr>"+headers.map((_,index)=>`<td style="text-align:${aligns[index]||"left"}">${renderMarkdownInline(cells[index]||"",sourceFile,project)}</td>`).join("")+"</tr>";i++;
+      }
+      html+="</tbody></table>";continue;
+    }
+    const listMatch=line.match(/^\s*([-+*]|\d+[.)])\s+(.*)$/);
+    if(listMatch){
+      flushParagraph();const type=/^\d/.test(listMatch[1])?"ol":"ul";if(listType!==type){closeList();listType=type;html+=`<${type}${type==="ul"&&/^\s*[-+*]\s+\[[ xX]\]/.test(line)?' class="task-list"':""}>`;}
+      let item=listMatch[2];const task=item.match(/^\[([ xX])\]\s+(.*)$/);if(task)item=`<input type="checkbox" disabled ${task[1].toLowerCase()==="x"?"checked":""}> ${renderMarkdownInline(task[2],sourceFile,project)}`;else item=renderMarkdownInline(item,sourceFile,project);
+      html+=`<li>${item}</li>`;i++;continue;
+    }
+    if(startsBlock(line)){flushParagraph();closeList();}
+    else closeList();
+    paragraph.push(line);i++;
   }
   flushParagraph();closeList();
-  return html.replace(/@@LUZCODE(\d+)@@/g,(_,i)=>codeBlocks[Number(i)]||"");
+  return html;
 }
 function parseCsvRows(text,delimiter=","){
   const rows=[];let row=[],field="",quoted=false;const source=String(text||"");
@@ -3033,9 +4211,14 @@ function showMediaPreview(file){
   else content=`<h2>${escapeHtml(file.name)}</h2><p>O ficheiro foi importado e está guardado no projecto. Para o utilizar, referencie-o a partir de uma página HTML ou de uma folha CSS.</p>`;
   $("#preview").srcdoc=`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px system-ui,Arial;padding:24px;background:#fff;color:#1f2937}</style></head><body>${content}</body></html>`;
 }
-function runCode(previewFileId=null,isRouteNavigation=false){
+function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,routeState=null){
+  activePreviewStorageKey=null;
+  activePreviewSessionStorageKey=null;
   ensureEditorProject();
   syncTextareaToActiveFile();
+  if(routeState) previewPageRouteState=normalizePreviewRouteState(routeState);
+  else if(!isRouteNavigation) previewPageRouteState={search:"",hash:""};
+  if(historyAction!=="history"&&!isRouteNavigation) resetPreviewHistory();
   const activeFile=previewFileId?getFileById(previewFileId):getFileById(activeFileId);
   if(!editorProject.files.length){
     $("#console").textContent="Este projeto está vazio. Crie ou importe um ficheiro HTML, CSS ou JavaScript para começar a executar.";
@@ -3057,7 +4240,11 @@ function runCode(previewFileId=null,isRouteNavigation=false){
     $("#console").textContent="Service Worker detectado. O código é mostrado sem ser executado na página. Para testar registo, cache e funcionamento offline, publique/serva o projeto por HTTP(S) numa origem segura.";
     renderTextPreview(activeFile,activeFile.name);return;
   }
-  if(["md","markdown","json","webmanifest","csv","tsv","txt","xml"].includes(activeExt)){
+  if(["cjs","jsx","ts","tsx"].includes(activeExt)){
+    $("#console").textContent=`O ficheiro ${activeFile.name} foi aberto como texto. A pré-visualização V1 não compila CommonJS, JSX ou TypeScript; converta-o para JavaScript de navegador ou adicione uma etapa de compilação compatível.`;
+    renderTextPreview(activeFile,activeFile.name);return;
+  }
+  if(isMarkdownFileName(activeFile?.name)||["json","webmanifest","csv","tsv","txt","xml","gitignore","gitattributes","gitmodules","dockerignore","editorconfig","npmrc","nvmrc","prettierrc","eslintrc","env","example"].includes(activeExt)||isPlainTextFilename(activeFile?.name)){
     $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
     renderTextPreview(activeFile,activeFile.name);return;
   }
@@ -3065,12 +4252,15 @@ function runCode(previewFileId=null,isRouteNavigation=false){
     $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
     showMediaPreview(activeFile);return;
   }
-  const htmlFile=(activeFile&&["html","htm"].includes(activeExt))?activeFile:((editorProject.files||[]).find(file=>["html","htm"].includes(getFileExtension(file.name))&&!file.binary)||null);
+  const primaryHtml=getPrimaryFile(editorProject);
+  const htmlFile=(activeFile&&["html","htm"].includes(activeExt))?activeFile:(primaryHtml&&["html","htm"].includes(getFileExtension(primaryHtml.name))&&!primaryHtml.binary?primaryHtml:null);
   const activeLang=getFileLanguage(activeFile);
+  if(htmlFile) trackPreviewPage(htmlFile,isRouteNavigation,historyAction,previewPageRouteState);
+  else if(isRouteNavigation&&historyAction!=="history") resetPreviewHistory();
   $("#console").textContent="Executado. As mensagens do console aparecem aqui.";
 
   if(htmlFile){
-    const composed=composeProjectHtml(editorProject,htmlFile)||"";
+    const composed=composeProjectHtml(editorProject,htmlFile,previewPageRouteState)||"";
     $("#preview").srcdoc=composed;
   }else if(activeLang==="javascript"||$("#language").value==="javascript"){
     runJavaScriptInPreview(activeFile?.content||"",editorProject,activeFile);
@@ -3084,7 +4274,7 @@ function runCode(previewFileId=null,isRouteNavigation=false){
   if(!isRouteNavigation&&activeChallengeId!==null && !completedChallenges.includes(activeChallengeId)){
     if(validateChallenge(activeFile?.content||"",$("#language").value,activeChallengeId)){
       completedChallenges.push(activeChallengeId);
-      localStorage.setItem("luzacode_completed_challenges",JSON.stringify(completedChallenges));
+      storeCompletedChallenges();
       if(currentUser) syncChallengeToCloud(activeChallengeId,true);
       activeChallengeId=null;
       toast("Desafio concluído!");
@@ -3095,59 +4285,132 @@ function runCode(previewFileId=null,isRouteNavigation=false){
   }
 }
 $("#runBtn").onclick=()=>runCode();
-$("#refreshPreview").onclick=()=>runCode();
+// Actualizar conserva la página HTML visitada en la pré-visualização, mesmo que o editor continue noutro ficheiro.
+$("#refreshPreview").onclick=()=>{
+  const currentEntry=previewPageHistoryIndex>=0?normalizePreviewHistoryEntry(previewPageHistory[previewPageHistoryIndex]):null;
+  if(currentEntry){previewPageRouteState=normalizePreviewRouteState(currentEntry);runCode(currentEntry.fileId||null,true,"history",currentEntry);}
+  else runCode(null);
+};
+$("#previewBackBtn")?.addEventListener("click",()=>navigatePreviewHistory(-1));
+$("#previewForwardBtn")?.addEventListener("click",()=>navigatePreviewHistory(1));
+updatePreviewHistoryControls();
 window.addEventListener("message",e=>{
   if(!e.data || !e.data.type || e.source!==$("#preview").contentWindow || e.origin!=="null") return;
+  if(e.data.type==="luzacode-preview-storage"){
+    const kind=e.data.storageType==="sessionStorage"?"session":"local";
+    const expectedKey=kind==="session"?activePreviewSessionStorageKey:activePreviewStorageKey;
+    if(!expectedKey||String(e.data.key||"")!==expectedKey)return;
+    const snapshot=e.data.data;
+    if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot))return;
+    const safe={};
+    for(const [key,value] of Object.entries(snapshot).slice(0,1000)){
+      if(typeof key!=="string"||key.length>2048)continue;
+      safe[key]=String(value).slice(0,65536);
+    }
+    persistPreviewStorageSnapshot(expectedKey,safe,kind);
+    return;
+  }
   if(e.data.type==="luzacode-navigate"){
     const wanted=String(e.data.path||"");
-    const target=(editorProject?.files||[]).find(file=>projectNodePath(editorProject,file)===wanted&&["html","htm"].includes(getFileExtension(file.name)));
-    if(target) runCode(String(target.id),true);
+    const target=(editorProject?.files||[]).find(file=>projectNodePath(editorProject,file)===wanted)
+      ||(editorProject?.files||[]).find(file=>projectNodePath(editorProject,file).toLowerCase()===wanted.toLowerCase());
+    if(target){
+      const routeState={search:String(e.data.search||""),hash:String(e.data.hash||"")};
+      previewPageRouteState=normalizePreviewRouteState(routeState);
+      runCode(String(target.id),true,null,routeState);
+    }
     return;
   }
   if(e.data.type==="log"||e.data.type==="error") $("#console").textContent += `\n${e.data.type==="error"?"ERRO: ":""}${e.data.data}`;
 });
 
-function saveProject(){
+async function saveProject(){
+  if(!activeAccountId()){showAuthModal();toast("Entre na sua conta antes de guardar o projecto.");return false;}
+  const revisionAtSave=editorRevision;
   ensureEditorProject();
   flushPendingTextHistory();
   syncTextareaToActiveFile();
   const name=$("#projectName").value.trim()||"Meu projeto";
   const lang=$("#language").value;
-  editorProject.name=name;
-  editorProject.lang=lang;
+  editorProject.name=name;editorProject.lang=lang;
   editorProject.code=getPrimaryFile(editorProject)?.content||"";
   editorProject.updated=new Date().toISOString();
 
   if(currentProjectId){
     const index=projects.findIndex(x=>String(x.id)===String(currentProjectId));
     if(index>=0){
-      const existing=projects[index];
-      editorProject.favorite=!!existing.favorite;
-      editorProject.created=existing.created||editorProject.created;
-      projects[index]=normalizeProject(editorProject);
-    }else{
-      currentProjectId=null;
-    }
+      const existing=projects[index];editorProject.favorite=!!existing.favorite;editorProject.created=existing.created||editorProject.created;projects[index]=normalizeProject(editorProject);
+    }else currentProjectId=null;
   }
   if(!currentProjectId){
     const saved=normalizeProject({...editorProject,id:createNodeId("project")});
-    projects.unshift(saved);
-    currentProjectId=saved.id;
-    editorProject=saved;
+    projects.unshift(saved);currentProjectId=saved.id;editorProject=saved;
   }
   const stored=projects.find(x=>String(x.id)===String(currentProjectId));
   if(stored){editorProject=stored;$("#projectName").value=stored.name;}
-  editorDirty=false;
-  localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects));
-  if(projects.length){starterProjectAlreadyCreated=true;starterTemplateDraftUsed=true;localStorage.setItem("luzacode_starter_project_created_v1","1");}
-  renderProjects(); renderFileSystem(); toast("Projeto guardado.");
-  syncHistoryBaseline();
-  if(currentUser){ syncProjectToCloud(editorProject); }
-}
-$("#saveBtn").onclick=saveProject;
+  const uid=currentUser?.uid||null;
+  // Mark the cloud write pending before the project cache so a refresh between writes cannot
+  // make loadCloudData discard a locally saved project.
+  if(uid)updateProjectIdList("luzacode_pending_projects",editorProject.id,true,uid);
+  // Capture exactly the version written locally. If editing continues while an IndexedDB fallback
+  // is running, that newer edit must remain dirty and must not be cleared by this save operation.
+  const savedProjectSnapshot=JSON.parse(JSON.stringify(stored||editorProject));
+  const savedProjectsSnapshot=JSON.parse(JSON.stringify(projects));
+  const persistence=await storeProjectsDurably(uid,savedProjectsSnapshot);
+  const changedDuringSave=editorRevision!==revisionAtSave;
+  if(projects.length)markStarterProjectCreated();
+  renderProjects();renderFileSystem();syncHistoryBaseline();
 
-function openProject(id){
-  const source=projects.find(x=>String(x.id)===String(id)); if(!source) return;
+  if(uid)lastProjectSyncPromise=syncProjectToCloud(savedProjectSnapshot);
+  else lastProjectSyncPromise=Promise.resolve(true);
+
+  if(!persistence.ok){
+    editorDirty=true;scheduleRecoveryDraft(100);
+    toast("Não foi possível confirmar a gravação local. O rascunho será mantido se o navegador permitir; tente exportar um ZIP.");
+    if(uid){
+      const cloudSaved=await lastProjectSyncPromise;
+      if(cloudSaved&&!changedDuringSave){editorDirty=false;await clearRecoveryDraft(uid);toast("Projecto guardado na nuvem. A gravação local continua indisponível neste navegador.");return true;}
+      if(cloudSaved&&changedDuringSave){editorDirty=true;scheduleRecoveryDraft(100);toast("A versão anterior foi guardada na nuvem, mas existem novas alterações por guardar.");}
+    }
+    return false;
+  }
+
+  if(changedDuringSave){
+    editorDirty=true;scheduleRecoveryDraft(100);
+    toast("A versão actual foi guardada; entretanto, surgiram novas alterações que continuam por guardar.");
+  }else{
+    editorDirty=false;
+    await clearRecoveryDraft(activeAccountId());
+    toast(persistence.method==="IndexedDB"?"Projecto guardado na cópia local de recuperação.":uid?"Projecto guardado localmente; sincronização iniciada.":"Projecto guardado.");
+  }
+  if(uid){
+    const syncTask=lastProjectSyncPromise;
+    void syncTask.then(ok=>{if(currentUser?.uid!==uid)return;if(!ok)toast("A cópia local está guardada, mas a sincronização na nuvem ficou pendente. Será tentada novamente.");});
+  }
+  return !changedDuringSave;
+}
+$("#saveBtn").onclick=()=>{void saveProject();};
+window.addEventListener("beforeunload",event=>{
+  if(!editorDirty)return;
+  // beforeunload cannot await IndexedDB. Try a synchronous localStorage snapshot as well as IDB.
+  saveRecoveryDraftSync();
+  void saveRecoveryDraftNow();
+  event.preventDefault();event.returnValue="";
+});
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"&&editorDirty){saveRecoveryDraftSync();void saveRecoveryDraftNow();}
+});
+window.addEventListener("pagehide",()=>{
+  if(editorDirty){saveRecoveryDraftSync();void saveRecoveryDraftNow();}
+});
+
+async function openProject(id){
+  const source=projects.find(x=>String(x.id)===String(id)); if(!source) return false;
+  resetPreviewHistory();
+  if(editorDirty&&String(currentProjectId)!==String(id)){
+    if(!confirm("Existem alterações por guardar. Clique em OK para guardar antes de abrir outro projecto; Cancelar mantém o trabalho actual."))return false;
+    if(!await saveProject())return false;
+  }
   editorProject=normalizeProject(source);
   currentProjectId=editorProject.id;
   activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
@@ -3162,18 +4425,29 @@ function openProject(id){
   fileClipboard=null;
   resetEditorHistory();
   showPage("write");
+  return true;
 }
-function deleteProject(id){
-  if(!confirm("Tem certeza que deseja apagar este projeto?")) return;
+async function deleteProject(id){
+  const isOpenDirty=String(currentProjectId)===String(id)&&editorDirty;
+  const promptText=isOpenDirty?"Este projecto tem alterações por guardar. Apagar irá descartar essas alterações e remover o projecto. Continuar?":"Tem certeza que deseja apagar este projeto?";
+  if(!confirm(promptText)) return;
+  const uid=currentUser?.uid;
   projects=projects.filter(p=>String(p.id)!==String(id));
-  localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects));
-  if(currentUser) deleteProjectFromCloud(id);
-  if(String(currentProjectId)===String(id)) resetEditor(false);
+  if(uid)updateProjectIdList("luzacode_deleted_project_ids",id,true,uid);
+  updateProjectIdList("luzacode_pending_projects",id,false,uid);
+  storeProjects();
+  if(uid)await deleteProjectFromCloud(id,uid);
+  if(String(currentProjectId)===String(id)){
+    await clearRecoveryDraft(uid||activeAccountId());
+    resetEditor(false);
+  }
   renderProjects(); toast("Projeto apagado.");
 }
 function toggleFavorite(id){
   const p=projects.find(x=>String(x.id)===String(id)); if(!p) return;
-  p.favorite=!p.favorite; localStorage.setItem("luzacode_projects_v1",JSON.stringify(projects)); if(currentUser) syncProjectToCloud(p); renderProjects();
+  p.favorite=!p.favorite; p.updated=new Date().toISOString();storeProjects();
+  if(currentUser){updateProjectIdList("luzacode_pending_projects",id,true,currentUser.uid);void syncProjectToCloud(p);}
+  renderProjects();
 }
 function downloadProject(id){
   openDownloadDialog(id);
@@ -3236,7 +4510,7 @@ function openDownloadDialog(id){
       const safe=(project.name||"projeto").replace(/[^\p{L}\p{N}_ -]+/gu,"").trim().replace(/\s+/g,"-")||"projeto";
       downloadBlob(zip,`${safe}.zip`,"application/zip");
       toast(`ZIP com ${chosen.length} ficheiro(s) preparado.`);close();
-    }catch(err){console.error("Falha ao criar ZIP:",err);toast("Não foi possível criar o ZIP. Tente baixar os ficheiros separados.");btn.disabled=false;btn.textContent="▣ Baixar ZIP";}
+    }catch(err){console.error("Falha ao criar ZIP:",err);toast(err?.message?`ZIP não criado: ${err.message}`:"Não foi possível criar o ZIP. Tente baixar os ficheiros separados.");btn.disabled=false;btn.textContent="▣ Baixar ZIP";}
   };
 }
 function mimeForFile(name){
@@ -3257,25 +4531,80 @@ function crc32(bytes){
   return (crc^0xffffffff)>>>0;
 }
 function zipDosDate(date=new Date()){
+  const year=Math.min(2107,Math.max(1980,date.getFullYear()));
   const time=((date.getHours()&31)<<11)|((date.getMinutes()&63)<<5)|((Math.floor(date.getSeconds()/2))&31);
-  const day=((Math.max(1980,date.getFullYear())-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
+  const day=((year-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
   return {time,date:day};
 }
+function validateZipSegment(value){
+  const name=String(value??"");
+  if(!name||name==="."||name==="..")throw new Error("Um ficheiro ou pasta tem um nome de caminho inseguro.");
+  if(/[\\\/\u0000-\u001f\u007f:*?"<>|]/.test(name))throw new Error(`O nome “${name}” contém caracteres inválidos para exportação segura.`);
+  if(/[. ]$/.test(name)||name.trim()!==name)throw new Error(`O nome “${name}” termina com espaços/pontos ou contém espaços nas extremidades.`);
+  if(/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(name))throw new Error(`O nome “${name}” é reservado e não pode ser exportado com segurança.`);
+  return name.normalize("NFC");
+}
+function safeZipPathForFile(project,file){
+  const parts=[validateZipSegment(file?.name)];
+  const folders=new Map((project.folders||[]).map(folder=>[String(folder.id),folder]));
+  const seen=new Set();let parentId=file?.parentId?String(file.parentId):null,guard=0;
+  while(parentId){
+    if(++guard>256)throw new Error("A estrutura de pastas é demasiado profunda para exportar com segurança.");
+    if(seen.has(parentId))throw new Error("Foi detectado um ciclo na estrutura de pastas. Corrija a pasta antes de exportar o ZIP.");
+    seen.add(parentId);
+    const folder=folders.get(parentId);
+    if(!folder)throw new Error("Um ficheiro aponta para uma pasta inexistente; o ZIP não foi criado.");
+    parts.unshift(validateZipSegment(folder.name));
+    parentId=folder.parentId?String(folder.parentId):null;
+  }
+  const path=parts.join("/");
+  if(path.startsWith("/")||path.startsWith("\\\\")||/^[a-z]:/i.test(path)||path.split("/").some(part=>!part||part==="."||part===".."))throw new Error("Foi detectado um caminho absoluto ou de travessia de pastas. O ZIP não foi criado.");
+  return path;
+}
 function buildZip(project,files){
-  const encoder=new TextEncoder(),localParts=[],centralParts=[];let offset=0;
-  const dos=zipDosDate();
-  files.forEach(file=>{
-    const path=projectNodePath(project,file).replace(/\\/g,"/");
-    const nameBytes=encoder.encode(path),data=fileBytes(file),crc=crc32(data);
-    const local=new Uint8Array(30+nameBytes.length);const lv=new DataView(local.buffer);
+  if(!Array.isArray(files)||!files.length)throw new Error("Seleccione pelo menos um ficheiro para exportar.");
+  if(files.length>0xffff)throw new Error("O ZIP simples suporta no máximo 65 535 ficheiros por arquivo.");
+  const encoder=new TextEncoder(),dos=zipDosDate();
+  const entries=files.map(file=>{
+    const path=safeZipPathForFile(project,file),nameBytes=encoder.encode(path);
+    if(nameBytes.length>0xffff)throw new Error("Um caminho de ficheiro é demasiado longo para o formato ZIP.");
+    const data=fileBytes(file);
+    if(data.length>0xfffffffe)throw new Error(`O ficheiro “${path}” é demasiado grande para o formato ZIP utilizado.`);
+    return {path,nameBytes,data,crc:crc32(data)};
+  });
+  // Impede nomes repetidos (incluindo diferenças apenas de maiúsculas) e conflitos entre um ficheiro e um caminho descendente.
+  const pathSet=new Set();
+  for(const entry of entries){
+    const key=entry.path.normalize("NFC").toLocaleLowerCase("en-US");
+    if(pathSet.has(key))throw new Error(`Existem caminhos duplicados no projecto: “${entry.path}”. Renomeie os ficheiros antes de exportar.`);
+    pathSet.add(key);
+  }
+  for(const entry of entries){
+    const segments=entry.path.split("/");
+    for(let i=1;i<segments.length;i++){
+      const prefix=segments.slice(0,i).join("/").normalize("NFC").toLocaleLowerCase("en-US");
+      if(pathSet.has(prefix))throw new Error(`O caminho “${segments.slice(0,i).join("/")}” já é um ficheiro e não pode conter subpastas.`);
+    }
+  }
+  let localTotal=0,centralTotal=0;
+  for(const entry of entries){
+    localTotal+=30+entry.nameBytes.length+entry.data.length;
+    centralTotal+=46+entry.nameBytes.length;
+    if(localTotal>0xffffffff||centralTotal>0xffffffff)throw new Error("O projecto excede os limites do formato ZIP utilizado. Exporte menos ficheiros ou reduza o tamanho dos recursos.");
+  }
+  if(localTotal+centralTotal+22>0xffffffff)throw new Error("O ZIP resultante excederia o limite suportado. Exporte menos ficheiros ou reduza o tamanho dos recursos.");
+  const localParts=[],centralParts=[];let offset=0;
+  for(const entry of entries){
+    const {nameBytes,data,crc}=entry;
+    const local=new Uint8Array(30+nameBytes.length),lv=new DataView(local.buffer);
     lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);lv.setUint16(10,dos.time,true);lv.setUint16(12,dos.date,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,nameBytes.length,true);lv.setUint16(28,0,true);local.set(nameBytes,30);
     localParts.push(local,data);
-    const central=new Uint8Array(46+nameBytes.length);const cv=new DataView(central.buffer);
+    const central=new Uint8Array(46+nameBytes.length),cv=new DataView(central.buffer);
     cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,dos.time,true);cv.setUint16(14,dos.date,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,nameBytes.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,offset,true);central.set(nameBytes,46);centralParts.push(central);
     offset+=local.length+data.length;
-  });
+  }
   const centralBytes=concatBytes(centralParts),localBytes=concatBytes(localParts),end=new Uint8Array(22),ev=new DataView(end.buffer);
-  ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralBytes.length,true);ev.setUint32(16,localBytes.length,true);ev.setUint16(20,0,true);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);ev.setUint32(12,centralBytes.length,true);ev.setUint32(16,localBytes.length,true);ev.setUint16(20,0,true);
   return new Blob([localBytes,centralBytes,end],{type:"application/zip"});
 }
 function downloadBlob(content,name,type){
@@ -3317,7 +4646,7 @@ function renderManual(){
   if(!g){$("#manualContent").innerHTML="";return;}
   if(g.id==="python") {
     const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">⛶ <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p></div>`;
-    const legacy=intro+g.items.map((it,i)=>`<article class="topic-card"><div><span class="topic-number">${i+1}</span><div><h3>${it[0]}</h3><p><strong>O que é?</strong> ${it[1]}</p></div></div><pre>${escapeHtml(it[2])}</pre><div class="why"><strong>Para que serve?</strong> ${it[3]}</div><button onclick="useExample(${JSON.stringify(it[2]).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("");
+    const legacy=intro+g.items.map((it,i)=>`<article class="topic-card" data-manual-search-id="${g.id}-${i}"><div><span class="topic-number">${i+1}</span><div><h3>${it[0]}</h3><p><strong>O que é?</strong> ${it[1]}</p></div></div><pre>${escapeHtml(it[2])}</pre><div class="why"><strong>Para que serve?</strong> ${it[3]}</div><button onclick="useExample(${JSON.stringify(it[2]).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("");
     $("#manualContent").innerHTML=legacy;
     return;
   }
@@ -3328,7 +4657,7 @@ function renderManual(){
     sections[sections.length-1].items.push({it,index:i});
   });
   const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">⛶ <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p><div class="manual-summary"><span>${g.items.length} temas</span><span>4 níveis</span><span>Explicação + exemplo + resultado</span></div></div>`;
-  const cards=sections.map(section=>`<section class="manual-section"><div class="manual-section-head"><span>NÍVEL ${section.level}</span><h3>${section.name.replace(/^Nível [1-4] — /,'')}</h3><small>${section.items.length} temas</small></div>${section.items.map(({it,index})=>`<article class="topic-card"><div class="topic-head"><span class="topic-number">${index+1}</span><div><h3>${escapeHtml(it.title)}</h3><div class="topic-level">${section.name}</div></div></div><div class="manual-block"><strong>O que é?</strong><p>${escapeHtml(it.what)}</p></div><div class="manual-block"><strong>Para que serve?</strong><p>${escapeHtml(it.serve)}</p></div><div class="manual-block"><strong>Como escrever?</strong><p>${escapeHtml(it.how)}</p></div><div class="manual-example-label">Exemplo</div><pre>${escapeHtml(it.example)}</pre><div class="why"><strong>Por que usar?</strong> ${escapeHtml(it.why)}</div><div class="manual-result"><strong>Resultado:</strong> ${escapeHtml(it.result)}</div><button class="manual-use-example" onclick="useExample(${JSON.stringify(it.example).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("")}</section>`).join("");
+  const cards=sections.map(section=>`<section class="manual-section"><div class="manual-section-head"><span>NÍVEL ${section.level}</span><h3>${section.name.replace(/^Nível [1-4] — /,'')}</h3><small>${section.items.length} temas</small></div>${section.items.map(({it,index})=>`<article class="topic-card" data-manual-search-id="${g.id}-${index}"><div class="topic-head"><span class="topic-number">${index+1}</span><div><h3>${escapeHtml(it.title)}</h3><div class="topic-level">${section.name}</div></div></div><div class="manual-block"><strong>O que é?</strong><p>${escapeHtml(it.what)}</p></div><div class="manual-block"><strong>Para que serve?</strong><p>${escapeHtml(it.serve)}</p></div><div class="manual-block"><strong>Como escrever?</strong><p>${escapeHtml(it.how)}</p></div><div class="manual-example-label">Exemplo</div><pre>${escapeHtml(it.example)}</pre><div class="why"><strong>Por que usar?</strong> ${escapeHtml(it.why)}</div><div class="manual-result"><strong>Resultado:</strong> ${escapeHtml(it.result)}</div><button class="manual-use-example" onclick="useExample(${JSON.stringify(it.example).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("")}</section>`).join("");
   $("#manualContent").innerHTML=intro+cards;
   const sectionNav=$("#manualContent .manual-intro");
   if(sectionNav) sectionNav.scrollIntoView({block:"start",behavior:"smooth"});
@@ -3397,7 +4726,7 @@ function useExample(code,lang){
   $("#language").value=editorProject.lang;
   $("#codeEditor").readOnly=false;$("#codeEditor").setAttribute("aria-label","Editor de código");
   $("#codeEditor").value=target.content;
-  updateLines(); renderFileSystem(); showPage("write"); toast("Exemplo colocado no editor.");
+  updateLines(); renderFileSystem(); showPage("write"); scheduleRecoveryDraft(150); toast("Exemplo colocado no editor.");
 }
 
 function courseLevel(done){
@@ -3410,7 +4739,7 @@ function renderCourses(){
   $("#coursesGrid").innerHTML=courses.map(c=>{
     const done=Math.min(18,courseProgress[c.id]||0), level=courseLevel(done);
     const inLevel=Math.max(0,done-level.start), pct=done>=18?100:Math.round(inLevel/6*100);
-    return `<article class="learning-card course-card"><div class="learning-top"><span class="level ${level.className}">${level.name}</span><span>18 exercícios</span></div><h3>${c.title}</h3><p>${c.desc}</p><div class="course-level-note">${done>=18?"Curso concluído":"Nível atual: "+level.name}</div><div class="progress"><i style="width:${pct}%"></i></div><small>${done>=18?"18/18 exercícios concluídos":`${inLevel}/6 neste nível • ${done}/18 no total`}</small><button class="primary" onclick="openCourse('${c.id}')">${done?"Continuar curso":"Começar curso"} →</button></article>`;
+    return `<article class="learning-card course-card" data-course-id="${escapeHtml(c.id)}"><div class="learning-top"><span class="level ${level.className}">${level.name}</span><span>18 exercícios</span></div><h3>${c.title}</h3><p>${c.desc}</p><div class="course-level-note">${done>=18?"Curso concluído":"Nível atual: "+level.name}</div><div class="progress"><i style="width:${pct}%"></i></div><small>${done>=18?"18/18 exercícios concluídos":`${inLevel}/6 neste nível • ${done}/18 no total`}</small><button class="primary" onclick="openCourse('${c.id}')">${done?"Continuar curso":"Começar curso"} →</button></article>`;
   }).join("");
   renderAchievements();
 }
@@ -3425,11 +4754,11 @@ function openCourse(id){
 }
 function completeCourseStep(id,next){
   const total=18; next=Math.max(0,Math.min(total,next));
-  courseProgress[id]=next; localStorage.setItem("luzacode_course_progress",JSON.stringify(courseProgress)); renderCourses(); toast(next>=total?"Curso concluído!":next%6===0?"Nível concluído! Avançou para o próximo nível.":"Exercício concluído!");
+  courseProgress[id]=next; storeCourseProgress(); renderCourses(); toast(next>=total?"Curso concluído!":next%6===0?"Nível concluído! Avançou para o próximo nível.":"Exercício concluído!");
 }
 function resetCourses(){
   if(!confirm("Reiniciar todos os cursos? O progresso dos 3 cursos será apagado.")) return;
-  courseProgress={}; localStorage.setItem("luzacode_course_progress",JSON.stringify(courseProgress)); if(currentUser) courses.forEach(c=>syncCourseToCloud(c.id)); renderCourses(); toast("Cursos reiniciados.");
+  courseProgress={}; storeCourseProgress(); if(currentUser) courses.forEach(c=>syncCourseToCloud(c.id)); renderCourses(); toast("Cursos reiniciados.");
 }
 $("#resetCoursesBtn").onclick=resetCourses;
 function renderAchievements(){
@@ -3443,7 +4772,7 @@ function renderAchievements(){
 function renderChallenges(){
   const order=["Fácil","Médio","Difícil"];
   const grouped=order.map(level=>({level,items:challenges.filter(c=>c.level===level)}));
-  $("#challengesGrid").innerHTML=grouped.map(g=>`<div class="challenge-group"><div class="challenge-group-title"><h2>${g.level}</h2><span>${g.items.length} desafios</span></div><div class="learning-grid">${g.items.map(c=>`<article class="learning-card challenge-card"><div class="learning-top"><span class="level ${c.className}">${c.level}</span><span>${c.lang}</span></div><h3>${c.title}</h3><p>${c.goal}</p><details class="challenge-details"><summary>Ver instruções</summary><ol>${c.steps.map(x=>`<li>${x}</li>`).join("")}</ol><div class="tip"><strong>Dica:</strong> ${c.tip}</div></details><button class="primary" onclick="startChallenge(${c.id})">${completedChallenges.includes(c.id)?"Refazer desafio":"Começar desafio"} →</button></article>`).join("")}</div></div>`).join("");
+  $("#challengesGrid").innerHTML=grouped.map(g=>`<div class="challenge-group"><div class="challenge-group-title"><h2>${g.level}</h2><span>${g.items.length} desafios</span></div><div class="learning-grid">${g.items.map(c=>`<article class="learning-card challenge-card" data-challenge-id="${c.id}"><div class="learning-top"><span class="level ${c.className}">${c.level}</span><span>${c.lang}</span></div><h3>${c.title}</h3><p>${c.goal}</p><details class="challenge-details"><summary>Ver instruções</summary><ol>${c.steps.map(x=>`<li>${x}</li>`).join("")}</ol><div class="tip"><strong>Dica:</strong> ${c.tip}</div></details><button class="primary" onclick="startChallenge(${c.id})">${completedChallenges.includes(c.id)?"Refazer desafio":"Começar desafio"} →</button></article>`).join("")}</div></div>`).join("");
   renderDailyChallenge();
 }
 function renderDailyChallenge(){
@@ -3471,29 +4800,45 @@ function startChallenge(id){
   updateLines(); renderFileSystem(); $("#console").textContent="Desafio iniciado. Tente resolver sem copiar a solução.";
   activeChallengeId=id;
   showPage("write");
+  scheduleRecoveryDraft(150);
   toast("Desafio iniciado.");
 }
 
 function setupResize(){
   const handle=$("#resizeHandle"),workspace=$("#workspace"),codePanel=$("#codePanel"),resultPanel=$("#resultPanel");
   if(!handle||!workspace||!codePanel||!resultPanel)return;
-  let dragging=false,startX=0,startY=0,startCodeWidth=0,startCodeHeight=0;
+  let dragging=false,resizeMode="horizontal",startX=0,startY=0,startCodeWidth=0,startCodeHeight=0;
+  const mobile=()=>window.matchMedia("(max-width: 760px)").matches;
   handle.addEventListener("pointerdown",e=>{
-    if(window.innerWidth<=760||codePanel.classList.contains("fullscreen")||resultPanel.classList.contains("result-fullscreen"))return;
-    e.preventDefault();dragging=true;startX=e.clientX;startY=e.clientY;startCodeWidth=codePanel.getBoundingClientRect().width;startCodeHeight=codePanel.getBoundingClientRect().height;
+    if(codePanel.classList.contains("fullscreen")||resultPanel.classList.contains("result-fullscreen"))return;
+    resizeMode=mobile()?"vertical":"horizontal";
+    e.preventDefault();dragging=true;startX=e.clientX;startY=e.clientY;
+    startCodeWidth=codePanel.getBoundingClientRect().width;startCodeHeight=codePanel.getBoundingClientRect().height;
     handle.setPointerCapture?.(e.pointerId);document.body.classList.add("is-resizing-panels");
   });
   handle.addEventListener("pointermove",e=>{
     if(!dragging)return;
+    if(resizeMode==="vertical"){
+      const maxHeight=Math.max(300,Math.min(window.innerHeight*1.35,1400));
+      const height=Math.max(260,Math.min(maxHeight,startCodeHeight+(e.clientY-startY)));
+      codePanel.style.height=height+"px";codePanel.style.flex="0 0 auto";return;
+    }
     const filesPanel=$("#projectFilesPanel");
     const available=workspace.clientWidth-(filesPanel?.getBoundingClientRect().width||0)-handle.getBoundingClientRect().width;
-    const min=230;
+    const min=Math.min(230,Math.max(150,available/3));if(available<=min*2)return;
     const width=Math.max(min,Math.min(available-min,startCodeWidth+(e.clientX-startX)));
-    if(available>min*2){codePanel.style.flex=`0 0 ${width}px`;codePanel.style.width=`${width}px`;resultPanel.style.flex="1 1 0";resultPanel.style.width="auto";}
+    codePanel.style.flex=`0 0 ${width}px`;codePanel.style.width=`${width}px`;resultPanel.style.flex="1 1 0";resultPanel.style.width="auto";
   });
   const stop=()=>{dragging=false;document.body.classList.remove("is-resizing-panels");};
   handle.addEventListener("pointerup",stop);handle.addEventListener("pointercancel",stop);window.addEventListener("blur",stop);
-  window.addEventListener("resize",()=>{if(window.innerWidth<=760){codePanel.style.flex="";codePanel.style.width="";resultPanel.style.flex="";resultPanel.style.width="";}});
+  window.addEventListener("resize",()=>{
+    if(mobile()){
+      codePanel.style.flex="";codePanel.style.width="";resultPanel.style.flex="";resultPanel.style.width="";
+      if(codePanel.style.height){const maxHeight=Math.max(300,Math.min(window.innerHeight*1.35,1400));const current=parseFloat(codePanel.style.height)||startCodeHeight;codePanel.style.height=Math.max(260,Math.min(maxHeight,current))+"px";}
+    }else{
+      codePanel.style.flex="";codePanel.style.width="";resultPanel.style.flex="";resultPanel.style.width="";codePanel.style.height="";resultPanel.style.height="";
+    }
+  });
 }
 setupResize();
 
@@ -3541,12 +4886,178 @@ $("#themeBtn").onclick=()=>{
 };
 if(localStorage.getItem("luzacode_dark")==="1") document.body.classList.add("dark");
 
-$("#globalSearch").addEventListener("input",e=>{
-  const q=e.target.value.trim().toLowerCase();
-  if(!q) return;
-  const all=[...manual.flatMap(g=>g.items.map(i=>({name:i[0],type:g.name}))),...courses.map(c=>({name:c.title,type:"Curso"})),...challenges.map(c=>({name:c.title,type:"Desafio"}))];
-  const found=all.filter(x=>(x.name+" "+x.type).toLowerCase().includes(q)).slice(0,8);
-  if(found.length) showPage(found[0].type==="Curso"?"courses":found[0].type==="Desafio"?"challenges":"manual");
+// Pesquisa global: normaliza acentos, pesquisa títulos e descrições e permite abrir o resultado exacto.
+const globalSearchInput=$("#globalSearch");
+const globalSearchResults=$("#globalSearchResults");
+let globalSearchItems=[];
+let globalSearchActiveIndex=-1;
+function normalizeSearchText(value){
+  return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-PT").replace(/\s+/g," ").trim();
+}
+function searchValues(value){
+  if(value===null||value===undefined)return [];
+  if(typeof value==="string"||typeof value==="number")return [String(value)];
+  if(Array.isArray(value))return value.flatMap(searchValues);
+  if(typeof value==="object")return Object.entries(value).filter(([key])=>key!=="id").flatMap(([,item])=>searchValues(item));
+  return [];
+}
+function buildGlobalSearchIndex(){
+  const entries=[];
+  [
+    {kind:"page",id:"home",title:"Início",subtitle:"Secção principal",keywords:"inicio pagina inicial começar"},
+    {kind:"page",id:"write",title:"Escrever código",subtitle:"Editor e pré-visualização",keywords:"programar editor escrever executar resultado"},
+    {kind:"page",id:"edit",title:"Editar código",subtitle:"Projectos e ficheiros",keywords:"editar código ficheiros projectos"},
+    {kind:"shortcuts",id:"manual-shortcuts",title:"Manual de atalhos do LUZACODE",subtitle:"Manual · Atalhos de teclado",keywords:"atalhos teclado ctrl shift teclas"},
+    {kind:"page",id:"manual",title:"Manual de programação",subtitle:"HTML, CSS, JavaScript e Python",keywords:"manual linguagens aprender explicações exemplos"},
+    {kind:"page",id:"courses",title:"Cursos",subtitle:"Cursos e exercícios",keywords:"curso aprender exercícios progresso"},
+    {kind:"page",id:"challenges",title:"Desafios",subtitle:"Prática de programação",keywords:"desafio praticar exercícios código"},
+    {kind:"page",id:"projects",title:"Meus projectos",subtitle:"Projectos guardados",keywords:"projetos projectos guardar abrir ficheiros"},
+    {kind:"page",id:"favorites",title:"Favoritos",subtitle:"Projectos favoritos",keywords:"favoritos favoritos marcados"}
+  ].forEach(page=>entries.push({...page,description:"",searchText:normalizeSearchText([page.title,page.subtitle,page.keywords].join(" "))}));
+  manual.forEach(group=>{
+    (group.items||[]).forEach((item,index)=>{
+      const title=String(item?.title||(Array.isArray(item)?item[0]:`Tema ${index+1}`)||`Tema ${index+1}`);
+      const values=searchValues(item).concat(group.name||"",group.intro||"");
+      entries.push({kind:"manual",id:`${group.id}-${index}`,groupId:String(group.id),itemIndex:index,title,subtitle:`Manual · ${group.name}`,description:String(item?.what||(Array.isArray(item)?item[1]:"")||""),searchText:normalizeSearchText([title,...values].join(" "))});
+    });
+  });
+  courses.forEach(course=>{
+    const details=courseLevels[course.id]||{};
+    entries.push({kind:"course",id:String(course.id),title:course.title,subtitle:"Curso de programação",description:course.desc||"",searchText:normalizeSearchText([course.title,course.desc,...(details.topics||[]),...(course.steps||[])].join(" "))});
+  });
+  challenges.forEach(challenge=>{
+    entries.push({kind:"challenge",id:String(challenge.id),title:challenge.title,subtitle:`Desafio · ${challenge.lang} · ${challenge.level}`,description:challenge.goal||"",searchText:normalizeSearchText(searchValues(challenge).join(" "))});
+  });
+  (projects||[]).forEach(project=>{
+    const projectId=String(project.id);
+    const projectName=String(project.name||"Projecto sem nome");
+    entries.push({kind:"project",id:projectId,projectId,title:projectName,subtitle:"Projecto guardado",description:project.lang||"",searchText:normalizeSearchText([projectName,project.lang,...(project.files||[]).map(file=>file.name),...(project.folders||[]).map(folder=>folder.name)].join(" "))});
+    (project.files||[]).forEach(file=>{
+      const path=typeof projectNodePath==="function"?projectNodePath(project,file):file.name;
+      entries.push({kind:"file",id:String(file.id),fileId:String(file.id),projectId,title:String(file.name||"Ficheiro sem nome"),subtitle:`Ficheiro · ${projectName} · ${path}`,description:"",searchText:normalizeSearchText([file.name,path,projectName].join(" "))});
+    });
+    (project.folders||[]).forEach(folder=>{
+      const path=typeof projectNodePath==="function"?projectNodePath(project,folder):folder.name;
+      entries.push({kind:"folder",id:String(folder.id),folderId:String(folder.id),projectId,title:String(folder.name||"Pasta sem nome"),subtitle:`Pasta · ${projectName} · ${path}`,description:"",searchText:normalizeSearchText([folder.name,path,projectName].join(" "))});
+    });
+  });
+  return entries;
+}
+function scoreGlobalSearchEntry(entry,query){
+  const title=normalizeSearchText(entry.title);
+  if(title===query)return 0;
+  if(title.startsWith(query))return 1;
+  if(title.split(/[^a-z0-9]+/).some(word=>word.startsWith(query)))return 2;
+  if(title.includes(query))return 3;
+  if(normalizeSearchText(entry.subtitle).includes(query))return 4;
+  if(entry.searchText.includes(query))return 5;
+  return Infinity;
+}
+function closeGlobalSearch(){
+  globalSearchResults.hidden=true;
+  globalSearchInput.setAttribute("aria-expanded","false");
+  globalSearchInput.removeAttribute("aria-activedescendant");
+  globalSearchActiveIndex=-1;
+}
+function setGlobalSearchActive(index){
+  const buttons=[...globalSearchResults.querySelectorAll("[data-search-result-index]")];
+  if(!buttons.length){globalSearchActiveIndex=-1;return;}
+  globalSearchActiveIndex=Math.max(0,Math.min(buttons.length-1,index));
+  buttons.forEach((button,i)=>{
+    button.setAttribute("aria-selected",i===globalSearchActiveIndex?"true":"false");
+    button.classList.toggle("active",i===globalSearchActiveIndex);
+  });
+  const active=buttons[globalSearchActiveIndex];
+  if(active){globalSearchInput.setAttribute("aria-activedescendant",active.id);active.scrollIntoView({block:"nearest"});}
+}
+function renderGlobalSearchResults(rawQuery){
+  const query=normalizeSearchText(rawQuery);
+  globalSearchActiveIndex=-1;
+  globalSearchInput.removeAttribute("aria-activedescendant");
+  if(!query){globalSearchItems=[];globalSearchResults.innerHTML="";closeGlobalSearch();return;}
+  const entries=buildGlobalSearchIndex().map(entry=>({...entry,score:scoreGlobalSearchEntry(entry,query)})).filter(entry=>Number.isFinite(entry.score));
+  entries.sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title,"pt-PT")||a.subtitle.localeCompare(b.subtitle,"pt-PT"));
+  globalSearchItems=entries.slice(0,10);
+  if(!globalSearchItems.length){
+    globalSearchResults.innerHTML=`<div class="search-empty" role="status">Não foram encontrados resultados para “${escapeHtml(String(rawQuery).trim())}”. Tente outro termo.</div>`;
+  }else{
+    globalSearchResults.innerHTML=globalSearchItems.map((item,index)=>{
+      const kindLabels={manual:"Manual",course:"Curso",challenge:"Desafio",project:"Projecto",file:"Ficheiro",folder:"Pasta",page:"Secção",shortcuts:"Manual"};
+      const description=item.description?`<span class="search-result-subtitle">${escapeHtml(item.description)}</span>`:"";
+      return `<button class="search-result" id="globalSearchResult-${index}" type="button" role="option" aria-selected="false" data-search-result-index="${index}"><span class="search-result-copy"><span class="search-result-title">${escapeHtml(item.title)}</span><span class="search-result-subtitle">${escapeHtml(item.subtitle)}</span>${description}</span><span class="search-result-kind">${kindLabels[item.kind]||"Resultado"}</span></button>`;
+    }).join("")+(entries.length>globalSearchItems.length?`<div class="search-footer">A mostrar ${globalSearchItems.length} de ${entries.length} resultados. Refine a pesquisa para encontrar mais rapidamente.</div>`:"");
+  }
+  globalSearchResults.hidden=false;
+  globalSearchInput.setAttribute("aria-expanded","true");
+}
+async function revealSearchResult(item){
+  closeGlobalSearch();
+  globalSearchInput.value="";
+  globalSearchResults.innerHTML="";
+  if(!item)return;
+  if(item.kind==="manual"){
+    manualShortcutsActive=false;manualLanguage=item.groupId;showPage("manual");
+    requestAnimationFrame(()=>document.querySelector(`[data-manual-search-id="${item.groupId}-${item.itemIndex}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}));
+    return;
+  }
+  if(item.kind==="course"){
+    showPage("courses");openCourse(item.id);return;
+  }
+  if(item.kind==="shortcuts"){
+    manualShortcutsActive=true;showPage("manual");return;
+  }
+  if(item.kind==="page"){
+    showPage(item.id);return;
+  }
+  if(item.kind==="challenge"){
+    showPage("challenges");
+    requestAnimationFrame(()=>{const card=document.querySelector(`[data-challenge-id="${Number(item.id)}"]`);card?.scrollIntoView({behavior:"smooth",block:"center"});card?.querySelector("button")?.focus({preventScroll:true});});
+    return;
+  }
+  if(["project","file","folder"].includes(item.kind)){
+    const project=projects.find(project=>String(project.id)===String(item.projectId||item.id));
+    if(!project)return;
+    const sameOpenProject=editorProject&&String(currentProjectId)===String(project.id);
+    if(!sameOpenProject&&editorDirty){
+      const shouldSave=confirm("Existem alterações por guardar. Clique em OK para guardar antes de abrir este projecto, ou Cancelar para continuar a editar.");
+      if(!shouldSave)return;
+      if(!await saveProject())return;
+    }
+    if(!sameOpenProject&&!await openProject(project.id))return;
+    if(item.kind==="file")loadActiveFile(item.fileId,true);
+    if(item.kind==="folder"){
+      let folder=(editorProject?.folders||[]).find(folder=>String(folder.id)===String(item.folderId));
+      const seen=new Set();
+      while(folder&&!seen.has(String(folder.id))){
+        seen.add(String(folder.id));expandedFolderIds.add(String(folder.id));
+        folder=(editorProject?.folders||[]).find(parent=>String(parent.id)===String(folder.parentId));
+      }
+      selectedFolderId=item.folderId;renderFileSystem();
+      [...document.querySelectorAll('[data-node-type="folder"][data-node-id]')].find(node=>node.dataset.nodeId===String(item.folderId))?.scrollIntoView({behavior:"smooth",block:"center"});
+    }
+    showPage("write");
+    return;
+  }
+}
+globalSearchInput.addEventListener("input",event=>renderGlobalSearchResults(event.target.value));
+globalSearchInput.addEventListener("keydown",event=>{
+  if(event.key==="ArrowDown"&&!globalSearchResults.hidden){event.preventDefault();setGlobalSearchActive(globalSearchActiveIndex+1);}
+  else if(event.key==="ArrowUp"&&!globalSearchResults.hidden){event.preventDefault();setGlobalSearchActive(globalSearchActiveIndex<0?globalSearchItems.length-1:globalSearchActiveIndex-1);}
+  else if(event.key==="Enter"&&!globalSearchResults.hidden){event.preventDefault();const index=globalSearchActiveIndex>=0?globalSearchActiveIndex:0;const item=globalSearchItems[index];if(item)revealSearchResult(item);}
+  else if(event.key==="Escape"&&!globalSearchResults.hidden){event.preventDefault();closeGlobalSearch();}
+});
+globalSearchResults.addEventListener("click",event=>{
+  const button=event.target.closest("[data-search-result-index]");
+  if(!button)return;
+  const item=globalSearchItems[Number(button.dataset.searchResultIndex)];
+  revealSearchResult(item);
+});
+globalSearchResults.addEventListener("mouseover",event=>{
+  const button=event.target.closest("[data-search-result-index]");
+  if(button)setGlobalSearchActive(Number(button.dataset.searchResultIndex));
+});
+document.addEventListener("click",event=>{
+  if(!event.target.closest(".search"))closeGlobalSearch();
 });
 
 resetEditor(!starterProjectAlreadyCreated&&projects.length===0); renderProjects(); renderManual(); renderCourses(); renderChallenges();

@@ -11,7 +11,35 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 </head>
-<body>
+<body class="auth-required">
+<div id="authGate" class="auth-screen" role="main" aria-labelledby="authGateTitle">
+  <div class="auth-card">
+    <div class="auth-brand"><div class="logo">&lt;/&gt;</div><div><strong>LUZACODE</strong><small>Aprender • Criar • Testar</small></div></div>
+    <span class="eyebrow">A SUA ÁREA DE PROGRAMAÇÃO</span>
+    <h1 id="authGateTitle">Entre na sua conta</h1>
+    <p class="auth-intro">Inicie sessão ou crie uma conta para aceder aos seus projectos e ao seu progresso.</p>
+    <form id="authForm" novalidate>
+      <label for="authEmail">Email</label>
+      <input id="authEmail" name="email" type="email" autocomplete="username" placeholder="nome@exemplo.com" required>
+      <label for="authPassword">Palavra-passe</label>
+      <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Pelo menos 6 caracteres" required>
+      <div class="auth-actions"><button class="primary" id="loginAuth" type="submit">Entrar</button><button class="secondary" id="signupAuth" type="button">Criar conta</button></div>
+      <p class="auth-error" id="authError" role="alert" aria-live="polite"></p>
+      <p class="auth-status" id="authStatus" aria-live="polite">A verificar o serviço de contas…</p>
+    </form>
+    <button id="localModeBtn" class="auth-local-btn" type="button" hidden>Continuar sem conta (modo local)</button>
+    <p class="auth-footnote">Os projectos e o progresso são separados por conta.</p>
+  </div>
+</div>
+<div id="legacyImportPrompt" class="legacy-import-backdrop" hidden>
+  <section class="legacy-import-card" role="dialog" aria-modal="true" aria-labelledby="legacyImportTitle">
+    <span class="eyebrow">DADOS EXISTENTES</span>
+    <h2 id="legacyImportTitle">Encontrámos projectos antigos neste navegador</h2>
+    <p id="legacyImportDescription"></p>
+    <label class="legacy-consent"><input id="legacyImportConsent" type="checkbox"> Confirmo que estes dados me pertencem e não pertencem a outra conta.</label>
+    <div class="auth-actions"><button class="primary" id="legacyImportConfirm" type="button" disabled>Importar para esta conta</button><button class="secondary" id="legacyImportSkip" type="button">Manter separados</button></div>
+  </section>
+</div>
 <div class="app">
 <aside class="sidebar" id="sidebar">
   <div class="brand">
@@ -30,7 +58,7 @@
   </nav>
   <div class="sidebar-bottom">
     <button class="nav-item" id="themeBtn">◐ <span>Modo escuro</span></button>
-    <p>Os seus projetos são guardados neste navegador.</p>
+    <p>Os seus projetos ficam associados à sua conta e protegidos por sessão.</p>
     <button class="nav-item sidebar-hide-btn" id="hideSidebarBtn" type="button" title="Ocultar barra lateral" aria-label="Ocultar barra lateral">«</button>
   </div>
   <div class="sidebar-resize-handle" id="sidebarResizeHandle" title="Arraste para redimensionar a barra lateral" role="separator" aria-orientation="vertical" aria-label="Redimensionar barra lateral"></div>
@@ -40,7 +68,11 @@
 <main class="main">
 <header class="topbar">
   <button class="menu-btn" id="menuBtn">☰</button>
-  <div class="search"><span>⌕</span><input id="globalSearch" placeholder="Pesquisar no LUZACODE..."></div>
+  <div class="search" role="search">
+    <span aria-hidden="true">⌕</span>
+    <input id="globalSearch" type="search" placeholder="Pesquisar no LUZACODE..." autocomplete="off" aria-label="Pesquisar no LUZACODE" aria-controls="globalSearchResults" aria-expanded="false">
+    <div id="globalSearchResults" class="search-results" role="region" aria-label="Resultados da pesquisa" hidden></div>
+  </div>
   <div style="display:flex;gap:8px;align-items:center"><span id="accountStatus" style="font-size:12px;color:var(--muted)">Modo local</span><button class="secondary" id="accountBtn">Entrar</button><button class="primary" id="newBtn">+ Novo projeto</button></div>
 </header>
 
@@ -87,7 +119,7 @@ console.log(saudar());</pre>
 
   <div class="toolbar">
     <label><input type="checkbox" id="lineNumbers"> Mostrar número de linhas</label>
-    <button id="fullscreenBtn">⛶ Tela cheia</button>
+    <button id="fullscreenBtn" type="button" title="Expandir o editor para ocupar o ecrã" aria-label="Expandir editor" aria-pressed="false">⛶ Tela cheia</button>
     <button id="fontMinus">A−</button><button id="fontPlus">A+</button>
     <button id="formatBtn">↕ Formatar</button>
     <button id="clearBtn">Limpar</button>
@@ -111,7 +143,7 @@ console.log(saudar());</pre>
     <div class="code-panel" id="codePanel">
       <div class="panel-head">
         <div class="editor-title"><strong>Editor</strong><span id="activeFilePath">index.html</span></div>
-        <button class="exit-fullscreen" id="exitFullscreenBtn">← Voltar</button>
+        <button class="exit-fullscreen" id="exitFullscreenBtn" type="button" title="Voltar ao editor normal" aria-label="Sair do ecrã cheio">← Voltar</button>
       </div>
       <div class="file-tabs" id="fileTabs" role="tablist" aria-label="Arquivos abertos"></div>
       <div class="editor-wrap">
@@ -121,8 +153,8 @@ console.log(saudar());</pre>
     </div>
     <div class="resize-handle" id="resizeHandle" title="Arraste para redimensionar"></div>
     <div class="result-panel" id="resultPanel">
-      <div class="panel-head"><strong>Resultado</strong><div class="panel-head-actions"><button id="resultFullscreenBtn">⛶ Tela cheia</button><button id="refreshPreview">↻ Atualizar</button><button class="result-exit-fullscreen" id="resultExitFullscreenBtn">← Voltar</button></div></div>
-      <iframe id="preview" sandbox="allow-scripts allow-modals"></iframe>
+      <div class="panel-head"><strong>Resultado</strong><div class="panel-head-actions"><button id="previewBackBtn" type="button" title="Página anterior" aria-label="Página anterior" disabled>←</button><button id="previewForwardBtn" type="button" title="Página seguinte" aria-label="Página seguinte" disabled>→</button><button id="resultFullscreenBtn">⛶ Tela cheia</button><button id="refreshPreview">↻ Atualizar</button><button class="result-exit-fullscreen" id="resultExitFullscreenBtn">← Voltar</button></div></div>
+      <iframe id="preview" sandbox="allow-scripts allow-modals allow-forms allow-downloads allow-popups"></iframe>
       <div class="console-head">Console</div>
       <pre id="console">Pronto. Clique em “Executar”.</pre>
     </div>
