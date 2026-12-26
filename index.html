@@ -41,47 +41,52 @@
   </section>
 </div>
 <div class="app">
-<aside class="sidebar" id="sidebar">
-  <div class="brand">
-    <div class="logo">&lt;/&gt;</div>
-    <div><strong>LUZACODE</strong><small>Aprender • Criar • Testar</small></div>
-  </div>
-  <nav>
-    <button class="nav-item active" data-page="home">⌂ <span>Início</span></button>
-    <button class="nav-item" data-page="write">⌨ <span>Escrever código</span></button>
-    <button class="nav-item" data-page="edit">✎ <span>Editar código</span></button>
-    <button class="nav-item" data-page="manual">📚 <span>Manual</span></button>
-    <button class="nav-item" data-page="courses">🎓 <span>Cursos</span></button>
-    <button class="nav-item" data-page="challenges">🧠 <span>Desafios</span></button>
-    <button class="nav-item" data-page="projects">▣ <span>Meus projetos</span></button>
-    <button class="nav-item" data-page="favorites">★ <span>Favoritos</span></button>
-  </nav>
-  <div class="sidebar-bottom">
-    <button class="nav-item" id="themeBtn">◐ <span>Modo escuro</span></button>
-    <p>Os seus projetos ficam associados à sua conta e protegidos por sessão.</p>
-    <button class="nav-item sidebar-hide-btn" id="hideSidebarBtn" type="button" title="Ocultar barra lateral" aria-label="Ocultar barra lateral">«</button>
-  </div>
-  <div class="sidebar-resize-handle" id="sidebarResizeHandle" title="Arraste para redimensionar a barra lateral" role="separator" aria-orientation="vertical" aria-label="Redimensionar barra lateral"></div>
-</aside>
-<button class="sidebar-show-btn" id="showSidebarBtn" type="button" title="Mostrar barra lateral" aria-label="Mostrar barra lateral">»</button>
-
 <main class="main">
 <header class="topbar">
-  <button class="menu-btn" id="menuBtn">☰</button>
+  <a class="topbar-brand" href="#" data-go="home" aria-label="LUZACODE — Dashboard">
+    <span class="logo">&lt;/&gt;</span>
+    <span><strong>LUZACODE</strong><small>Ambiente de desenvolvimento</small></span>
+  </a>
   <div class="search" role="search">
     <span aria-hidden="true">⌕</span>
     <input id="globalSearch" type="search" placeholder="Pesquisar no LUZACODE..." autocomplete="off" aria-label="Pesquisar no LUZACODE" aria-controls="globalSearchResults" aria-expanded="false">
     <div id="globalSearchResults" class="search-results" role="region" aria-label="Resultados da pesquisa" hidden></div>
   </div>
-  <div style="display:flex;gap:8px;align-items:center"><span id="accountStatus" style="font-size:12px;color:var(--muted)">Modo local</span><button class="secondary" id="accountBtn">Entrar</button><button class="primary" id="newBtn">+ Novo projeto</button></div>
+  <div class="topbar-actions">
+    <span id="accountStatus" class="account-status">A verificar conta…</span>
+    <button class="primary topbar-new-project" id="newBtn" type="button">+ Novo projeto</button>
+    <div class="profile-menu-wrap">
+      <button class="profile-trigger" id="profileMenuBtn" type="button" aria-label="Abrir perfil e definições" aria-expanded="false" aria-controls="profileMenu">
+        <span class="profile-trigger-avatar" id="profileAvatarSmall">L</span>
+        <span class="profile-trigger-copy"><strong id="profileTriggerName">A sua conta</strong><small>Perfil e definições</small></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </button>
+      <div class="profile-dropdown" id="profileMenu" hidden>
+        <div class="profile-dropdown-heading">
+          <span class="profile-trigger-avatar" id="profileAvatarMenu">L</span>
+          <span><strong id="profileMenuName">A sua conta</strong><small id="profileMenuEmail">Sem sessão iniciada</small></span>
+        </div>
+        <button class="profile-menu-item" type="button" data-go="settings">
+          <span class="profile-menu-icon">⚙</span><span>Perfil e definições</span>
+        </button>
+        <button class="profile-menu-item" type="button" data-theme-toggle>
+          <span class="profile-menu-icon">◐</span><span>Ativar tema escuro</span>
+        </button>
+        <div class="profile-menu-divider"></div>
+        <button class="profile-menu-item account-action" id="accountBtn" type="button">
+          <span class="profile-menu-icon">↪</span><span>Entrar</span>
+        </button>
+      </div>
+    </div>
+  </div>
 </header>
 
 <section id="home" class="page active">
   <div class="hero">
     <div>
-      <span class="eyebrow">BEM-VINDO AO LUZACODE</span>
-      <h1>Aprenda e crie código <em>sem complicação.</em></h1>
-      <p>Escreva, teste, aprenda e crie os seus próprios projetos num único lugar.</p>
+      <span class="eyebrow">DASHBOARD · O SEU ESPAÇO DE CRIAÇÃO</span>
+      <h1>Transforme as suas ideias em <em>projetos reais.</em></h1>
+      <p>Organize os seus projetos, escreva código, consulte o manual e acompanhe o seu trabalho num único ambiente.</p>
       <div class="hero-actions">
         <button class="primary" data-go="write">Começar a programar →</button>
         <button class="secondary" data-go="manual">Aprender códigos</button>
@@ -211,6 +216,71 @@ console.log(saudar());</pre>
   <div id="challengesGrid" class="learning-grid"></div>
 </section>
 
+<section id="ai" class="page">
+  <div class="page-head">
+    <div><span class="eyebrow">ASSISTENTE DE DESENVOLVIMENTO</span><h1>LUZA CODE AI</h1><p>Um espaço preparado para ajudar a desenvolver os seus projetos.</p></div>
+  </div>
+  <div class="ai-workspace">
+    <section class="ai-intro-card">
+      <div class="ai-orb" aria-hidden="true"><span>✦</span></div>
+      <span class="ai-status-label"><i></i> Área em preparação</span>
+      <h2>Desenvolva com apoio inteligente.</h2>
+      <p>O LUZA CODE AI será integrado na fase 6. Quando estiver disponível, poderá ajudar a criar ficheiros, compreender código, identificar erros e trabalhar com os recursos do projeto.</p>
+      <div class="ai-capability-list">
+        <div><span>01</span><strong>Criar e editar ficheiros</strong></div>
+        <div><span>02</span><strong>Explicar código e erros</strong></div>
+        <div><span>03</span><strong>Apoiar bases de dados e deploy</strong></div>
+      </div>
+      <button class="secondary" type="button" data-go="projects">Ver os meus projetos</button>
+    </section>
+    <aside class="ai-preview-card">
+      <span class="eyebrow">PRÓXIMA EVOLUÇÃO</span>
+      <div class="ai-message ai-message-system"><span class="ai-message-avatar">✦</span><p>O assistente ficará ligado ao contexto do projeto, para que as sugestões sejam relevantes para os ficheiros em que está a trabalhar.</p></div>
+      <div class="ai-preview-note"><strong>O que esperar</strong><p>As ações que alterarem ficheiros ou configurações importantes terão confirmação antes de serem aplicadas.</p></div>
+    </aside>
+  </div>
+</section>
+
+<section id="settings" class="page">
+  <div class="page-head">
+    <div><span class="eyebrow">CONTA E PREFERÊNCIAS</span><h1>Perfil e definições</h1><p>Consulte a sua conta e personalize a experiência do LUZACODE.</p></div>
+  </div>
+  <div class="profile-settings-grid">
+    <section class="settings-card account-profile-card">
+      <div class="profile-avatar-large" id="profileAvatar">L</div>
+      <div class="profile-account-copy">
+        <span class="eyebrow">PERFIL</span>
+        <h2 id="profileDisplayName">A sua conta</h2>
+        <p id="profileEmail">Sem sessão iniciada</p>
+        <span class="profile-account-state" id="profileAccountState">Sessão não iniciada</span>
+      </div>
+      <button class="secondary account-action" id="accountBtnSettings" type="button">Entrar</button>
+    </section>
+    <section class="settings-card">
+      <span class="eyebrow">APARÊNCIA</span>
+      <h2>Personalizar interface</h2>
+      <p>Escolha o tema de visualização do ambiente de trabalho.</p>
+      <button class="theme-setting-button" type="button" data-theme-toggle><span class="theme-setting-icon">◐</span><span><strong>Tema de visualização</strong><small>Alternar entre tema claro e escuro</small></span><span class="theme-setting-action" id="themeSettingAction">Ativar tema escuro</span></button>
+    </section>
+    <section class="settings-card preserved-learning-card">
+      <span class="eyebrow">CONTEÚDOS PRESERVADOS</span>
+      <h2>Aprendizagem e prática</h2>
+      <p>Os cursos, desafios e o progresso já guardado continuam preservados. Estas áreas deixam de ocupar a navegação principal, mas continuam acessíveis.</p>
+      <div class="settings-link-row">
+        <button class="secondary" type="button" data-go="courses">Abrir cursos</button>
+        <button class="secondary" type="button" data-go="challenges">Abrir desafios</button>
+      </div>
+    </section>
+  </div>
+</section>
+
+<nav class="bottom-nav" aria-label="Navegação principal">
+  <button class="nav-item" data-page="manual" type="button" aria-label="Manual"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8 7h8M8 11h8"/></svg><span>Manual</span></button>
+  <button class="nav-item" data-page="projects" type="button" aria-label="Projetos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h7l2 2H20a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z"/><path d="M2.8 10h18.4"/></svg><span>Projetos</span></button>
+  <button class="nav-item dashboard-nav active" data-page="home" type="button" aria-label="Dashboard"><span class="dashboard-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span>Dashboard</span></button>
+  <button class="nav-item" data-page="write" type="button" aria-label="Editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg><span>Editor</span></button>
+  <button class="nav-item" data-page="ai" type="button" aria-label="LUZA CODE AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9.8 20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2z"/><path d="m19 3 .7 2.3L22 6l-2.3.7L19 9l-.7-2.3L16 6l2.3-.7z"/></svg><span>LUZA CODE AI</span></button>
+</nav>
 <div id="toast" class="toast"></div>
 </main>
 </div>
