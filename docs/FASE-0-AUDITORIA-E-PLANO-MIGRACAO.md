@@ -162,3 +162,9 @@ Esta tabela é um mapa preliminar, não uma migração já executada nem um sche
 - [ ] Definir o teste de migração e o procedimento de reversão antes de qualquer transição de produção.
 
 **Critério de saída:** a Fase 0 só estará concluída quando as pendências externas que afetam os dados e a segurança estiverem verificadas e o plano de migração estiver validado. Até lá, o trabalho de interface e arquitetura deverá continuar apenas na branch de desenvolvimento, sem alterações destrutivas aos serviços atuais.
+
+## 9. Verificação da ligação Supabase disponível
+
+A listagem de projetos Supabase acessíveis nesta sessão devolveu `afrilink-dev` e `Luza Connect`. Não apareceu um projeto com o nome `LUZACODE`. Não foram consultadas tabelas, alterados esquemas ou executadas operações nesses projetos, porque não está confirmado que algum deles seja o destino desta migração.
+
+Antes de preparar ou executar SQL, é necessário confirmar qual é o projeto Supabase destinado ao LUZACODE (ou decidir criar um projeto próprio, considerando os custos e a região).
