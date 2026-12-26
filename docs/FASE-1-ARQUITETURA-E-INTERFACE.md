@@ -48,7 +48,7 @@ Foi criada a página de apresentação do LUZA CODE AI, com uma explicação das
 
 ## 5. Funcionalidades antigas preservadas
 
-As páginas internas de cursos e desafios continuam no HTML e no JavaScript. Foram retiradas da navegação principal, mas podem ser abertas pela página Perfil e definições e continuam disponíveis através da pesquisa global.
+As páginas internas de cursos e desafios continuam no HTML e no JavaScript. Foram retiradas da navegação principal, mas podem ser abertas pela página Perfil e definições e continuam disponíveis através da pesquisa global. A página Favoritos também continua acessível a partir das definições.
 
 Não foram apagados nem reinicializados:
 - progresso dos cursos;
