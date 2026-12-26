@@ -122,24 +122,30 @@ console.log(saudar());</pre>
     </div>
   </div>
 
-  <div class="toolbar">
-    <label><input type="checkbox" id="lineNumbers"> Mostrar número de linhas</label>
-    <button id="fullscreenBtn" type="button" title="Expandir o editor para ocupar o ecrã" aria-label="Expandir editor" aria-pressed="false">⛶ Tela cheia</button>
-    <button id="fontMinus">A−</button><button id="fontPlus">A+</button>
-    <button id="formatBtn">↕ Formatar</button>
-    <button id="clearBtn">Limpar</button>
+  <div class="toolbar" aria-label="Ferramentas do editor">
+    <label><input type="checkbox" id="lineNumbers"> Números de linhas</label>
+    <button id="fullscreenBtn" type="button" title="Expandir editor" aria-label="Expandir editor" aria-pressed="false">⛶ <span>Tela cheia</span></button>
+    <button id="fontMinus" type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto">A−</button><button id="fontPlus" type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto">A+</button>
+    <button id="formatBtn" type="button" title="Formatar código" aria-label="Formatar código">↕ <span>Formatar</span></button>
+    <button id="clearBtn" type="button" title="Limpar ficheiro actual" aria-label="Limpar ficheiro">⌫ <span>Limpar</span></button>
     <span class="shortcut">Ctrl + Shift + S para guardar • Ctrl + Enter para executar • Esc para sair da tela cheia</span>
   </div>
 
-  <div class="workspace" id="workspace">
+  <div class="mobile-editor-switcher" role="group" aria-label="Escolher área do editor">
+    <button class="mobile-editor-tab" type="button" data-editor-view="files" aria-label="Mostrar ficheiros" aria-pressed="false" title="Ficheiros"><span aria-hidden="true">▤</span><span>Ficheiros</span></button>
+    <button class="mobile-editor-tab active" type="button" data-editor-view="code" aria-label="Mostrar código" aria-pressed="true" title="Código"><span aria-hidden="true">&lt;/&gt;</span><span>Código</span></button>
+    <button class="mobile-editor-tab" type="button" data-editor-view="preview" aria-label="Mostrar pré-visualização" aria-pressed="false" title="Pré-visualização"><span aria-hidden="true">◫</span><span>Prévia</span></button>
+  </div>
+
+  <div class="workspace" id="workspace" data-mobile-view="code">
     <aside class="project-files-panel" id="projectFilesPanel">
       <div class="files-head">
         <div><strong>Arquivos</strong><small id="fileLocation">Raiz do projeto</small></div>
       </div>
-      <div class="files-actions">
-        <button id="newFileBtn">＋ Arquivo</button>
-        <button id="newFolderBtn">＋ Pasta</button>
-        <button id="importFilesBtn">↑ Importar</button>
+      <div class="files-actions" aria-label="Acções dos ficheiros">
+        <button id="newFileBtn" type="button" title="Novo ficheiro" aria-label="Novo ficheiro">＋ <span>Ficheiro</span></button>
+        <button id="newFolderBtn" type="button" title="Nova pasta" aria-label="Nova pasta">▰ <span>Pasta</span></button>
+        <button id="importFilesBtn" type="button" title="Importar ficheiros" aria-label="Importar ficheiros">↑ <span>Importar</span></button>
         <input id="importFilesInput" type="file" multiple hidden aria-label="Selecionar ficheiros para importar">
       </div>
       <div id="fileTree" class="file-tree" aria-label="Estrutura de arquivos do projeto"></div>
@@ -176,9 +182,16 @@ console.log(saudar());</pre>
     <div><span class="eyebrow">PROJETOS</span><h1>Meus projetos</h1><p>Crie, organize, edite e baixe os seus projetos.</p></div>
     <button class="primary" id="newProjectFromPage">+ Criar projeto</button>
   </div>
+  <div class="projects-tools">
+    <label class="projects-search" for="projectsSearch"><span aria-hidden="true">⌕</span><input id="projectsSearch" type="search" placeholder="Pesquisar projectos..." autocomplete="off"></label>
+    <label class="projects-filter-label" for="projectsFilter"><span class="sr-only">Filtrar projectos</span>
+      <select id="projectsFilter" aria-label="Filtrar projectos"><option value="all">Todos</option><option value="recent">Recentes</option><option value="favorites">Favoritos</option></select>
+    </label>
+    <span id="projectsCount" class="projects-count" aria-live="polite">0 projectos</span>
+  </div>
   <div class="project-help">
-    <strong>Como funciona?</strong>
-    <span>1. Crie um projeto → 2. Escreva o código → 3. Execute → 4. Salve → 5. Baixe quando quiser.</span>
+    <strong>Fluxo simples:</strong>
+    <span>Crie → Edite → Execute → Guarde → Exporte quando precisar.</span>
   </div>
   <div id="projectsGrid" class="project-grid"></div>
 </section>
@@ -261,6 +274,16 @@ console.log(saudar());</pre>
       <h2>Personalizar interface</h2>
       <p>Escolha o tema de visualização do ambiente de trabalho.</p>
       <button class="theme-setting-button" type="button" data-theme-toggle><span class="theme-setting-icon">◐</span><span><strong>Tema de visualização</strong><small>Alternar entre tema claro e escuro</small></span><span class="theme-setting-action" id="themeSettingAction">Ativar tema escuro</span></button>
+    </section>
+    <section class="settings-card orientation-settings-card">
+      <span class="eyebrow">UTILIZAÇÃO NO TELEMÓVEL</span>
+      <h2>Orientação horizontal</h2>
+      <p>Prepare a interface para aproveitar melhor o espaço quando utilizar o telemóvel na horizontal. O bloqueio automático depende do suporte do navegador.</p>
+      <label class="orientation-toggle" for="landscapePreference">
+        <span class="orientation-toggle-icon" aria-hidden="true">▱</span>
+        <span class="orientation-toggle-copy"><strong>Preferir modo horizontal</strong><small id="landscapePreferenceHint">Ajustar a interface quando o ecrã estiver na horizontal.</small></span>
+        <input id="landscapePreference" type="checkbox" role="switch" aria-label="Preferir modo horizontal">
+      </label>
     </section>
     <section class="settings-card preserved-learning-card">
       <span class="eyebrow">CONTEÚDOS PRESERVADOS</span>
