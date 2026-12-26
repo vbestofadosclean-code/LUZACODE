@@ -1824,7 +1824,9 @@ function updateAccountUI(){
     else status.textContent=cloudReady?"Sessão não iniciada":"Serviço de contas indisponível";
   }
   document.querySelectorAll(".account-action").forEach(button=>{
-    button.textContent=accountLabel;
+    const label=button.querySelector("[data-account-label]");
+    if(label)label.textContent=accountLabel;
+    else button.textContent=accountLabel;
     button.setAttribute("aria-label",accountLabel);
   });
   const setText=(selector,value)=>{const element=$(selector);if(element)element.textContent=value;};
@@ -4954,7 +4956,7 @@ function buildGlobalSearchIndex(){
   const entries=[];
   [
     {kind:"page",id:"home",title:"Dashboard",subtitle:"Painel principal do LUZACODE",keywords:"dashboard painel principal inicio pagina inicial começar"},
-    {kind:"page",id:"write",title:"Escrever código",subtitle:"Editor e pré-visualização",keywords:"programar editor escrever executar resultado"},
+    {kind:"page",id:"write",title:"Editor",subtitle:"Código e pré-visualização",keywords:"programar editor escrever executar resultado"},
     {kind:"page",id:"edit",title:"Editar código",subtitle:"Projectos e ficheiros",keywords:"editar código ficheiros projectos"},
     {kind:"shortcuts",id:"manual-shortcuts",title:"Manual de atalhos do LUZACODE",subtitle:"Manual · Atalhos de teclado",keywords:"atalhos teclado ctrl shift teclas"},
     {kind:"page",id:"manual",title:"Manual",subtitle:"HTML, CSS, JavaScript e Python",keywords:"manual linguagens aprender explicações exemplos"},
