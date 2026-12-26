@@ -420,3 +420,213 @@ body.editor-fullscreen #codePanel.fullscreen .exit-fullscreen{display:inline-fle
   body.editor-fullscreen #codePanel.fullscreen>.panel-head{flex-basis:48px!important;}
   body.editor-fullscreen #codePanel.fullscreen>.file-tabs{flex-basis:38px!important;}
 }
+
+
+/* =========================================================
+   LUZACODE — Fase 1: nova estrutura principal e navegação
+   Mantém o tema e os componentes existentes; reorganiza apenas
+   a camada de aplicação e os novos ecrãs de navegação.
+   ========================================================= */
+.app{display:block;min-height:100vh;width:100%;padding-bottom:124px}
+.main{margin:0;width:100%;min-width:0}
+.topbar{
+  height:78px;padding:0 clamp(14px,3vw,40px);gap:clamp(12px,2vw,28px);
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(255,255,255,.92);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:40
+}
+.topbar-brand{display:flex;align-items:center;gap:11px;min-width:205px;color:var(--text);text-decoration:none}
+.topbar-brand .logo{width:40px;height:40px;flex:none}
+.topbar-brand strong{display:block;font-size:16px;letter-spacing:.4px}
+.topbar-brand small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.topbar>.search{max-width:560px;height:44px}
+.topbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:235px}
+.account-status{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:11px}
+.topbar-new-project{white-space:nowrap;padding:11px 15px}
+.profile-menu-wrap{position:relative;flex:none}
+.profile-trigger{
+  display:flex;align-items:center;gap:9px;min-height:46px;padding:4px 9px 4px 5px;
+  border:1px solid var(--border);border-radius:13px;background:var(--panel);color:var(--text);
+  text-align:left;transition:border-color .15s,background .15s
+}
+.profile-trigger:hover{border-color:var(--primary);background:var(--bg)}
+.profile-trigger-avatar,.profile-avatar-large{
+  display:grid;place-items:center;flex:none;border-radius:50%;
+  background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;font-weight:800
+}
+.profile-trigger-avatar{width:36px;height:36px;font-size:14px}
+.profile-trigger-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.profile-trigger-copy strong{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.profile-trigger-copy small{color:var(--muted);font-size:10px}
+.profile-trigger>svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
+.profile-dropdown{
+  position:absolute;right:0;top:calc(100% + 10px);z-index:100;width:min(290px,calc(100vw - 24px));
+  padding:9px;background:var(--panel);border:1px solid var(--border);border-radius:16px;
+  box-shadow:0 20px 55px rgba(15,23,42,.18);color:var(--text)
+}
+.profile-dropdown[hidden]{display:none!important}
+.profile-dropdown-heading{display:flex;align-items:center;gap:11px;padding:10px 9px 14px}
+.profile-dropdown-heading>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.profile-dropdown-heading strong{font-size:13px}
+.profile-dropdown-heading small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.profile-menu-item{
+  display:flex;align-items:center;gap:11px;width:100%;padding:11px 10px;border:0;border-radius:10px;
+  background:transparent;color:var(--text);text-align:left;font-size:12px;font-weight:650
+}
+.profile-menu-item:hover{background:var(--bg)}
+.profile-menu-icon{display:grid;place-items:center;width:23px;height:23px;border-radius:7px;background:var(--soft);color:var(--primary);font-size:15px}
+.profile-menu-divider{height:1px;margin:6px 4px;background:var(--border)}
+.bottom-nav{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;
+  width:min(760px,calc(100% - 40px));min-height:76px;padding:8px 14px;
+  border:1px solid var(--border);border-radius:22px;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(18px);
+  box-shadow:0 14px 45px rgba(15,23,42,.16)
+}
+.bottom-nav .nav-item{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  min-width:0;min-height:58px;padding:7px 4px;border:0;border-radius:13px;
+  background:transparent;color:var(--muted);font-size:11px;font-weight:700;text-align:center
+}
+.bottom-nav .nav-item>svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bottom-nav .nav-item>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bottom-nav .nav-item:hover{background:var(--bg);color:var(--text)}
+.bottom-nav .nav-item.active:not(.dashboard-nav){background:var(--soft);color:var(--primary)}
+.bottom-nav .dashboard-nav{gap:4px}
+.bottom-nav .dashboard-nav-icon{
+  display:grid;place-items:center;width:39px;height:39px;border-radius:13px;
+  background:var(--primary);color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.25)
+}
+.bottom-nav .dashboard-nav-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.bottom-nav .dashboard-nav.active .dashboard-nav-icon{background:linear-gradient(135deg,var(--primary),var(--primary2))}
+.bottom-nav .dashboard-nav.active{background:transparent;color:var(--primary)}
+.page{padding-bottom:44px}
+#home .hero{margin-top:8px}
+#home .section-title{margin-top:28px}
+#home .feature{min-height:210px}
+#write .page-head h1{font-size:32px}
+#write .page-head .eyebrow{letter-spacing:1.5px}
+
+/* LUZA CODE AI — interface de apresentação, sem simular uma IA ativa. */
+.ai-workspace{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.75fr);gap:18px;align-items:stretch}
+.ai-intro-card,.ai-preview-card,.settings-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:20px;
+  box-shadow:var(--shadow);padding:clamp(20px,3vw,32px)
+}
+.ai-intro-card{position:relative;overflow:hidden;min-height:420px}
+.ai-intro-card:after{content:"";position:absolute;width:280px;height:280px;right:-125px;top:-145px;border-radius:50%;background:radial-gradient(circle,rgba(124,58,237,.15),transparent 68%);pointer-events:none}
+.ai-orb{
+  display:grid;place-items:center;width:62px;height:62px;margin-bottom:22px;border-radius:19px;
+  background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;
+  box-shadow:0 12px 28px rgba(79,70,229,.22);font-size:29px
+}
+.ai-status-label{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px;font-weight:750}
+.ai-status-label i{width:7px;height:7px;border-radius:50%;background:#d69b35;box-shadow:0 0 0 4px rgba(214,155,53,.12)}
+.ai-intro-card h2{max-width:540px;margin:14px 0 10px;font-size:clamp(27px,3.5vw,38px);line-height:1.12;letter-spacing:-1px}
+.ai-intro-card>p,.ai-preview-note p{max-width:680px;color:var(--muted);font-size:14px;line-height:1.7}
+.ai-capability-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:25px 0}
+.ai-capability-list>div{display:flex;flex-direction:column;gap:9px;min-height:86px;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.ai-capability-list span{color:var(--primary);font-size:10px;font-weight:850;letter-spacing:1px}
+.ai-capability-list strong{font-size:12px;line-height:1.45}
+.ai-preview-card{display:flex;flex-direction:column;gap:18px;background:linear-gradient(160deg,var(--soft),var(--panel) 60%)}
+.ai-message{display:flex;gap:10px;padding:15px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
+.ai-message-avatar{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:9px;background:var(--soft);color:var(--primary)}
+.ai-message p{margin:0;color:var(--text);font-size:12px;line-height:1.65}
+.ai-preview-note{margin-top:auto;padding:15px;border-radius:13px;background:var(--bg)}
+.ai-preview-note strong{font-size:12px}
+.ai-preview-note p{margin:7px 0 0;font-size:12px}
+
+/* Perfil e definições */
+.profile-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.settings-card h2{margin:8px 0;font-size:19px}
+.settings-card>p{margin:0;color:var(--muted);font-size:13px;line-height:1.65}
+.account-profile-card{display:flex;align-items:center;gap:16px;grid-column:1/-1}
+.profile-avatar-large{width:66px;height:66px;font-size:24px}
+.profile-account-copy{flex:1;min-width:0}
+.profile-account-copy h2{margin:5px 0 4px;font-size:20px}
+.profile-account-copy p{margin:0 0 7px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.profile-account-state{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:var(--soft);color:var(--primary);font-size:10px;font-weight:750}
+.theme-setting-button{
+  display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;padding:12px;
+  border:1px solid var(--border);border-radius:13px;background:var(--bg);color:var(--text);text-align:left
+}
+.theme-setting-button:hover{border-color:var(--primary)}
+.theme-setting-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--soft);color:var(--primary);font-size:20px}
+.theme-setting-button>span:nth-child(2){display:flex;flex:1;flex-direction:column;gap:4px}
+.theme-setting-button strong{font-size:12px}
+.theme-setting-button small{font-size:10px;color:var(--muted)}
+.theme-setting-action{font-size:10px;font-weight:750;color:var(--primary);text-align:right}
+.settings-link-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.settings-link-row button{font-size:12px}
+
+/* Tema escuro para os novos componentes */
+body.dark .topbar{background:rgba(21,27,38,.94);border-color:var(--border)}
+body.dark .profile-trigger,body.dark .profile-dropdown,body.dark .bottom-nav,
+body.dark .ai-intro-card,body.dark .ai-preview-card,body.dark .settings-card{background:var(--panel);border-color:var(--border);color:var(--text)}
+body.dark .profile-menu-item{color:var(--text)}
+body.dark .profile-menu-item:hover{background:#1b2331}
+body.dark .ai-preview-card{background:linear-gradient(160deg,#222748,var(--panel) 60%)}
+body.dark .ai-capability-list>div,body.dark .ai-preview-note,body.dark .theme-setting-button{background:#111722;border-color:var(--border);color:var(--text)}
+body.dark .bottom-nav .nav-item:hover{background:#1b2331;color:#fff}
+
+/* Teclado, foco, ecrãs intermédios e telemóveis */
+.topbar-brand:focus-visible,.profile-trigger:focus-visible,.profile-menu-item:focus-visible,
+.bottom-nav .nav-item:focus-visible,.theme-setting-button:focus-visible{
+  outline:3px solid rgba(79,70,229,.35);outline-offset:3px
+}
+@media(max-width:900px){
+  .topbar-brand{min-width:auto}.topbar-brand small{display:none}
+  .topbar-actions{min-width:auto}.account-status{display:none}
+  .ai-workspace{grid-template-columns:1fr}
+  .ai-preview-card{min-height:230px}
+}
+@media(max-width:760px){
+  .app{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .topbar{height:auto;min-height:66px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;padding:9px 12px}
+  .topbar-brand{grid-column:1;grid-row:1;gap:8px}
+  .topbar-brand .logo{width:35px;height:35px;border-radius:10px;font-size:13px}
+  .topbar-brand strong{font-size:14px}
+  .topbar>.search{grid-column:1/-1;grid-row:2;width:100%;max-width:none;height:40px;order:unset}
+  .topbar-actions{grid-column:2;grid-row:1;justify-self:end;gap:8px}
+  .topbar-new-project{padding:9px 10px;font-size:11px}
+  .profile-trigger{min-height:40px;padding:3px;border-radius:11px}
+  .profile-trigger-avatar{width:32px;height:32px}
+  .profile-trigger-copy,.profile-trigger>svg{display:none}
+  .profile-dropdown{right:0;top:calc(100% + 8px)}
+  .bottom-nav{
+    left:0;right:0;bottom:0;transform:none;width:100%;min-height:76px;
+    padding:6px 7px calc(6px + env(safe-area-inset-bottom));
+    border-radius:17px 17px 0 0;border-left:0;border-right:0;border-bottom:0;
+    grid-template-columns:repeat(5,minmax(0,1fr));gap:1px
+  }
+  .bottom-nav .nav-item{min-height:59px;gap:4px;padding:5px 1px;font-size:9px;border-radius:10px}
+  .bottom-nav .nav-item>svg{width:19px;height:19px}
+  .bottom-nav .dashboard-nav-icon{width:34px;height:34px;border-radius:11px}
+  .bottom-nav .dashboard-nav-icon svg{width:18px;height:18px}
+  .bottom-nav .nav-item>span:last-child{font-size:9px;letter-spacing:-.15px}
+  .page{padding:22px 13px 28px}
+  .page-head h1{font-size:29px}
+  #home .hero{margin-top:0;padding:23px 18px}
+  #home .hero h1{font-size:34px}
+  .ai-intro-card,.ai-preview-card,.settings-card{padding:19px;border-radius:16px}
+  .ai-intro-card{min-height:0}
+  .ai-capability-list{grid-template-columns:1fr;gap:8px;margin:19px 0}
+  .ai-capability-list>div{min-height:0;flex-direction:row;align-items:center;gap:12px}
+  .ai-capability-list strong{font-size:11px}
+  .profile-settings-grid{grid-template-columns:1fr;gap:12px}
+  .account-profile-card{grid-column:auto;flex-wrap:wrap;gap:12px}
+  .profile-avatar-large{width:54px;height:54px;font-size:19px}
+  .profile-account-copy h2{font-size:17px}
+  .account-profile-card>.account-action{width:100%}
+  .theme-setting-button{gap:9px;padding:10px}
+  .theme-setting-action{max-width:86px;line-height:1.35}
+  .settings-link-row button{flex:1}
+}
+@media(max-width:380px){
+  .topbar-new-project{font-size:10px;padding:8px}
+  .bottom-nav .nav-item>span:last-child{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bottom-nav,.profile-trigger,.profile-menu-item,.theme-setting-button{transition:none}
+}
