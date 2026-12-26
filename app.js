@@ -1812,13 +1812,29 @@ function setAuthBusy(busy){
   if(signup){signup.disabled=!!busy;signup.textContent=busy?"A aguardar…":"Criar conta";}
 }
 function updateAccountUI(){
-  const status=$("#accountStatus"),btn=$("#accountBtn");
+  const status=$("#accountStatus");
+  const signedIn=!!currentUser;
+  const accountLabel=(signedIn||localOnlyMode)?"Terminar sessão":"Entrar";
+  const email=currentUser?.email||"";
+  const displayName=currentUser?.displayName||"A sua conta";
+  const avatarLetter=(displayName!=="A sua conta"?displayName:email||"L").trim().charAt(0).toLocaleUpperCase("pt-PT")||"L";
   if(status){
-    if(currentUser)status.textContent=currentUser.email||"Conta ligada";
+    if(signedIn)status.textContent=email||"Conta ligada";
     else if(localOnlyMode)status.textContent="Modo local";
     else status.textContent=cloudReady?"Sessão não iniciada":"Serviço de contas indisponível";
   }
-  if(btn){btn.textContent=(currentUser||localOnlyMode)?"Terminar sessão":"Entrar";}
+  document.querySelectorAll(".account-action").forEach(button=>{
+    button.textContent=accountLabel;
+    button.setAttribute("aria-label",accountLabel);
+  });
+  const setText=(selector,value)=>{const element=$(selector);if(element)element.textContent=value;};
+  setText("#profileTriggerName",displayName);
+  setText("#profileMenuName",displayName);
+  setText("#profileMenuEmail",email||(localOnlyMode?"Modo local — dados neste navegador":"Entre para sincronizar os seus projetos"));
+  setText("#profileDisplayName",displayName);
+  setText("#profileEmail",email||(localOnlyMode?"Modo local — dados neste navegador":"Sem sessão iniciada"));
+  setText("#profileAccountState",signedIn?"Conta ligada":localOnlyMode?"Modo local":"Sessão não iniciada");
+  ["#profileAvatarSmall","#profileAvatarMenu","#profileAvatar"].forEach(selector=>setText(selector,avatarLetter));
 }
 function showAuthModal(){
   document.body.classList.add("auth-required");
@@ -2146,7 +2162,7 @@ function initFirebase(){
     });
 }
 
-if($("#accountBtn"))$("#accountBtn").onclick=async()=>{
+async function handleAccountAction(){
   if(localOnlyMode){
     if(editorDirty){
       const saveFirst=confirm("Existem alterações por guardar. Clique em OK para guardar e terminar sessão, ou Cancelar para continuar a editar.");
@@ -2165,23 +2181,25 @@ if($("#accountBtn"))$("#accountBtn").onclick=async()=>{
     await lastProjectSyncPromise;
     try{await firebaseAuth.signOut();}catch(error){console.error(error);toast("Não foi possível terminar a sessão. Tente novamente.");}
   }else showAuthModal();
-};
+}
+document.querySelectorAll(".account-action").forEach(button=>button.addEventListener("click",handleAccountAction));
 initFirebase();
 
 function showPage(id){
   $$(".page").forEach(p=>p.classList.remove("active"));
-  const page=$("#"+id); if(page) page.classList.add("active");
+  const page=$("#"+id); if(!page)return;
+  page.classList.add("active");
   $$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
   if(["edit","projects","favorites"].includes(id)) renderProjects();
   if(id==="manual") renderManual();
   if(id==="courses") renderCourses();
   if(id==="challenges") renderChallenges();
-  $("#sidebar").classList.remove("open");
+  if(id==="settings") updateAccountUI();
+  closeProfileMenu();
   window.scrollTo({top:0,behavior:"smooth"});
 }
-$$(".nav-item[data-page]").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
-$$("[data-go]").forEach(b=>b.onclick=()=>showPage(b.dataset.go));
-$("#menuBtn").onclick=()=>$("#sidebar").classList.toggle("open");
+$$( ".nav-item[data-page]" ).forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+$$( "[data-go]" ).forEach(b=>b.onclick=()=>showPage(b.dataset.go));
 
 function toast(msg){
   const t=$("#toast"); t.textContent=msg; t.classList.add("show");
@@ -4880,11 +4898,42 @@ function setupSidebarControls(){
   handle.addEventListener("pointerup",stop);handle.addEventListener("pointercancel",stop);window.addEventListener("blur",stop);
 }
 setupSidebarControls();
-$("#themeBtn").onclick=()=>{
-  document.body.classList.toggle("dark");
-  localStorage.setItem("luzacode_dark",document.body.classList.contains("dark")?"1":"0");
-};
-if(localStorage.getItem("luzacode_dark")==="1") document.body.classList.add("dark");
+function closeProfileMenu(){
+  const menu=$("#profileMenu"),trigger=$("#profileMenuBtn");
+  if(menu)menu.hidden=true;
+  if(trigger)trigger.setAttribute("aria-expanded","false");
+}
+function setTheme(isDark,persist=true){
+  document.body.classList.toggle("dark",!!isDark);
+  if(persist)localStorage.setItem("luzacode_dark",isDark?"1":"0");
+  const nextLabel=isDark?"Ativar tema claro":"Ativar tema escuro";
+  document.querySelectorAll("[data-theme-toggle]").forEach(button=>{
+    const textTarget=button.querySelector(".theme-setting-action")||button.lastElementChild;
+    if(textTarget)textTarget.textContent=nextLabel;
+  });
+  const themeAction=$("#themeSettingAction");
+  if(themeAction)themeAction.textContent=nextLabel;
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(button=>{
+  button.addEventListener("click",()=>setTheme(!document.body.classList.contains("dark")));
+});
+setTheme(localStorage.getItem("luzacode_dark")==="1",false);
+
+const profileMenuBtn=$("#profileMenuBtn");
+const profileMenu=$("#profileMenu");
+profileMenuBtn?.addEventListener("click",event=>{
+  event.stopPropagation();
+  const opening=profileMenu.hidden;
+  profileMenu.hidden=!opening;
+  profileMenuBtn.setAttribute("aria-expanded",opening?"true":"false");
+});
+profileMenu?.addEventListener("click",event=>event.stopPropagation());
+document.addEventListener("click",event=>{
+  if(!event.target.closest(".profile-menu-wrap"))closeProfileMenu();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape")closeProfileMenu();
+});
 
 // Pesquisa global: normaliza acentos, pesquisa títulos e descrições e permite abrir o resultado exacto.
 const globalSearchInput=$("#globalSearch");
@@ -4904,11 +4953,13 @@ function searchValues(value){
 function buildGlobalSearchIndex(){
   const entries=[];
   [
-    {kind:"page",id:"home",title:"Início",subtitle:"Secção principal",keywords:"inicio pagina inicial começar"},
+    {kind:"page",id:"home",title:"Dashboard",subtitle:"Painel principal do LUZACODE",keywords:"dashboard painel principal inicio pagina inicial começar"},
     {kind:"page",id:"write",title:"Escrever código",subtitle:"Editor e pré-visualização",keywords:"programar editor escrever executar resultado"},
     {kind:"page",id:"edit",title:"Editar código",subtitle:"Projectos e ficheiros",keywords:"editar código ficheiros projectos"},
     {kind:"shortcuts",id:"manual-shortcuts",title:"Manual de atalhos do LUZACODE",subtitle:"Manual · Atalhos de teclado",keywords:"atalhos teclado ctrl shift teclas"},
-    {kind:"page",id:"manual",title:"Manual de programação",subtitle:"HTML, CSS, JavaScript e Python",keywords:"manual linguagens aprender explicações exemplos"},
+    {kind:"page",id:"manual",title:"Manual",subtitle:"HTML, CSS, JavaScript e Python",keywords:"manual linguagens aprender explicações exemplos"},
+    {kind:"page",id:"ai",title:"LUZA CODE AI",subtitle:"Assistente de desenvolvimento em preparação",keywords:"inteligência artificial assistente IA ajuda código"},
+    {kind:"page",id:"settings",title:"Perfil e definições",subtitle:"Conta e preferências",keywords:"perfil conta definições configurações tema aparência"},
     {kind:"page",id:"courses",title:"Cursos",subtitle:"Cursos e exercícios",keywords:"curso aprender exercícios progresso"},
     {kind:"page",id:"challenges",title:"Desafios",subtitle:"Prática de programação",keywords:"desafio praticar exercícios código"},
     {kind:"page",id:"projects",title:"Meus projectos",subtitle:"Projectos guardados",keywords:"projetos projectos guardar abrir ficheiros"},
