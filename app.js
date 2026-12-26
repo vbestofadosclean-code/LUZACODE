@@ -5131,3 +5131,170 @@ resetEditor(!starterProjectAlreadyCreated&&projects.length===0); renderProjects(
     });
   }
 })();
+
+
+/* =========================================================
+   FASE 2 — controlos mobile-first
+   Preserva as funções e os dados da V1; altera apenas o fluxo
+   de navegação, a apresentação das listas e a experiência táctil.
+   ========================================================= */
+let mobileEditorView = "code";
+function setMobileEditorView(view){
+  const allowed=["files","code","preview"];
+  if(!allowed.includes(view))return;
+  mobileEditorView=view;
+  const workspace=$("#workspace");
+  if(workspace)workspace.dataset.mobileView=view;
+  document.querySelectorAll("[data-editor-view]").forEach(button=>{
+    const active=button.dataset.editorView===view;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-pressed",active?"true":"false");
+  });
+}
+document.querySelectorAll("[data-editor-view]").forEach(button=>{
+  button.addEventListener("click",()=>setMobileEditorView(button.dataset.editorView));
+});
+const originalShowPageForMobile=showPage;
+showPage=function(id){
+  originalShowPageForMobile(id);
+  if(id==="write")setMobileEditorView("code");
+};
+$("#fileTree")?.addEventListener("click",event=>{
+  const fileNode=event.target.closest('[data-node-type="file"][data-node-id]');
+  if(fileNode&&!event.target.closest("[data-node-action]"))setTimeout(()=>setMobileEditorView("code"),0);
+});
+$("#fileTabs")?.addEventListener("click",()=>setMobileEditorView("code"));
+$("#newFileBtn")?.addEventListener("click",()=>setTimeout(()=>setMobileEditorView("code"),0));
+$("#runBtn")?.addEventListener("click",()=>setTimeout(()=>setMobileEditorView("preview"),0));
+$("#refreshPreview")?.addEventListener("click",()=>setTimeout(()=>setMobileEditorView("preview"),0));
+$("#previewBackBtn")?.addEventListener("click",()=>setMobileEditorView("preview"));
+$("#previewForwardBtn")?.addEventListener("click",()=>setMobileEditorView("preview"));
+setMobileEditorView("code");
+
+/* Lista de projectos: pesquisa, filtros e acções dimensionadas para toque. */
+projectCard=function(project){
+  const id=escapeHtml(project.id);
+  const fileCount=Array.isArray(project.files)?project.files.length:0;
+  return `<article class="project-card">
+    <div class="project-icon" aria-hidden="true">&lt;/&gt;</div>
+    <div class="project-info">
+      <h3>${escapeHtml(project.name||"Projecto sem nome")}</h3>
+      <p>${project.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} · ${fileCount} ficheiros · ${formatDate(project.updated)}</p>
+    </div>
+    <div class="project-actions">
+      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">↗</span><span class="project-action-label">Abrir</span></button>
+      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">↓</span><span class="project-action-label">Baixar</span></button>
+      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${project.favorite?"★":"☆"}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
+      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">×</span><span class="project-action-label">Apagar</span></button>
+    </div>
+  </article>`;
+};
+renderProjects=function(){
+  const query=String($("#projectsSearch")?.value||"").trim().toLocaleLowerCase("pt");
+  const mode=$("#projectsFilter")?.value||"all";
+  const newest=[...projects].sort((a,b)=>new Date(b.updated||b.created||0)-new Date(a.updated||a.created||0));
+  let visible=newest.filter(project=>String(project.name||"").toLocaleLowerCase("pt").includes(query));
+  if(mode==="favorites")visible=visible.filter(project=>project.favorite);
+  if(mode==="recent")visible=visible.slice(0,5);
+  const grid=$("#projectsGrid");
+  if(grid)grid.innerHTML=visible.length?visible.map(projectCard).join(""):`<div class="empty"><strong>${query?"Nenhum projecto encontrado.":mode==="favorites"?"Ainda não tem favoritos.":"Ainda não tem projectos."}</strong><span>${query?"Experimente pesquisar por outro nome.":"Crie um projecto para começar a trabalhar."}</span></div>`;
+  if($("#projectsCount"))$("#projectsCount").textContent=`${visible.length} de ${projects.length} projecto${projects.length===1?"":"s"}`;
+  const allHtml=projects.length?newest.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projectos.</strong><span>Crie um projecto para começar.</span></div>`;
+  if($("#editProjects"))$("#editProjects").innerHTML=allHtml;
+  const favorites=newest.filter(project=>project.favorite);
+  if($("#favoritesGrid"))$("#favoritesGrid").innerHTML=favorites.length?favorites.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto com ☆ para o encontrar rapidamente.</span></div>`;
+};
+$("#projectsSearch")?.addEventListener("input",()=>renderProjects());
+$("#projectsFilter")?.addEventListener("change",()=>renderProjects());
+
+/* Manual: linguagens em separadores horizontais e temas recolhíveis. */
+const renderManualOriginal=renderManual;
+renderManual=function(){
+  renderManualOriginal();
+  const nav=$("#manualNav");
+  if(nav){
+    nav.setAttribute("role","tablist");
+    nav.setAttribute("aria-label","Escolher linguagem ou guia");
+    nav.querySelectorAll("button").forEach(button=>{
+      button.classList.add("manual-language-tab");
+      button.setAttribute("role","tab");
+      button.setAttribute("aria-selected",button.classList.contains("active")?"true":"false");
+    });
+  }
+  if(manualShortcutsActive)return;
+  const articles=[...document.querySelectorAll("#manualContent article.topic-card[data-manual-search-id]")];
+  articles.forEach((article,index)=>{
+    if(article.classList.contains("manual-topic-accordion"))return;
+    const heading=article.querySelector(":scope > .topic-head")||article.firstElementChild;
+    if(!heading)return;
+    const details=document.createElement("details");
+    details.className=article.className+" manual-topic-accordion";
+    details.dataset.manualSearchId=article.dataset.manualSearchId||"";
+    details.open=index===0;
+    const summary=document.createElement("summary");
+    summary.className="manual-topic-summary";
+    while(heading.firstChild)summary.appendChild(heading.firstChild);
+    const body=document.createElement("div");
+    body.className="manual-topic-body";
+    let node=heading.nextSibling;
+    while(node){const next=node.nextSibling;body.appendChild(node);node=next;}
+    details.append(summary,body);
+    article.replaceWith(details);
+  });
+  const intro=$("#manualContent .manual-intro");
+  if(intro&&!$("#manualTopicSearch")){
+    const search=document.createElement("label");
+    search.className="manual-search-wrap";
+    search.innerHTML='<span aria-hidden="true">⌕</span><input id="manualTopicSearch" type="search" placeholder="Pesquisar temas deste manual..." aria-label="Pesquisar temas deste manual">';
+    intro.appendChild(search);
+    search.querySelector("input").addEventListener("input",event=>{
+      const value=event.target.value.trim().toLocaleLowerCase("pt");
+      document.querySelectorAll("#manualContent [data-manual-search-id]").forEach(topic=>{
+        const match=!value||topic.textContent.toLocaleLowerCase("pt").includes(value);
+        topic.hidden=!match;
+      });
+      document.querySelectorAll("#manualContent .manual-section").forEach(section=>{
+        section.hidden=!section.querySelector("[data-manual-search-id]:not([hidden])");
+      });
+    });
+  }
+};
+renderManual();
+
+/* Preferência de orientação: tenta bloquear quando o navegador permite.
+   Caso contrário guarda a preferência e adapta o layout ao rodar o dispositivo. */
+const LANDSCAPE_PREFERENCE_KEY="luzacode_prefer_landscape";
+function updateLandscapeHint(enabled){
+  const hint=$("#landscapePreferenceHint");
+  if(!hint)return;
+  const landscape=window.matchMedia?.("(orientation: landscape)").matches;
+  hint.textContent=enabled
+    ?(landscape?"Modo horizontal activo.":"Preferência guardada. Rode o telemóvel para horizontal.")
+    :"Ajustar a interface quando o ecrã estiver na horizontal.";
+}
+function applyLandscapePreference(enabled){
+  document.body.classList.toggle("prefer-landscape",!!enabled);
+  const control=$("#landscapePreference");
+  if(control)control.checked=!!enabled;
+  updateLandscapeHint(!!enabled);
+}
+let landscapePreferenceEnabled=localStorage.getItem(LANDSCAPE_PREFERENCE_KEY)==="1";
+applyLandscapePreference(landscapePreferenceEnabled);
+$("#landscapePreference")?.addEventListener("change",async event=>{
+  landscapePreferenceEnabled=!!event.target.checked;
+  try{localStorage.setItem(LANDSCAPE_PREFERENCE_KEY,landscapePreferenceEnabled?"1":"0");}catch(error){console.warn("Não foi possível guardar a preferência de orientação.",error);}
+  applyLandscapePreference(landscapePreferenceEnabled);
+  if(landscapePreferenceEnabled){
+    try{
+      if(screen.orientation?.lock)await screen.orientation.lock("landscape");
+      else toast("Preferência guardada. Rode o telemóvel para horizontal.");
+    }catch(error){
+      toast("Preferência guardada. Rode o telemóvel para horizontal.");
+    }
+  }else{
+    try{screen.orientation?.unlock?.();}catch{}
+    toast("Preferência horizontal desactivada.");
+  }
+});
+window.addEventListener("orientationchange",()=>updateLandscapeHint(landscapePreferenceEnabled));
+window.matchMedia?.("(orientation: landscape)").addEventListener?.("change",()=>updateLandscapeHint(landscapePreferenceEnabled));
