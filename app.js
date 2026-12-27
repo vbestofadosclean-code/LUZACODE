@@ -4704,7 +4704,7 @@ function renderManual(){
   const g=manual.find(x=>x.id===manualLanguage)||groups[0];
   if(!g){$("#manualContent").innerHTML="";return;}
   if(g.id==="python") {
-    const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">⛶ <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p></div>`;
+    const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">'+lcIcon("expand",14)+' <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p></div>`;
     const legacy=intro+g.items.map((it,i)=>`<article class="topic-card" data-manual-search-id="${g.id}-${i}"><div><span class="topic-number">${i+1}</span><div><h3>${it[0]}</h3><p><strong>O que é?</strong> ${it[1]}</p></div></div><pre>${escapeHtml(it[2])}</pre><div class="why"><strong>Para que serve?</strong> ${it[3]}</div><button onclick="useExample(${JSON.stringify(it[2]).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("");
     $("#manualContent").innerHTML=legacy;
     return;
@@ -4715,7 +4715,7 @@ function renderManual(){
     if(!sections.length || sections[sections.length-1].level!==it.level) sections.push({level:it.level,name:levelName,items:[]});
     sections[sections.length-1].items.push({it,index:i});
   });
-  const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">⛶ <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p><div class="manual-summary"><span>${g.items.length} temas</span><span>4 níveis</span><span>Explicação + exemplo + resultado</span></div></div>`;
+  const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">'+lcIcon("expand",14)+' <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p><div class="manual-summary"><span>${g.items.length} temas</span><span>4 níveis</span><span>Explicação + exemplo + resultado</span></div></div>`;
   const cards=sections.map(section=>`<section class="manual-section"><div class="manual-section-head"><span>NÍVEL ${section.level}</span><h3>${section.name.replace(/^Nível [1-4] — /,'')}</h3><small>${section.items.length} temas</small></div>${section.items.map(({it,index})=>`<article class="topic-card" data-manual-search-id="${g.id}-${index}"><div class="topic-head"><span class="topic-number">${index+1}</span><div><h3>${escapeHtml(it.title)}</h3><div class="topic-level">${section.name}</div></div></div><div class="manual-block"><strong>O que é?</strong><p>${escapeHtml(it.what)}</p></div><div class="manual-block"><strong>Para que serve?</strong><p>${escapeHtml(it.serve)}</p></div><div class="manual-block"><strong>Como escrever?</strong><p>${escapeHtml(it.how)}</p></div><div class="manual-example-label">Exemplo</div><pre>${escapeHtml(it.example)}</pre><div class="why"><strong>Por que usar?</strong> ${escapeHtml(it.why)}</div><div class="manual-result"><strong>Resultado:</strong> ${escapeHtml(it.result)}</div><button class="manual-use-example" onclick="useExample(${JSON.stringify(it.example).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("")}</section>`).join("");
   $("#manualContent").innerHTML=intro+cards;
   const sectionNav=$("#manualContent .manual-intro");
@@ -4742,7 +4742,7 @@ function renderShortcutManual(){
   const rows=shortcuts.map(([key,action,description])=>`<tr><td><kbd class="shortcut-key">${escapeHtml(key)}</kbd></td><td><strong>${escapeHtml(action)}</strong></td><td>${escapeHtml(description)}</td></tr>`).join("");
   $("#manualContent").innerHTML=`
     <div class="manual-intro">
-      <div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">⛶ <span>Expandir</span></button></div>
+      <div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">'+lcIcon("expand",14)+' <span>Expandir</span></button></div>
       <span class="language-badge">GUIA DA V1</span>
       <h2>Manual de atalhos do LUZACODE</h2>
       <p>Este manual explica os atalhos de teclado disponíveis na Versão 1 e mostra quando cada um deve ser utilizado.</p>
@@ -4763,7 +4763,7 @@ function toggleManualExpanded(){
   const expanded=page.classList.toggle("manual-expanded");
   document.body.classList.toggle("manual-open",expanded);
   const btn=$("#manualExpandBtn");
-  if(btn){btn.title=expanded?"Sair da expansão":"Expandir manual";btn.innerHTML=expanded?"← <span>Voltar</span>":"⛶ <span>Expandir</span>";}
+  if(btn){btn.title=expanded?"Sair da expansão":"Expandir manual";btn.innerHTML=expanded?'← <span>Voltar</span>':lcIcon("expand",14)+' <span>Expandir</span>';}
   if(expanded) window.scrollTo({top:0,behavior:"smooth"});
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#manual")?.classList.contains("manual-expanded")) toggleManualExpanded();});
@@ -5221,10 +5221,10 @@ projectCard=function(project){
       <p>${project.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} · ${fileCount} ficheiros · ${formatDate(project.updated)}</p>
     </div>
     <div class="project-actions">
-      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">↗</span><span class="project-action-label">Abrir</span></button>
-      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">↓</span><span class="project-action-label">Baixar</span></button>
-      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${project.favorite?"★":"☆"}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
-      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">×</span><span class="project-action-label">Apagar</span></button>
+      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">'+lcIcon("external-link",15)+'</span><span class="project-action-label">Abrir</span></button>
+      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">'+lcIcon("download",15)+'</span><span class="project-action-label">Baixar</span></button>
+      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${project.favorite?lcIcon("star-filled",15):lcIcon("star",15)}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
+      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">'+lcIcon("trash",15)+'</span><span class="project-action-label">Apagar</span></button>
     </div>
   </article>`;
 };
@@ -5284,7 +5284,7 @@ renderManual=function(){
   if(intro&&!$("#manualTopicSearch")){
     const search=document.createElement("label");
     search.className="manual-search-wrap";
-    search.innerHTML='<span aria-hidden="true">⌕</span><input id="manualTopicSearch" type="search" placeholder="Pesquisar temas deste manual..." aria-label="Pesquisar temas deste manual">';
+    search.innerHTML='<span aria-hidden="true">'+lcIcon("search",15)+'</span><input id="manualTopicSearch" type="search" placeholder="Pesquisar temas deste manual..." aria-label="Pesquisar temas deste manual">';
     intro.appendChild(search);
     search.querySelector("input").addEventListener("input",event=>{
       const value=event.target.value.trim().toLocaleLowerCase("pt");
@@ -7474,7 +7474,7 @@ function aiRenderMessageContent(message,scope){
   }
   html+=aiFormatText(text.slice(last));
   if(message.showDeployLink&&scope==="project")html+='<div class="ai-action-suggestion"><span>Pedido de publicação preparado. Revê o destino e confirma na área Deploy.</span><button type="button" data-ai-open-deploy>'+lcIcon("cloud-upload",15)+' Abrir Deploy</button></div>';
-  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>📎 '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
+  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>'+lcIcon("paperclip",13)+' '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
   return html;
 }
 function aiRenderHistory(scope){
@@ -7611,7 +7611,7 @@ async function aiSendMessage(scope){
   const conversation=aiCurrentConversation(scope);if(!conversation.messages.length)conversation.title=aiPlainTitle(prompt||pendingAttachments[0]?.name||"Nova conversa");
   const userMessage={id:createNodeId("ai_message"),role:"user",content:prompt||"Analisa os anexos que enviei.",attachments:pendingAttachments.map(item=>({name:item.name,type:item.type})),createdAt:new Date().toISOString()};
   conversation.messages.push(userMessage);conversation.updatedAt=userMessage.createdAt;textarea.value="";aiPending[scope]=[];aiSaveState();aiRenderScope(scope);aiRenderPending(scope);
-  aiSending=true;aiUpdateComposer(scope);if(send)send.textContent="…";
+  aiSending=true;aiUpdateComposer(scope);if(send)send.innerHTML=lcIcon("clock",16);
   const pendingId=createNodeId("ai_message");conversation.messages.push({id:pendingId,role:"assistant",content:"A analisar o pedido…",createdAt:new Date().toISOString(),pending:true});aiRenderScope(scope);
   try{
     const token=await currentUser.getIdToken(),payload=aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
@@ -7626,7 +7626,7 @@ async function aiSendMessage(scope){
     const index=conversation.messages.findIndex(item=>item.id===pendingId);if(index>=0)conversation.messages.splice(index,1);
     const failure={id:createNodeId("ai_message"),role:"assistant",content:"Não consegui concluir esta resposta. "+String(error.message||"Verifique a ligação e tente novamente."),createdAt:new Date().toISOString(),isError:true};
     conversation.messages.push(failure);conversation.updatedAt=failure.createdAt;
-  }finally{aiSending=false;aiSaveState();aiRenderScope(scope);aiUpdateComposer(scope);if(send)send.textContent="↑";}
+  }finally{aiSending=false;aiSaveState();aiRenderScope(scope);aiUpdateComposer(scope);if(send)send.innerHTML=lcIcon("send",16);}
 }
 function aiOpenConversation(scope,id){const item=aiConversations.find(chat=>String(chat.id)===String(id)&&chat.scopeKey===aiScopeKey(scope));if(!item)return;aiActiveByScope[aiScopeKey(scope)]=item.id;aiSaveState();aiSetMenuOpen(scope,false);aiRenderScope(scope);}
 function aiDeletePending(scope,id){aiPending[scope]=(aiPending[scope]||[]).filter(item=>item.id!==id);aiRenderPending(scope);aiUpdateComposer(scope);}
