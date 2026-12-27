@@ -6640,7 +6640,7 @@ function setProjectArea(area,options={}){
   }
   if(area==="settings")projectWorkspacePopulateSettings();
   if(area==="database")void projectDatabaseLoadConnections();
-  if(area==="deploy")void projectDeployLoad();
+  if(area==="deploy"&&!options.skipDeployLoad)void projectDeployLoad();
   const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
   if($("#projectWorkspaceState"))$("#projectWorkspaceState").textContent=area==="editor"?"Editor principal":area==="repository"?"Repositório privado":area==="database"?"Bases de dados":area==="deploy"?"Serviços de deploy":area==="ai"?"Assistente do projecto":"Preferências do projecto";
   window.scrollTo({top:0,behavior:"smooth"});
@@ -7500,6 +7500,39 @@ function aiRenderMessageContent(message,scope){
   if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>'+lcIcon("paperclip",13)+' '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
   return html;
 }
+async function aiHandleAction(button){
+  if(!button||!activeProjectWorkspaceId)return;
+  const type=String(button.dataset.aiAction||""),permissions=aiGetPermissions("project");
+  if(type==="run_preview"){
+    if(!permissions.runCode){toast("Concede primeiro a permissão de execução a esta IA.");return;}
+    if(!projectWorkspaceRepositoryReady){toast("O repositório deste projecto ainda não está pronto.");return;}
+    if(!confirm("A IA pediu para executar este projecto na pré-visualização isolada do LUZACODE. O código será executado no iframe sandbox. Continuar?"))return;
+    setProjectArea("editor");
+    if(projectWorkspaceArea!=="editor")return;
+    runCode();
+    toast("Pré-visualização executada a pedido do utilizador.");
+    return;
+  }
+  if(type==="deploy"){
+    if(!permissions.deploy){toast("Concede primeiro a permissão de Deploy a esta IA.");return;}
+    const provider=String(button.dataset.aiProvider||""),environment=String(button.dataset.aiEnvironment||"preview");
+    if(!Object.prototype.hasOwnProperty.call(projectDeployProviderNames,provider)||!["preview","production"].includes(environment)){
+      toast("O pedido de Deploy não é válido.");return;
+    }
+    if(provider==="render"&&environment!=="production"){toast("O Render só aceita publicações para produção.");return;}
+    setProjectArea("deploy",{skipDeployLoad:true});
+    if(projectWorkspaceArea!=="deploy")return;
+    await projectDeployLoad();
+    const connected=projectDeployConnections.find(item=>item.provider===provider&&item.status==="connected");
+    if(!connected){toast("Esse serviço não está ligado ou precisa de atenção. Revê as ligações na área Deploy.");return;}
+    const target=$("#deployTargetProvider"),mode=$("#deployEnvironment");
+    if(target)target.value=provider;
+    if(mode)mode.value=provider==="render"?"production":environment;
+    projectDeployUpdateModeNotice();
+    $("#deployCurrentProject")?.focus();
+    toast("Destino preparado. Revê o serviço e confirma em «Publicar projecto».");
+  }
+}
 function aiRenderHistory(scope){
   const target=$(scope==="project"?"#projectAiHistoryList":"#aiHistoryList");if(!target)return;
   const key=aiScopeKey(scope),search=scope==="global"?String($("#aiHistorySearch")?.value||"").toLowerCase().trim():"";
@@ -7689,7 +7722,7 @@ function aiWireScope(scope){
   messages?.addEventListener("click",event=>{
     const copy=event.target.closest("[data-ai-copy-code]");if(copy){aiCopyCode(scope,copy.dataset.aiMessageId,copy.dataset.aiCopyCode);return;}
     const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project"){void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);return;}
-    const openDeploy=event.target.closest("[data-ai-open-deploy]");if(openDeploy&&scope==="project"){setProjectArea("deploy");return;}
+    const action=event.target.closest("[data-ai-action]");if(action&&scope==="project"){void aiHandleAction(action);return;}
   });
   $("#"+(scope==="project"?"projectAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-prompt]");if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}});
   document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
