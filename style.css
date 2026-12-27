@@ -1276,3 +1276,8 @@ body.project-workspace-open .page{max-width:none}
   .project-bottom-nav{padding-left:4px;padding-right:4px}
   .project-workspace-heading strong{max-width:52vw;font-size:13px}
 }
+
+
+.project-repository-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.project-repository-status .repository-sync-status{padding:5px 8px;border:1px solid var(--border);border-radius:999px;background:var(--panel)}
+@media(max-width:760px){.project-repository-status{width:100%;justify-content:flex-start}.project-repository-status .repository-sync-status{font-size:9px}}
