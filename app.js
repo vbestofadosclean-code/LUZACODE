@@ -6360,3 +6360,437 @@ saveProject=async function(){
   if(repositoryEditorLoaded&&activeRepositoryId)return saveActiveRepositoryWorktree();
   return repoPreviousSaveProject();
 };
+
+
+/* =========================================================
+   FASE 3 — Workspace por projecto
+   Cada projecto tem o seu repositório privado, com branches
+   e commits guardados dentro do documento do próprio projecto.
+   ========================================================= */
+let projectWorkspaceOpen=false;
+let activeProjectWorkspaceId=null;
+let projectWorkspaceReturnPage="projects";
+let projectWorkspaceArea="editor";
+let projectEditorHomeMarker=null;
+let projectWorkspaceRepositoryReady=false;
+
+const projectWorkspaceOriginalShowPage=showPage;
+const projectWorkspaceOriginalOpenProject=repoPreviousOpenProject;
+const projectWorkspaceOriginalSaveProject=saveProject;
+const projectWorkspaceOriginalRepoNormalizeMeta=repoNormalizeMeta;
+const projectWorkspaceOriginalRepoMetaPayload=repoMetaPayload;
+const projectWorkspaceOriginalRepoFromCloud=repoFromCloud;
+
+function projectRepositoryStableId(projectId){
+  const safe=String(projectId||"project").replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,110);
+  return "project_repo_"+safe;
+}
+function projectRepositoryByProject(projectId){
+  return luzacodeRepositories.find(repo=>String(repo.projectId||"")===String(projectId)
+    ||String(repo.id)===projectRepositoryStableId(projectId))||null;
+}
+repoNormalizeMeta=function(value){
+  const normalized=projectWorkspaceOriginalRepoNormalizeMeta(value);
+  normalized.projectId=String(value?.projectId||value?.project_id||"");
+  return normalized;
+};
+repoMetaPayload=function(repo){
+  return {...projectWorkspaceOriginalRepoMetaPayload(repo),project_id:String(repo.projectId||"")};
+};
+repoFromCloud=function(doc){
+  const normalized=projectWorkspaceOriginalRepoFromCloud(doc);
+  const data=doc.data()||{};
+  normalized.projectId=String(data.project_id||normalized.projectId||"");
+  return normalized;
+};
+repoFirestoreRef=function(uid,repoId){
+  if(!uid||!firestoreDb)throw new Error("A conta não está ligada ao Firestore.");
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
+  const projectId=String(repo?.projectId||"");
+  if(!projectId)throw new Error("Este repositório ainda não está associado a um projecto.");
+  return userCollection("projects",uid).doc(projectId).collection("repository").doc(String(repoId));
+};
+// Não existe uma lista global de repositórios. Cada um é carregado apenas
+// quando o respectivo projecto é aberto.
+repoLoadIndexFromCloud=async function(){return true;};
+
+async function ensureRepositoryForProject(projectValue){
+  const project=normalizeProject(projectValue);
+  const projectId=String(project.id);
+  const stableId=projectRepositoryStableId(projectId);
+  let repo=projectRepositoryByProject(projectId);
+  let created=false;
+  const now=new Date().toISOString();
+  if(!repo){
+    repo=repoNormalizeMeta({
+      id:stableId,projectId,name:project.name,slug:repoSlug(project.name)||"projecto",
+      description:project.description||"",visibility:"private",
+      defaultBranch:"main",currentBranch:"main",
+      branches:[{id:"main",name:"main",headCommitId:"",createdAt:now,updatedAt:now}],
+      favorite:false,archived:false,fileCount:project.files.length,commitCount:0,
+      createdAt:now,updatedAt:now,lastCommitMessage:"",syncState:"local"
+    });
+    luzacodeRepositories.unshift(repo);
+    created=true;
+  }else{
+    repo.projectId=projectId;
+    repo.name=project.name||repo.name;
+    repo.description=project.description||repo.description||"";
+    repo.archived=false;
+  }
+  if(!luzacodeRepositories.some(item=>String(item.id)===String(repo.id)))luzacodeRepositories.unshift(repo);
+  repoIndexLocal();
+  activeRepositoryId=repo.id;
+  activeRepositoryBranch=repo.currentBranch||repo.defaultBranch||"main";
+  activeRepositoryDetail=repoReadDetailLocal(repo.id,activeRepositoryBranch)||null;
+
+  let cloudMetaExists=false;
+  if(currentUser?.uid&&firestoreDb){
+    try{
+      const metaSnap=await repoFirestoreRef(currentUser.uid,repo.id).get();
+      if(metaSnap.exists){
+        cloudMetaExists=true;
+        const remote=repoFromCloud(metaSnap);
+        remote.projectId=projectId;
+        const index=luzacodeRepositories.findIndex(item=>String(item.id)===String(repo.id));
+        if(index>=0){
+          const local=luzacodeRepositories[index];
+          if(repoIsPending(repo.id,currentUser.uid)||Date.parse(local.updatedAt||"")>Date.parse(remote.updatedAt||"")){
+            remote.commitList=local.commitList||[];
+            luzacodeRepositories[index]=repoNormalizeMeta({...remote,...local,projectId});
+          }else luzacodeRepositories[index]=remote;
+        }
+        repo=luzacodeRepositories.find(item=>String(item.id)===String(repo.id))||remote;
+        activeRepositoryId=repo.id;
+        activeRepositoryBranch=repo.currentBranch||repo.defaultBranch||"main";
+      }
+    }catch(error){
+      console.warn("Não foi possível consultar o repositório na nuvem. Será usada a cópia local.",error);
+    }
+  }
+
+  if(!cloudMetaExists&&!activeRepositoryDetail){
+    activeRepositoryDetail={
+      files:project.files.map(file=>({...file})),
+      folders:project.folders.map(folder=>({...folder})),
+      branchName:activeRepositoryBranch,
+      branches:repo.branches,commits:repo.commitList||[]
+    };
+    repoSaveDetailLocal(repo.id,activeRepositoryBranch,activeRepositoryDetail);
+  }
+  if(cloudMetaExists||activeRepositoryDetail){
+    const loaded=await repoLoadDetail(repo.id,activeRepositoryBranch);
+    if(loaded)activeRepositoryDetail=loaded;
+  }
+  if(!activeRepositoryDetail){
+    activeRepositoryDetail={
+      files:project.files.map(file=>({...file})),
+      folders:project.folders.map(folder=>({...folder})),
+      branchName:activeRepositoryBranch,
+      branches:repo.branches,commits:repo.commitList||[]
+    };
+  }
+  activeRepositoryDetail.branches=repo.branches;
+  activeRepositoryDetail.commits=activeRepositoryDetail.commits||repo.commitList||[];
+  repo.fileCount=activeRepositoryDetail.files.length;
+
+  // Um repositório novo recebe a versão inicial do projecto e o seu primeiro commit.
+  if(created||(!cloudMetaExists&&(Number(repo.commitCount)||0)===0)){
+    repoSaveDetailLocal(repo.id,activeRepositoryBranch,activeRepositoryDetail);
+    if(currentUser?.uid&&firestoreDb){
+      try{await repoSaveBranchCloud(repo,activeRepositoryBranch,activeRepositoryDetail,currentUser.uid);}
+      catch(error){repo.syncState="local";repoPending(repo.id,true,currentUser.uid);}
+    }
+    if((Number(repo.commitCount)||0)===0){
+      await repoCreateCommit("Initial commit");
+    }
+  }
+  repo.projectId=projectId;
+  repoIndexLocal();
+  projectWorkspaceRepositoryReady=true;
+  renderRepositoryList();
+  return repo;
+}
+
+function projectWorkspaceMountEditor(){
+  const editor=$("#write"),host=$("#projectEditorHost");
+  if(!editor||!host)return;
+  if(!projectEditorHomeMarker&&editor.parentNode){
+    projectEditorHomeMarker=document.createComment("LUZACODE project editor home");
+    editor.parentNode.insertBefore(projectEditorHomeMarker,editor);
+  }
+  host.hidden=false;
+  if(editor.parentNode!==host)host.appendChild(editor);
+  editor.classList.remove("page","active");
+  editor.classList.add("project-workspace-editor");
+}
+function projectWorkspaceUnmountEditor(){
+  const editor=$("#write");
+  if(!editor)return;
+  if(projectEditorHomeMarker?.parentNode){
+    projectEditorHomeMarker.parentNode.insertBefore(editor,projectEditorHomeMarker.nextSibling);
+  }
+  editor.classList.remove("project-workspace-editor","active");
+  editor.classList.add("page");
+  const host=$("#projectEditorHost");
+  if(host)host.hidden=true;
+}
+function projectWorkspacePopulateSettings(){
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))
+    ||(editorProject&&String(editorProject.id)===String(activeProjectWorkspaceId)?editorProject:null);
+  if(!project)return;
+  $("#projectSettingsName").value=project.name||"";
+  $("#projectSettingsDescription").value=project.description||"";
+  $("#projectSettingsLanguage").value=project.lang||"html";
+}
+function projectWorkspaceSyncEditorFromBranch(){
+  if(!activeRepositoryDetail||!activeProjectWorkspaceId)return;
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+  if(!project)return;
+  const branchFiles=repoCopy(activeRepositoryDetail.files||[]);
+  const branchFolders=repoCopy(activeRepositoryDetail.folders||[]);
+  editorProject=normalizeProject({
+    ...project,id:project.id,name:project.name,description:project.description||"",
+    files:branchFiles,folders:branchFolders,
+    code:branchFiles.find(file=>getFileExtension(file.name)==="html")?.content||branchFiles[0]?.content||""
+  });
+  currentProjectId=String(project.id);
+  activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
+  selectedFolderId=null;
+  window.openFileIds=activeFileId?[activeFileId]:[];
+  $("#projectName").value=project.name;
+  $("#language").value=editorProject.lang||project.lang||"html";
+  showFileInEditor(getFileById(activeFileId));
+  updateLines();renderFileSystem();
+  editorDirty=false;
+  resetEditorHistory();
+}
+function setProjectArea(area,options={}){
+  const valid=["deploy","database","editor","repository","ai","settings"];
+  if(!valid.includes(area))return;
+  if(projectWorkspaceOpen&&projectWorkspaceArea==="editor"&&area!=="editor"&&editorDirty&&!options.skipSave){
+    if(!confirm("Existem alterações por guardar neste projecto. Guardar antes de mudar de área?"))return;
+    Promise.resolve(saveProject()).then(saved=>{
+      if(saved||!editorDirty)setProjectArea(area,{...options,skipSave:true});
+    });
+    return;
+  }
+  projectWorkspaceArea=area;
+  $$(".project-nav-item[data-project-area]").forEach(button=>{
+    const active=button.dataset.projectArea===area;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-current",active?"page":"false");
+  });
+  $$(".project-module[data-project-module]").forEach(module=>{
+    module.hidden=module.dataset.projectModule!==area;
+  });
+  const editorHost=$("#projectEditorHost");
+  if(editorHost){
+    editorHost.hidden=area!=="editor";
+    if(area==="editor")projectWorkspaceMountEditor();
+  }
+  if(area==="repository"&&projectWorkspaceRepositoryReady){
+    renderRepositoryDetail();
+    repoSetSyncStatus(activeRepositoryDetail?.branchName?"Branch "+activeRepositoryDetail.branchName:"Repositório pronto",activeRepositoryDetail?"synced":"local");
+  }
+  if(area==="settings")projectWorkspacePopulateSettings();
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+  if($("#projectWorkspaceState"))$("#projectWorkspaceState").textContent=area==="editor"?"Editor principal":area==="repository"?"Repositório privado":area==="database"?"Bases de dados":area==="deploy"?"Serviços de deploy":area==="ai"?"Assistente do projecto":"Preferências do projecto";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+$$("[data-project-area]").forEach(button=>button.addEventListener("click",()=>setProjectArea(button.dataset.projectArea)));
+async function enterProjectWorkspace(projectId,returnPage){
+  const project=projects.find(item=>String(item.id)===String(projectId));
+  if(!project)return false;
+  activeProjectWorkspaceId=String(project.id);
+  projectWorkspaceReturnPage=["home","projects","favorites","edit"].includes(returnPage)?returnPage:"projects";
+  projectWorkspaceOpen=true;
+  document.body.classList.add("project-workspace-open");
+  $$(".page").forEach(page=>page.classList.remove("active"));
+  $("#project-workspace")?.classList.add("active");
+  $("#projectWorkspaceName").textContent=project.name||"Meu projecto";
+  projectWorkspaceMountEditor();
+  setProjectArea("editor",{skipSave:true});
+  projectWorkspaceRepositoryReady=false;
+  if($("#projectWorkspaceState"))$("#projectWorkspaceState").textContent="A preparar repositório…";
+  try{
+    await ensureRepositoryForProject(project);
+    if(projectWorkspaceOpen&&String(activeProjectWorkspaceId)===String(projectId)){
+      projectWorkspaceRepositoryReady=true;
+      if(projectWorkspaceArea==="repository")renderRepositoryDetail();
+    }
+  }catch(error){
+    console.error("Não foi possível preparar o repositório do projecto:",error);
+    if($("#projectWorkspaceState"))$("#projectWorkspaceState").textContent="Repositório local disponível";
+    toast("O projecto abriu, mas o repositório não conseguiu sincronizar. A cópia local foi preservada.");
+  }
+  return true;
+}
+async function closeProjectWorkspace(destination){
+  if(!projectWorkspaceOpen)return false;
+  if(editorDirty){
+    if(!confirm("Existem alterações por guardar neste projecto. Guardar antes de sair?"))return false;
+    const saved=await saveProject();
+    if(!saved&&editorDirty)return false;
+  }
+  const target=destination||projectWorkspaceReturnPage||"projects";
+  projectWorkspaceOpen=false;
+  projectWorkspaceRepositoryReady=false;
+  document.body.classList.remove("project-workspace-open");
+  $("#project-workspace")?.classList.remove("active");
+  projectWorkspaceUnmountEditor();
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+  if(project)activeRepositoryId=null;
+  activeProjectWorkspaceId=null;
+  activeRepositoryDetail=null;
+  activeRepositoryBranch="main";
+  repositoryEditorLoaded=false;
+  repoRenderEditorMode();
+  projectWorkspaceOriginalShowPage(target);
+  return true;
+}
+$("#projectWorkspaceBack")?.addEventListener("click",()=>{void closeProjectWorkspace();});
+showPage=function(id){
+  if(projectWorkspaceOpen){
+    if(id==="write"){setProjectArea("editor");return;}
+    if(id==="project-workspace"){setProjectArea(projectWorkspaceArea);return;}
+    void closeProjectWorkspace(id);
+    return;
+  }
+  projectWorkspaceOriginalShowPage(id);
+};
+openProject=async function(id){
+  const returnPage=projectWorkspaceOpen?projectWorkspaceReturnPage:($(".page.active")?.id||"projects");
+  const result=await projectWorkspaceOriginalOpenProject(id);
+  if(!result)return false;
+  const projectId=String(currentProjectId||id);
+  return enterProjectWorkspace(projectId,returnPage);
+};
+
+// Guardar o editor principal actualiza também a working tree do repositório
+// associado. Em branches que não sejam a branch por omissão, o projecto-base
+// não é substituído: a gravação fica limitada à branch seleccionada.
+saveProject=async function(){
+  if(projectWorkspaceOpen&&activeProjectWorkspaceId&&activeRepositoryId){
+    const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+    if(repo&&activeRepositoryBranch!==repo.defaultBranch){
+      flushPendingTextHistory();
+      syncTextareaToActiveFile();
+      const ok=await repoSaveWorkingTree(repo.id,activeRepositoryBranch,editorProject.files,editorProject.folders);
+      editorDirty=false;syncHistoryBaseline();
+      toast(ok?"Alterações guardadas na branch "+activeRepositoryBranch+".":"Cópia local guardada; sincronização pendente.");
+      return ok;
+    }
+    const saved=await projectWorkspaceOriginalSaveProject();
+    const latest=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+    if(latest&&repo){
+      const files=editorProject?.files||latest.files||[];
+      const folders=editorProject?.folders||latest.folders||[];
+      const synced=await repoSaveWorkingTree(repo.id,repo.defaultBranch||"main",files,folders);
+      repo.fileCount=files.length;
+      repo.projectId=String(latest.id);
+      repoIndexLocal();
+      if(!synced)repoSetSyncStatus("Projecto guardado · repositório pendente","local");
+    }
+    return saved;
+  }
+  return projectWorkspaceOriginalSaveProject();
+};
+
+// O editor muda para a árvore da branch escolhida e volta à branch do projecto
+// sem misturar o conteúdo das diferentes versões.
+const projectWorkspaceOriginalRepoSwitchBranch=repoSwitchBranch;
+repoSwitchBranch=async function(name){
+  if(projectWorkspaceOpen&&editorDirty){
+    if(!confirm("Guardar as alterações do editor antes de mudar de branch?")){renderRepositoryDetail();return;}
+    const saved=await saveProject();
+    if(!saved&&editorDirty)return;
+  }
+  await projectWorkspaceOriginalRepoSwitchBranch(name);
+  if(projectWorkspaceOpen)projectWorkspaceSyncEditorFromBranch();
+};
+const projectWorkspaceOriginalRepoCreateBranch=repoCreateBranch;
+repoCreateBranch=async function(){
+  if(projectWorkspaceOpen&&editorDirty){
+    const saved=await saveProject();
+    if(!saved&&editorDirty)return;
+  }
+  await projectWorkspaceOriginalRepoCreateBranch();
+};
+const projectWorkspaceOriginalRepoRestoreCommit=repoRestoreCommit;
+repoRestoreCommit=async function(id){
+  await projectWorkspaceOriginalRepoRestoreCommit(id);
+  if(projectWorkspaceOpen)projectWorkspaceSyncEditorFromBranch();
+};
+
+// Abrir um ficheiro na área de repositório leva directamente ao editor principal.
+const projectWorkspaceOriginalRepoOpenInEditor=repoOpenInEditor;
+repoOpenInEditor=async function(){
+  if(projectWorkspaceOpen){setProjectArea("editor");projectWorkspaceSyncEditorFromBranch();return;}
+  return projectWorkspaceOriginalRepoOpenInEditor.apply(this,arguments);
+};
+// O botão "Abrir no editor" do detalhe passa a respeitar a navegação do projecto.
+const projectWorkspaceRepositoryClick=$("#repositoryDetail");
+projectWorkspaceRepositoryClick?.addEventListener("click",event=>{
+  const action=event.target.closest('[data-repo-action="open-editor"]');
+  if(action&&projectWorkspaceOpen){event.preventDefault();setProjectArea("editor");projectWorkspaceSyncEditorFromBranch();}
+});
+
+$("#projectSettingsForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+  if(!project)return;
+  const name=$("#projectSettingsName").value.trim();
+  if(!name){toast("Indique o nome do projecto.");return;}
+  project.name=name;
+  project.description=$("#projectSettingsDescription").value.trim();
+  project.lang=$("#projectSettingsLanguage").value||"html";
+  project.updated=new Date().toISOString();
+  if(editorProject&&String(editorProject.id)===String(project.id)){
+    editorProject.name=project.name;editorProject.description=project.description;editorProject.lang=project.lang;
+  }
+  $("#projectWorkspaceName").textContent=project.name;
+  $("#projectName").value=project.name;$("#language").value=project.lang;
+  const repo=projectRepositoryByProject(project.id);
+  if(repo){
+    repo.name=project.name;repo.slug=repoSlug(project.name)||repo.slug;
+    repo.description=project.description;repo.updatedAt=project.updated;
+    repoPending(repo.id,true,currentUser?.uid);
+    try{
+      if(currentUser?.uid&&firestoreDb){
+        await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
+        repoRefreshRemoteState(repo,currentUser.uid);
+      }
+    }catch(error){repo.syncState="local";}
+    repoIndexLocal();
+  }
+  storeProjects();
+  if(currentUser?.uid)void syncProjectToCloud(project);
+  renderProjects();
+  toast("Definições do projecto guardadas.");
+});
+
+const projectProviderLabels={
+  cloudflare:"Cloudflare",netlify:"Netlify",vercel:"Vercel",render:"Render",
+  supabase:"Supabase",firebase:"Firebase",neon:"Neon",mongodb:"MongoDB"
+};
+function showProjectProviderNotice(provider,type){
+  const notice=$("#projectProviderNotice");
+  if(!notice)return;
+  const label=projectProviderLabels[provider]||provider;
+  const phase=type==="database"?"Fase 4 — Sistema de bases de dados":"Fase 5 — Sistema de Deploy";
+  notice.innerHTML='<strong>'+escapeHtml(label)+' — ligação ainda não configurada</strong><br>'+
+    'A opção de conexão está preparada nesta área. A ligação real será activada na '+phase+', com autenticação e armazenamento seguro no servidor. Não introduza chaves privadas ou tokens nesta pré-visualização.'+
+    '<button type="button" class="project-provider-notice-close" data-close-provider-notice aria-label="Fechar aviso">×</button>';
+  notice.hidden=false;
+}
+document.addEventListener("click",event=>{
+  const button=event.target.closest("[data-provider-connect]");
+  if(button){
+    showProjectProviderNotice(button.dataset.providerConnect,button.dataset.providerType||"");
+    return;
+  }
+  if(event.target.closest("[data-close-provider-notice]")){
+    const notice=$("#projectProviderNotice");if(notice)notice.hidden=true;
+  }
+});
