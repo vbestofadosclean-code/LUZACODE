@@ -9,15 +9,17 @@
 
 A Fase 4 mantém o Firebase actual do LUZACODE para autenticação e dados dos projectos. As bases externas escolhidas pelos utilizadores são ligações independentes; não ocorre qualquer migração dos dados internos do LUZACODE.
 
-A aplicação continua estática em HTML/CSS/JavaScript. A API segura é implementada em Cloudflare Pages Functions:
+A aplicação continua estática em HTML/CSS/JavaScript. A API segura é implementada num Cloudflare Worker independente, chamado `luzacode-database-api`, para separar as operações com sockets e as credenciais da camada estática da aplicação. O código de referência também fica em `functions/api/database.js` para permitir futura integração no runtime Pages, mas o cliente nesta fase comunica com o Worker através de HTTPS.
+
+Endpoint da pré-visualização:
 
 ```text
-functions/api/database.js
+https://luzacode-database-api.vbestofadosclean.workers.dev/api/database
 ```
 
-A pré-visualização Pages tem uma base D1 exclusiva chamada `luzacode-connections-preview`, ligada à Function através do binding `CONNECTIONS`. A chave de cifragem `DATABASE_ENCRYPTION_KEY` está configurada como segredo no ambiente preview.
+O Worker tem uma base D1 exclusiva chamada `luzacode-connections-preview`, ligada à Function através do binding `CONNECTIONS`. A chave de cifragem `DATABASE_ENCRYPTION_KEY` está configurada como segredo no Worker, não é exposta ao cliente nem está guardada no repositório.
 
-**Produção:** a branch `main` não recebeu alterações. A configuração de produção do Pages não recebeu binding D1 nem segredo nesta fase.
+**Produção:** a branch `main` não recebeu alterações. O ambiente de produção do Pages e o Worker de produção não receberam binding D1 nem segredo nesta fase.
 
 ## 2. Autenticação e propriedade do projecto
 
@@ -82,7 +84,7 @@ As regras de Network Access do Atlas têm de permitir a origem de saída utiliza
 
 ## 5. API interna
 
-Endpoint: `/api/database`.
+Endpoint: `https://luzacode-database-api.vbestofadosclean.workers.dev/api/database` no ambiente de pré-visualização.
 
 - `GET ?projectId=...` — lista os fornecedores ligados e respectivos estados, sem credenciais.
 - `POST action=connect` — testa e, apenas se aceite, cifra e guarda a configuração.
@@ -117,8 +119,9 @@ As credenciais reais dos utilizadores ainda não foram introduzidas nem testadas
 
 - [x] Base D1 criada para o ambiente preview.
 - [x] Tabela e índices D1 criados.
-- [x] Binding D1 `CONNECTIONS` adicionado apenas ao preview.
-- [x] Segredo de cifragem configurado no preview.
+- [x] Worker `luzacode-database-api` publicado no ambiente preview.
+- [x] Binding D1 `CONNECTIONS` adicionado ao Worker preview.
+- [x] Segredo de cifragem configurado no Worker como secret binding.
 - [x] API valida token Firebase e propriedade do projecto.
 - [x] Credenciais guardadas com AES-256-GCM.
 - [x] Quatro cartões ligados à interface de formulários e estados.
@@ -126,7 +129,7 @@ As credenciais reais dos utilizadores ainda não foram introduzidas nem testadas
 - [x] Function: verificação de sintaxe aprovada.
 - [x] HTML: sem IDs duplicados; formulários e fornecedores presentes.
 - [x] CSS: chavetas balanceadas.
-- [ ] Confirmar compilação e execução da Pages Function no deployment preview.
+- [ ] Confirmar execução do Worker através de um teste HTTP externo autenticado e não autenticado.
 - [ ] Testar com uma conta Firebase real do LUZACODE.
 - [ ] Confirmar regras Firestore com essa conta.
 - [ ] Fazer teste de ligação com credenciais temporárias de Supabase, Firebase, Neon e MongoDB.
