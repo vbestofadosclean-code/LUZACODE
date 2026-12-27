@@ -879,3 +879,259 @@ body.dark .orientation-toggle-copy small{color:var(--muted)}
 @media(prefers-reduced-motion:reduce){
   .mobile-editor-tab,.projects-search,.orientation-toggle{transition:none!important}
 }
+
+
+
+/* =========================================================
+   FASE 3 — centro profissional de repositórios
+   ========================================================= */
+.workspace-tabs{
+  display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;
+  padding:5px;margin:0 0 18px;border:1px solid var(--border);border-radius:13px;
+  background:var(--panel);box-shadow:0 5px 18px rgba(15,23,42,.045)
+}
+.workspace-tab{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;
+  padding:8px 15px;border:0;border-radius:9px;background:transparent;
+  color:var(--muted);font-size:12px;font-weight:800;white-space:nowrap
+}
+.workspace-tab>span:first-child{font-size:17px}
+.workspace-tab.active{background:var(--soft);color:var(--primary)}
+.workspace-tab-count{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:rgba(79,70,229,.1);font-size:10px}
+.workspace-tab-panel[hidden]{display:none!important}
+.repository-workspace-head{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 17px
+}
+.repository-workspace-head h2{margin:5px 0 5px;font-size:24px;letter-spacing:-.5px}
+.repository-workspace-head p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.repository-workspace-head .primary{min-height:43px;white-space:nowrap}
+.repository-tools{display:flex;align-items:center;gap:9px;margin-bottom:14px}
+.repository-search{
+  display:flex;align-items:center;gap:9px;flex:1;min-width:0;height:43px;padding:0 12px;
+  border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--muted)
+}
+.repository-search>span{font-size:20px}
+.repository-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:12px}
+.repository-search:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.09)}
+.repository-tools>select{height:43px;max-width:150px;padding:0 30px 0 11px;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text);font-size:11px;font-weight:700}
+.repository-sync-status{font-size:10px;color:var(--muted);white-space:nowrap}
+.repository-sync-status[data-state="synced"]{color:#18834b}
+.repository-sync-status[data-state="local"]{color:#a36c17}
+.repository-layout{
+  display:grid;grid-template-columns:minmax(230px,285px) minmax(0,1fr);gap:14px;align-items:stretch;min-width:0
+}
+.repository-list-panel,.repository-detail{
+  min-width:0;min-height:510px;border:1px solid var(--border);border-radius:16px;background:var(--panel);
+  box-shadow:var(--shadow);overflow:hidden
+}
+.repository-list-panel{display:flex;flex-direction:column}
+.repository-list-heading{
+  display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 14px;
+  border-bottom:1px solid var(--border);font-size:12px
+}
+.repository-list-heading span{display:grid;place-items:center;min-width:23px;height:23px;padding:0 5px;border-radius:8px;background:var(--soft);color:var(--primary);font-size:10px;font-weight:800}
+.repository-list{display:grid;gap:5px;padding:8px;align-content:start;max-height:690px;overflow:auto}
+.repository-list-item{
+  display:flex;align-items:flex-start;gap:10px;width:100%;min-width:0;padding:12px 10px;
+  border:1px solid transparent;border-radius:11px;background:transparent;color:var(--text);text-align:left
+}
+.repository-list-item:hover{background:var(--bg);border-color:var(--border)}
+.repository-list-item.active{background:var(--soft);border-color:rgba(79,70,229,.2)}
+.repository-avatar,.repository-detail-avatar{
+  display:grid;place-items:center;flex:0 0 37px;width:37px;height:37px;border:1px solid var(--border);
+  border-radius:11px;background:var(--panel);color:var(--primary);font-size:19px;font-weight:800
+}
+.repository-list-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.repository-list-copy>strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.repository-list-copy>small{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.repository-list-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;color:var(--muted);font-size:9px}
+.repository-list-star{color:#d49a2f;font-size:14px}
+.repository-list-empty{display:flex;flex-direction:column;gap:5px;padding:26px 16px;text-align:center;color:var(--muted)}
+.repository-list-empty strong{color:var(--text);font-size:12px}
+.repository-list-empty span{font-size:11px;line-height:1.55}
+.repository-detail{padding:20px}
+.repository-empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:465px;padding:28px;text-align:center}
+.repository-empty-icon{
+  display:grid;place-items:center;width:66px;height:66px;margin-bottom:16px;border:1px solid var(--border);
+  border-radius:20px;background:var(--soft);color:var(--primary);font-size:34px
+}
+.repository-empty-state h3{margin:0 0 7px;font-size:19px}
+.repository-empty-state p{max-width:390px;margin:0 0 18px;color:var(--muted);font-size:12px;line-height:1.65}
+.repository-detail-header{display:flex;align-items:center;gap:12px;min-width:0}
+.repository-back-button{display:none;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);padding:8px 10px;font-size:11px;font-weight:800}
+.repository-detail-identity{display:flex;align-items:center;gap:11px;flex:1;min-width:0}
+.repository-detail-identity>div{min-width:0}
+.repository-detail-avatar{width:44px;height:44px;flex-basis:44px;border-radius:13px;font-size:22px}
+.repository-title-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.repository-title-line h2{margin:0;font-size:21px;letter-spacing:-.4px;overflow-wrap:anywhere}
+.repository-title-line p,.repository-detail-identity p{margin:4px 0 0;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.repository-visibility-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--muted);font-size:9px;font-weight:800}
+.repository-star-button{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:#c08a26;font-size:20px}
+.repository-description{margin:14px 0 16px;color:var(--muted);font-size:12px;line-height:1.6}
+.repository-detail-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.repository-detail-actions button{min-height:37px;padding:7px 10px;font-size:10px}
+.repository-branch-picker{display:flex;align-items:center;gap:6px;min-height:37px;padding:0 8px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--muted)}
+.repository-branch-picker select{max-width:140px;border:0;outline:0;background:transparent;color:var(--text);font-size:11px;font-weight:800}
+.repository-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.repository-stat-grid>div{display:flex;flex-direction:column;gap:4px;padding:11px;border:1px solid var(--border);border-radius:11px;background:var(--bg);min-width:0}
+.repository-stat-grid strong{font-size:16px;overflow:hidden;text-overflow:ellipsis}
+.repository-stat-grid span{font-size:9px;color:var(--muted)}
+.repository-detail-tabs{display:flex;align-items:center;gap:4px;overflow-x:auto;border-bottom:1px solid var(--border);scrollbar-width:none}
+.repository-detail-tabs::-webkit-scrollbar{display:none}
+.repository-detail-tab{
+  display:flex;align-items:center;gap:6px;min-height:43px;padding:8px 12px;border:0;border-bottom:2px solid transparent;
+  background:transparent;color:var(--muted);font-size:11px;font-weight:800;white-space:nowrap
+}
+.repository-detail-tab.active{border-bottom-color:var(--primary);color:var(--primary)}
+.repository-detail-content{padding-top:14px;min-width:0}
+.repository-files-toolbar,.repository-history-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px
+}
+.repository-files-toolbar>div:first-child,.repository-history-head>div{display:flex;flex-direction:column;gap:3px}
+.repository-files-toolbar strong,.repository-history-head strong{font-size:13px}
+.repository-files-toolbar small,.repository-history-head small{font-size:10px;color:var(--muted);line-height:1.5}
+.repository-files-toolbar>div:last-child{display:flex;gap:6px}
+.repository-files-toolbar button{min-height:34px;padding:6px 9px;font-size:10px}
+.repository-file-table{width:100%;min-width:0;border:1px solid var(--border);border-radius:11px;overflow:hidden}
+.repository-file-table-head,.repository-file-row{
+  display:grid;grid-template-columns:minmax(0,1fr) 90px 115px;align-items:center;gap:9px;padding:10px 12px
+}
+.repository-file-table-head{background:var(--bg);color:var(--muted);font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+.repository-file-row{min-height:47px;border-top:1px solid var(--border);font-size:11px}
+.repository-file-row.folder{background:rgba(79,70,229,.025)}
+.repository-file-icon{display:none}
+.repository-file-path{min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:11px}
+.repository-file-kind,.repository-file-size{color:var(--muted);font-size:10px}
+.repository-file-actions{display:flex;justify-content:flex-end;gap:4px}
+.repository-file-actions button{display:grid;place-items:center;width:29px;height:29px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:13px}
+.repository-file-actions button:hover{border-color:var(--primary);color:var(--primary)}
+.repository-history-head{padding:4px 0 10px}
+.repository-commit-list{display:grid;gap:0;padding:3px 0 3px 8px;border-left:2px solid var(--border)}
+.repository-commit{position:relative;display:flex;align-items:flex-start;gap:10px;padding:11px 0 13px 14px;min-width:0}
+.repository-commit-dot{position:absolute;left:-14px;top:15px;width:10px;height:10px;border:2px solid var(--panel);border-radius:50%;background:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.repository-commit-main{flex:1;min-width:0}
+.repository-commit-main>strong{font-size:12px;overflow-wrap:anywhere}
+.repository-commit-main p{margin:4px 0;color:var(--muted);font-size:10px;line-height:1.5}
+.repository-commit-main code{font-size:9px;color:var(--primary);background:var(--soft);padding:3px 5px;border-radius:5px}
+.repository-commit>button{min-height:31px;padding:5px 8px;font-size:9px;flex:none}
+.repository-settings-form{display:grid;gap:9px;max-width:570px}
+.repository-settings-heading{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.repository-settings-heading strong{font-size:13px}
+.repository-settings-heading small{font-size:10px;color:var(--muted);line-height:1.5}
+.repository-settings-form>label{margin-top:5px;font-size:11px;font-weight:800}
+.repository-settings-form input,.repository-settings-form textarea{
+  width:100%;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);outline:0;font-size:12px
+}
+.repository-settings-form input:focus,.repository-settings-form textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.1)}
+.repository-visibility-note{
+  display:flex;align-items:center;gap:10px;margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--primary)
+}
+.repository-visibility-note>span:first-child{font-size:20px}
+.repository-visibility-note>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.repository-visibility-note strong{font-size:11px;color:var(--text)}
+.repository-visibility-note small{font-size:10px;color:var(--muted);line-height:1.5}
+.repository-settings-actions{display:flex;gap:8px;flex-wrap:wrap}
+.repository-settings-actions button{min-height:39px;font-size:11px}
+.repository-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:400px;gap:8px;color:var(--muted);font-size:11px}
+.repository-loading strong{color:var(--text);font-size:13px}
+.repository-spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:repoSpin .8s linear infinite}
+@keyframes repoSpin{to{transform:rotate(360deg)}}
+.repository-modal[hidden]{display:none!important}
+.repository-modal{z-index:180}
+.repository-create-box{display:grid;gap:9px;max-width:510px}
+.repository-create-box h2{margin:1px 0;font-size:23px}
+.repository-create-box>p{margin:0 0 6px;color:var(--muted);font-size:12px;line-height:1.6}
+.repository-create-box>label{margin-top:6px;font-size:11px;font-weight:800}
+.repository-create-box>label span{font-weight:500;color:var(--muted)}
+.repository-create-box input,.repository-create-box textarea,.repository-create-box select{
+  width:100%;min-width:0;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);padding:11px 12px;outline:0;font-size:12px
+}
+.repository-create-box input:focus,.repository-create-box textarea:focus,.repository-create-box select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.1)}
+.repository-slug-preview{margin-top:-5px;color:var(--muted);font:10px ui-monospace,Consolas,monospace}
+.repository-create-box .repository-visibility-note{margin:4px 0}
+.repository-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:7px}
+.repository-form-actions button{min-height:40px;font-size:11px}
+.repository-form-error{min-height:16px;color:#bd3535;font-size:11px}
+.repo-editor-commit-btn[hidden]{display:none!important}
+body.dark .workspace-tabs,body.dark .repository-list-panel,body.dark .repository-detail{background:var(--panel);border-color:var(--border)}
+body.dark .workspace-tab.active,body.dark .repository-list-item.active{background:#252b57;color:#e4e7ff;border-color:#353c75}
+body.dark .repository-search,body.dark .repository-tools>select,body.dark .repository-branch-picker,
+body.dark .repository-stat-grid>div,body.dark .repository-file-table-head,
+body.dark .repository-file-actions button,body.dark .repository-star-button,
+body.dark .repository-visibility-badge,body.dark .repository-settings-form input,
+body.dark .repository-settings-form textarea,body.dark .repository-create-box input,
+body.dark .repository-create-box textarea,body.dark .repository-create-box select,
+body.dark .repository-visibility-note{background:#111722;border-color:var(--border);color:var(--text)}
+body.dark .repository-list-item:hover{background:#1b2331;border-color:var(--border)}
+body.dark .repository-avatar,body.dark .repository-detail-avatar{background:#111722;border-color:var(--border)}
+body.dark .repository-commit-dot{border-color:var(--panel)}
+@media(max-width:760px){
+  .workspace-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:13px}
+  .workspace-tab{min-width:0;padding:8px 6px;font-size:11px}
+  .repository-workspace-head{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:12px}
+  .repository-workspace-head h2{font-size:21px}
+  .repository-workspace-head .primary{width:100%;min-height:42px}
+  .repository-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-bottom:10px}
+  .repository-search{height:42px;padding:0 9px}
+  .repository-tools>select{max-width:120px;height:42px;padding-left:8px;font-size:10px}
+  .repository-sync-status{grid-column:1/-1;padding-left:2px;font-size:9px}
+  .repository-layout{display:block}
+  .repository-list-panel,.repository-detail{min-height:0;border-radius:13px}
+  .repository-list-panel{margin-bottom:10px}
+  .repository-list-heading{min-height:45px;padding:0 11px}
+  .repository-list{max-height:42vh;padding:6px}
+  .repository-list-item{min-height:66px;padding:10px}
+  .repository-list-meta{gap:7px}
+  .repository-detail{padding:13px}
+  .repository-layout.has-active-repo .repository-list-panel{display:none}
+  .repository-layout.has-active-repo .repository-detail{display:block}
+  .repository-back-button{display:inline-flex;align-items:center;min-height:34px;flex:none}
+  .repository-detail-header{gap:7px;flex-wrap:wrap}
+  .repository-detail-identity{gap:8px}
+  .repository-detail-avatar{width:38px;height:38px;flex-basis:38px;font-size:19px}
+  .repository-title-line h2{font-size:17px}
+  .repository-visibility-badge{font-size:8px;padding:3px 5px}
+  .repository-detail-identity p{font-size:9px}
+  .repository-star-button{width:34px;height:34px;flex-basis:34px}
+  .repository-description{font-size:11px;margin:10px 0 12px}
+  .repository-detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px 0}
+  .repository-detail-actions .repository-branch-picker{grid-column:1/-1;justify-content:flex-start;min-height:40px}
+  .repository-branch-picker select{flex:1;max-width:none}
+  .repository-detail-actions button{min-width:0;min-height:39px;padding:6px 5px;font-size:10px}
+  .repository-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:10px 0}
+  .repository-stat-grid>div{padding:8px 6px;border-radius:9px}
+  .repository-stat-grid strong{font-size:14px}
+  .repository-stat-grid span{font-size:8px}
+  .repository-detail-tab{min-height:40px;padding:7px 10px;font-size:10px}
+  .repository-files-toolbar{align-items:flex-start;flex-direction:column;gap:8px}
+  .repository-files-toolbar>div:last-child{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .repository-files-toolbar button{min-height:38px}
+  .repository-file-table-head{display:none}
+  .repository-file-row{grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:9px 8px;min-height:56px}
+  .repository-file-path{font-size:10px;grid-column:1;grid-row:1;overflow-wrap:anywhere}
+  .repository-file-size,.repository-file-kind{display:none}
+  .repository-file-actions{grid-column:2;grid-row:1;gap:3px}
+  .repository-file-actions button{width:31px;height:32px}
+  .repository-commit{gap:7px;padding-left:12px}
+  .repository-commit-main>strong{font-size:11px}
+  .repository-commit-main p{font-size:9px}
+  .repository-commit>button{padding:4px 6px;font-size:8px}
+  .repository-settings-form{gap:8px}
+  .repository-empty-state{min-height:330px;padding:20px}
+  .repository-empty-state h3{font-size:17px}
+  .repository-empty-state p{font-size:11px}
+  .repository-create-box{padding:20px 16px;max-height:88dvh}
+  .repository-form-actions{display:grid;grid-template-columns:1fr 1fr}
+  .repository-form-actions button{min-height:42px}
+}
+@media(max-width:390px){
+  .repository-title-line{gap:5px}
+  .repository-title-line h2{font-size:15px}
+  .repository-visibility-badge{font-size:7px}
+  .repository-stat-grid strong{font-size:12px}
+  .repository-stat-grid span{font-size:7px}
+  .repository-detail-actions button{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  .repository-spinner{animation:none}
+}
