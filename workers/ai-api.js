@@ -74,7 +74,7 @@ function cleanProjects(raw,scope,projectId,permissions){
     return {
       id:id,name:safeText(project?.name,100),description:safeText(project?.description,500),
       branch:safeText(project?.branch,80),
-      files:permissions.readFiles&&Array.isArray(project?.files)?project.files.slice(0,80).filter(file=>safeFilePath(file?.path)).map(file=>({
+      filesTruncated:project?.filesTruncated===true,files:permissions.readFiles&&Array.isArray(project?.files)?project.files.slice(0,80).filter(file=>safeFilePath(file?.path)).map(file=>({
         path:safeText(file.path,180),content:safeText(file.content,8000),
         binary:!!file.binary,mimeType:safeText(file.mimeType,120)
       })):[],
@@ -192,10 +192,10 @@ async function executeAIPluginTool(call,context){
   if(!project)return {ok:false,error:"Projecto não autorizado nesta conversa."};
   if(fn.name==="read_project_files"){
     if(!context.permissions.readFiles)return {ok:false,error:"Leitura de ficheiros não autorizada."};
-    const files=Array.isArray(project.files)?project.files.slice(0,80):[];
+    const files=Array.isArray(project.files)?project.files.filter(file=>!file.binary).slice(0,80):[];
     let remaining=42000;const selected=[];
     for(const file of files){if(remaining<=0)break;const content=safeText(file.content,Math.min(8000,remaining));remaining-=content.length;selected.push({path:file.path,content:content,binary:!!file.binary,mimeType:file.mimeType||""});}
-    return {ok:true,project:project.name,branch:project.branch||"main",fileCount:files.length,files:selected,truncated:files.length>selected.length||remaining<=0};
+    return {ok:true,project:project.name,branch:project.branch||"main",fileCount:files.length,files:selected,truncated:project.filesTruncated===true||files.length>selected.length||remaining<=0};
   }
   if(fn.name==="list_project_integrations"){
     if(!context.permissions.database&&!context.permissions.deploy)return {ok:false,error:"Plugins de integração não autorizados."};
@@ -229,7 +229,7 @@ async function handlePluginExecute(request,cors){
   if(!authorizedIds.includes(projectId))return json({error:"Projecto não autorizado nesta conversa."},403,cors);
   if(!PLUGIN_PREVIEW_PROVIDERS.includes(provider))return json({error:"Fornecedor não disponível para este plugin."},400,cors);
   if(!Array.isArray(body.files)||!body.files.length)return json({error:"O projecto não tem ficheiros para publicar."},400,cors);
-  const maxFiles=provider==="netlify"?40:provider==="cloudflare"?100:500;
+  const maxFiles=2000;
   if(body.files.length>maxFiles)return json({error:"Limite de ficheiros do fornecedor excedido."},413,cors);
   const seen=new Set();let estimatedBytes=0;
   for(const file of body.files){
