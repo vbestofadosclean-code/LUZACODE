@@ -1913,7 +1913,7 @@ async function loadCloudData(uid=currentUser?.uid){
       rawCloudProjectIds.add(String(doc.id));
       if(deletedIds.has(String(doc.id)))return;
       const x=doc.data();
-      cloudMap.set(String(doc.id),normalizeProject({id:doc.id,name:x.name,lang:x.language||"html",code:x.code||"",files:Array.isArray(x.files)?x.files:undefined,folders:Array.isArray(x.folders)?x.folders:[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString()}));
+      cloudMap.set(String(doc.id),normalizeProject({id:doc.id,name:x.name,description:x.description||"",lang:x.language||"html",code:x.code||"",files:Array.isArray(x.files)?x.files:undefined,folders:Array.isArray(x.folders)?x.folders:[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString()}));
     });
     const merged=new Map(cloudMap);
     for(const cached of cachedProjects){
@@ -1988,7 +1988,7 @@ async function syncProjectSnapshotToCloud(project,uid,isLatest){
   if(!uid||!firestoreDb||!project)return false;
   const id=String(project.id);
   updateProjectIdList("luzacode_pending_projects",id,true,uid);
-  const payload={name:project.name||"Meu projeto",language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
+  const payload={name:project.name||"Meu projeto",description:String(project.description||""),language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
   // Firestore documents are limited to 1 MiB. Reject oversized snapshots before sending them,
   // while retaining the locally saved copy and pending marker for a future storage upgrade.
   const payloadBytes=new TextEncoder().encode(JSON.stringify(payload)).byteLength;
@@ -2256,6 +2256,7 @@ function normalizeProject(project){
   const p={...(project||{})};
   p.id=String(p.id||createNodeId("project"));
   p.name=p.name||"Meu projeto";
+  p.description=String(p.description||"");
   p.lang=p.lang||p.language||"html";
   p.favorite=!!p.favorite;
   p.updated=p.updated||new Date().toISOString();
