@@ -7377,6 +7377,11 @@ document.addEventListener("keydown",event=>{
 /* =========================================================
    FASE 6 — LUZACODE AI: chat geral e chat por projecto.
    ========================================================= */
+function luzaIcon(name,size=18,extraClass=""){
+  const safe=/^[a-z0-9-]+$/i.test(String(name))?String(name):"circle-help";
+  const px=Math.max(12,Math.min(32,Number(size)||18));
+  return '<svg class="luza-icon '+escapeHtml(extraClass)+'" width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><use href="#luza-icon-'+safe+'"></use></svg>';
+}
 const LUZACODE_AI_API="https://luzacode-ai-preview.vbestofadosclean.workers.dev";
 const AI_CHAT_STORE="luzacode_ai_conversations_v1";
 const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
@@ -7437,7 +7442,18 @@ function aiRenderMessageContent(message,scope){
     html+='</div>';last=re.lastIndex;
   }
   html+=aiFormatText(text.slice(last));
-  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>📎 '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
+  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>'+luzaIcon("paperclip",14)+' '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
+  if(scope==="global"&&Array.isArray(message.pluginActions)&&message.pluginActions.length){
+    html+='<div class="ai-plugin-actions">'+message.pluginActions.map(action=>{
+      const project=projects.find(item=>String(item.id)===String(action.projectId));
+      const projectName=project?.name||action.projectName||"Projecto";
+      const done=action.status==="completed",failed=action.status==="failed";
+      const state=done?"Pré-visualização solicitada":failed?"Não foi possível publicar":"A aguardar confirmação";
+      const provider=({cloudflare:"Cloudflare Pages",netlify:"Netlify",vercel:"Vercel"})[action.provider]||action.provider;
+      const detail=done?(action.url?'<a href="'+escapeHtml(action.url)+'" target="_blank" rel="noopener">Abrir pré-visualização</a>':"Pedido recebido pelo fornecedor."):failed?escapeHtml(action.error||"Verifique a ligação do fornecedor."):"A publicação será feita apenas em ambiente de pré-visualização.";
+      return '<article class="ai-plugin-action '+(done?"is-complete":failed?"is-error":"")+'"><div class="ai-plugin-action-head">'+luzaIcon("cloud-upload",18)+'<div><strong>'+escapeHtml(provider)+' · '+escapeHtml(projectName)+'</strong><small>'+state+'</small></div></div><p>'+detail+'</p>'+(done||failed?'':'<button type="button" data-ai-execute-plugin="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Confirmar pré-visualização</button>')+'</article>';
+    }).join("")+'</div>';
+  }
   return html;
 }
 function aiRenderHistory(scope){
@@ -7448,13 +7464,13 @@ function aiRenderHistory(scope){
   if(!items.length){target.innerHTML='<div class="ai-history-empty">As suas conversas vão aparecer aqui.</div>';return;}
   target.innerHTML=items.map(item=>{
     const active=String(item.id)===activeId,when=item.updatedAt?new Date(item.updatedAt).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"}):"";
-    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">✦</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
+    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">'+luzaIcon("message-square",17)+'</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
   }).join("");
 }
 function aiRenderProjectChips(){
   const target=$("#aiAttachedProjects");if(!target)return;const ids=aiCurrentConversation("global").projectIds||[];
   if(!ids.length){target.hidden=true;target.innerHTML="";return;}target.hidden=false;
-  target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">▣ '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">×</button></span>';}).join("");
+  target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">'+luzaIcon("folder",14)+' '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">×</button></span>';}).join("");
 }
 function aiRenderScope(scope){
   aiLoadAccountState();const conversation=aiCurrentConversation(scope),messages=$(scope==="project"?"#projectAiMessages":"#aiMessages"),welcome=$(scope==="project"?"#projectAiWelcomePanel":"#aiWelcomePanel");
@@ -7470,7 +7486,7 @@ function aiFormatBytes(size){const n=Number(size)||0;if(n<1024)return n+" B";if(
 function aiRenderPending(scope){
   const target=$(scope==="project"?"#projectAiAttachmentTray":"#aiAttachmentTray");if(!target)return;
   target.innerHTML=(aiPending[scope]||[]).map(item=>{
-    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">▤</span>';
+    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">'+luzaIcon("file-text",18)+'</span>';
     return '<div class="ai-attachment-item">'+thumb+'<span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(aiFormatBytes(item.size))+'</small></span><button type="button" data-ai-remove-attachment="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-label="Remover anexo">×</button></div>';
   }).join("");
 }
@@ -7583,7 +7599,7 @@ async function aiSendMessage(scope){
     const token=await currentUser.getIdToken(),payload=await aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
     const response=await fetch(LUZACODE_AI_API+"/api/chat",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
-    const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||""};
+    const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||"",pluginActions:Array.isArray(data.pendingActions)?data.pendingActions:[]};
     if(index>=0)conversation.messages[index]=assistant;else conversation.messages.push(assistant);conversation.updatedAt=assistant.createdAt;
   }catch(error){
     const index=conversation.messages.findIndex(item=>item.id===pendingId);if(index>=0)conversation.messages.splice(index,1);
@@ -7659,6 +7675,64 @@ function aiSavePermissions(reset){
   }
   aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
 }
+
+function aiRenderPlugins(){
+  const target=$("#aiPluginsProjects");if(!target)return;
+  if(!projects.length){target.innerHTML='<div class="ai-plugins-empty">Ainda não existem projectos nesta conta.</div>';return;}
+  target.innerHTML=projects.map(project=>{
+    const id=escapeHtml(project.id),name=escapeHtml(project.name||"Projecto sem nome");
+    return '<article class="ai-plugins-project"><div class="ai-plugins-project-heading">'+luzaIcon("folder",19)+'<div><strong>'+name+'</strong><small>Ligações independentes deste projecto</small></div></div><div class="ai-plugins-project-actions"><button type="button" data-ai-plugin-open="database" data-project-id="'+id+'">'+luzaIcon("database",15)+' Bases de dados</button><button type="button" data-ai-plugin-open="deploy" data-project-id="'+id+'">'+luzaIcon("cloud-upload",15)+' Deploy</button></div></article>';
+  }).join("");
+}
+function aiOpenPlugins(){
+  if(!aiLoadAccountState())return;
+  aiSetMenuOpen("global",false);aiRenderPlugins();
+  const modal=$("#aiPluginsModal");if(modal)modal.hidden=false;
+}
+async function aiOpenProjectPlugin(projectId,area){
+  const project=projects.find(item=>String(item.id)===String(projectId));
+  if(!project||!["database","deploy"].includes(area))return;
+  $("#aiPluginsModal").hidden=true;
+  const opened=await enterProjectWorkspace(String(project.id),"projects");
+  if(!opened)return;
+  projectWorkspaceReturnPage="ai";
+  setProjectArea(area,{skipSave:true});
+}
+async function aiExecutePluginAction(messageId,actionId){
+  const permissions=aiGetPermissions("global");
+  if(!permissions.allProjects||!permissions.deploy){toast("Autoriza o acesso a todos os projectos e o plugin Deploy primeiro.");return;}
+  const conversation=aiCurrentConversation("global");
+  const message=conversation.messages.find(item=>String(item.id)===String(messageId));
+  const action=message?.pluginActions?.find(item=>String(item.id)===String(actionId));
+  if(!action||action.status==="completed")return;
+  const provider=String(action.provider||"");
+  if(!["cloudflare","netlify","vercel"].includes(provider)){toast("Este fornecedor não está disponível para pré-visualização por plugin.");return;}
+  const project=projects.find(item=>String(item.id)===String(action.projectId));
+  if(!project){toast("O projecto seleccionado já não está disponível.");return;}
+  if(!confirm("Confirmar publicação de pré-visualização para "+(project.name||"este projecto")+"?\\n\\nSerá usado o ambiente PREVIEW. A versão de produção não será alterada."))return;
+  const button=document.querySelector('[data-ai-execute-plugin="'+CSS.escape(actionId)+'"]');
+  if(button){button.disabled=true;button.textContent="A preparar ficheiros…";}
+  try{
+    const tree=await aiLoadProjectFiles(project,2000);
+    const files=(tree.files||[]).filter(file=>aiSafeProjectFilePath(file.path)).map(file=>({path:file.path,content:file.content,binary:!!file.binary,mimeType:file.mimeType||"application/octet-stream"}));
+    if(!files.length)throw new Error("O projecto não tem ficheiros nesta branch.");
+    const total=files.reduce((sum,file)=>sum+(file.binary?Math.floor(String(file.content).length*.75):new TextEncoder().encode(String(file.content)).length),0);
+    if(total>8*1024*1024)throw new Error("O projecto excede 8 MB para este tipo de pré-visualização.");
+    if(button)button.textContent="A enviar para o fornecedor…";
+    const token=await currentUser.getIdToken();
+    const response=await fetch(LUZACODE_AI_API+"/api/plugins/execute",{
+      method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({scope:"global",confirmed:true,projectId:String(project.id),projectName:project.name||"Projecto LUZACODE",branchName:tree.branch||"main",provider:provider,permissions:{allProjects:true,deploy:true},authorizedProjectIds:projects.map(item=>String(item.id)),files:files})
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"O serviço de Deploy não conseguiu criar a pré-visualização.");
+    action.status="completed";action.url=data.deployment?.url||data.deployment?.deploymentUrl||"";action.deploymentId=data.deployment?.id||"";action.updatedAt=new Date().toISOString();
+    toast("Pedido de pré-visualização enviado para "+({cloudflare:"Cloudflare Pages",netlify:"Netlify",vercel:"Vercel"})[provider]+".");
+  }catch(error){
+    action.status="failed";action.error=String(error.message||"Não foi possível concluir o Deploy.");
+    toast(action.error);
+  }finally{aiSaveState();aiRenderScope("global");}
+}
 function aiWireScope(scope){
   const textarea=$("#"+(scope==="project"?"projectAiComposer":"aiComposer")),send=$("#"+(scope==="project"?"projectAiSendBtn":"aiSendBtn"));
   textarea?.addEventListener("input",()=>aiUpdateComposer(scope));
@@ -7673,6 +7747,7 @@ function aiWireScope(scope){
   messages?.addEventListener("click",event=>{
     const copy=event.target.closest("[data-ai-copy-code]");if(copy){aiCopyCode(scope,copy.dataset.aiMessageId,copy.dataset.aiCopyCode);return;}
     const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project")void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);
+    const plugin=event.target.closest("[data-ai-execute-plugin]");if(plugin&&scope==="global")void aiExecutePluginAction(plugin.dataset.aiMessageId,plugin.dataset.aiExecutePlugin);
   });
   $("#"+(scope==="project"?"projectAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-prompt]");if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}});
   document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
@@ -7690,6 +7765,9 @@ document.addEventListener("click",event=>{
   const menuClose=event.target.closest("[data-ai-close-menu]");
   if(menuClose){aiSetMenuOpen(menuClose.dataset.aiCloseMenu,false);return;}
   const open=event.target.closest("[data-ai-open-permissions]");if(open){aiOpenPermissions(open.dataset.aiOpenPermissions);return;}
+  if(event.target.closest("[data-ai-open-plugins]")){aiOpenPlugins();return;}
+  if(event.target.closest("[data-ai-close-plugins]")){$("#aiPluginsModal").hidden=true;return;}
+  const pluginOpen=event.target.closest("[data-ai-plugin-open]");if(pluginOpen){void aiOpenProjectPlugin(pluginOpen.dataset.projectId,pluginOpen.dataset.aiPluginOpen);return;}
   if(event.target.closest("[data-ai-close-permissions]")){$("#aiPermissionsModal").hidden=true;return;}
   if(event.target.closest("[data-ai-save-permissions]")){aiSavePermissions(false);return;}
   if(event.target.closest("[data-ai-reset-permissions]")){aiSavePermissions(true);return;}
@@ -7703,6 +7781,7 @@ document.addEventListener("keydown",event=>{
     aiSetMenuOpen("global",false);aiSetMenuOpen("project",false);
     if($("#aiPermissionsModal")&&!$("#aiPermissionsModal").hidden)$("#aiPermissionsModal").hidden=true;
     if($("#aiProjectPickerModal")&&!$("#aiProjectPickerModal").hidden)$("#aiProjectPickerModal").hidden=true;
+    if($("#aiPluginsModal")&&!$("#aiPluginsModal").hidden)$("#aiPluginsModal").hidden=true;
     if($("#aiAttachMenu"))$("#aiAttachMenu").hidden=true;if($("#projectAiAttachMenu"))$("#projectAiAttachMenu").hidden=true;
   }
 });
