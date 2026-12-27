@@ -5698,7 +5698,7 @@ function renderRepositoryList(){
 function repoRenderFiles(detail){
   const folders=(detail.folders||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
   const files=(detail.files||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
-  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon">▰</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta">✎</button></span></div>').join("");
+  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon">▰</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta">✎</button><button type="button" data-repo-file-action="delete-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Apagar pasta">×</button></span></div>').join("");
   const fileRows=files.map(file=>{
     const size=file.binary?Math.max(1,Math.round(String(file.content||"").length*.75/1024)):Math.max(1,Math.round(new Blob([String(file.content||"")]).size/1024));
     return '<div class="repository-file-row"><span class="repository-file-icon">'+escapeHtml(repoFileIcon(file.name))+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro">↗</button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro">✎</button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro">×</button></span></div>';
@@ -5784,6 +5784,7 @@ document.querySelectorAll("[data-create-repository]").forEach(button=>button.add
 $("#repositoryCreateClose")?.addEventListener("click",repoCloseCreateModal);
 $("#repositoryCreateCancel")?.addEventListener("click",repoCloseCreateModal);
 $("#repositoryCreateModal")?.addEventListener("click",event=>{if(event.target.id==="repositoryCreateModal")repoCloseCreateModal();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("#repositoryCreateModal")?.hidden)repoCloseCreateModal();});
 $("#repositoryName")?.addEventListener("input",event=>{
   const value=repoSlug(event.target.value);
   $("#repositorySlugPreview").textContent=value||"nome-do-repositorio";
@@ -5932,7 +5933,6 @@ async function repoOpenInEditor(repoId){
 }
 $("#repoEditorCommitBtn")?.addEventListener("click",async()=>{
   if(!repositoryEditorLoaded||!activeRepositoryId)return;
-  await saveActiveRepositoryWorktree();
   const message=prompt("Mensagem do commit:","Actualizar ficheiros");
   if(message===null)return;
   await repoCreateCommit(message.trim());
@@ -6165,9 +6165,20 @@ async function repoFileAction(action,id){
   toast("Alteração preparada. Crie um commit para guardar a nova versão.");
 }
 async function repoFolderAction(action,id){
-  if(action!=="rename-folder"||!activeRepositoryDetail||!await repoPrepareDetailMutation())return;
+  if(!["rename-folder","delete-folder"].includes(action)||!activeRepositoryDetail||!await repoPrepareDetailMutation())return;
   const folder=activeRepositoryDetail.folders.find(item=>String(item.id)===String(id));
   if(!folder)return;
+  if(action==="delete-folder"){
+    const hasChildren=activeRepositoryDetail.folders.some(item=>String(item.parentId||"")===String(id))
+      ||activeRepositoryDetail.files.some(item=>String(item.parentId||"")===String(id));
+    if(hasChildren){toast("Esta pasta ainda contém ficheiros ou subpastas. Esvazie-a antes de apagar.");return;}
+    if(!confirm("Apagar a pasta “"+folder.name+"”? O histórico dos commits anteriores será mantido."))return;
+    activeRepositoryDetail.folders=activeRepositoryDetail.folders.filter(item=>String(item.id)!==String(id));
+    repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+    repoMarkDetailDirty();renderRepositoryDetail();
+    toast("Pasta removida. Crie um commit para guardar a alteração.");
+    return;
+  }
   const name=prompt("Novo nome da pasta:",folder.name);
   if(name===null)return;
   const cleaned=cleanNodeName(name);if(!cleaned)return toast("Nome inválido.");
@@ -6239,6 +6250,8 @@ $("#repositoryList")?.addEventListener("click",event=>{
   if(button)repoSelect(button.dataset.repositoryId);
 });
 $("#repositoryDetail")?.addEventListener("click",event=>{
+  const createButton=event.target.closest("[data-create-repository]");
+  if(createButton){repoOpenCreateModal();return;}
   const tab=event.target.closest("[data-repository-detail-tab]");
   if(tab){repositoryActiveTab=tab.dataset.repositoryDetailTab;renderRepositoryDetail();return;}
   const action=event.target.closest("[data-repo-action]");
@@ -6260,7 +6273,7 @@ $("#repositoryDetail")?.addEventListener("click",event=>{
   const fileAction=event.target.closest("[data-repo-file-action]");
   if(fileAction){
     const kind=fileAction.dataset.repoFileAction;
-    if(kind==="rename-folder")repoFolderAction(kind,fileAction.dataset.folderId);
+    if(kind==="rename-folder"||kind==="delete-folder")repoFolderAction(kind,fileAction.dataset.folderId);
     else repoFileAction(kind,fileAction.dataset.fileId);
   }
 });
