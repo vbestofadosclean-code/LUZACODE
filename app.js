@@ -7601,10 +7601,16 @@ function aiHandleAttach(scope,kind){
   const input=$("#"+(scope==="project"?(kind==="photo"?"projectAiPhotoInput":"projectAiFileInput"):(kind==="photo"?"globalAiPhotoInput":"globalAiFileInput")));input?.click();
 }
 function aiCopyCode(scope,messageId,index){
-  const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)];
-  if(blocks[Number(index)]){const value=blocks[Number(index)][2].replace(/\s+$/,"");if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast("Código copiado."),()=>toast("Não foi possível copiar o código."));else toast("A cópia automática não está disponível.");}
+  const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId));
+  const blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)]
+    .filter(match=>String(match[1]||"").trim().toLowerCase()!=="luza-action");
+  if(blocks[Number(index)]){
+    const value=blocks[Number(index)][2].replace(/\s+$/,"");
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast("Código copiado."),()=>toast("Não foi possível copiar o código."));
+    else toast("A cópia automática não está disponível.");
+  }
 }
-async async function aiApplyCodeBlock(messageId,index){
+async function aiApplyCodeBlock(messageId,index){
   if(!aiGetPermissions("project").editFiles){toast("A permissão para alterar ficheiros não está activa.");return;}
   if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail){toast("O repositório do projecto ainda não está pronto.");return;}
   const message=aiCurrentConversation("project").messages.find(item=>String(item.id)===String(messageId));
