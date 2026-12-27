@@ -5357,6 +5357,9 @@ function repoMarkDetailDirty(){
   if(!repo)return;
   repo.updatedAt=new Date().toISOString();repo.syncState="local";
   repoPending(repo.id,true,currentUser?.uid);
+  if(currentUser?.uid&&firestoreDb&&activeRepositoryDetail?.branchName){
+    updateProjectIdList(repoPendingBranchesBase(repo.id),activeRepositoryDetail.branchName,true,currentUser.uid);
+  }
   if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&!editorDirty&&editorProject){
     editorProject.files=repoCopy(activeRepositoryDetail.files);
     editorProject.folders=repoCopy(activeRepositoryDetail.folders);
@@ -5376,8 +5379,8 @@ function repoSaveDetailLocal(repoId,branchName,detail){
   };
   writeAccountJSON(repoCacheBase(repoId,branchName),safe);
 }
-function repoReadDetailLocal(repoId,branchName){
-  const data=readAccountJSON(repoCacheBase(repoId,branchName),repoAccountId(),null);
+function repoReadDetailLocal(repoId,branchName,uid=repoAccountId()){
+  const data=readAccountJSON(repoCacheBase(repoId,branchName),uid,null);
   if(!data||typeof data!=="object")return null;
   return {
     files:Array.isArray(data.files)?data.files.map(file=>({...file,content:String(file.content??"")})):[],
@@ -5474,6 +5477,7 @@ async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
   return true;
 }
 function repoPendingCommitsBase(repoId){return "luzacode_pending_repository_commits_"+String(repoId);}
+function repoPendingBranchesBase(repoId){return "luzacode_pending_repository_branches_"+String(repoId);}
 async function repoSyncPendingCommits(repo,uid){
   if(!uid||!firestoreDb||!repo)return false;
   const base=repoPendingCommitsBase(repo.id);
@@ -5533,8 +5537,25 @@ async function repoRefSetMeta(repo,uid){
 const repoOriginalSaveBranchCloud=repoSaveBranchCloud;
 repoSaveBranchCloud=async function(repo,branchName,detail,uid=currentUser?.uid){
   const saved=await repoOriginalSaveBranchCloud(repo,branchName,detail,uid);
-  if(saved&&uid)await repoSyncPendingCommits(repo,uid);
-  return saved;
+  if(!saved||!uid)return saved;
+  const pendingBranchesBase=repoPendingBranchesBase(repo.id);
+  updateProjectIdList(pendingBranchesBase,branchName,false,uid);
+  for(const pendingBranchName of readProjectIdList(pendingBranchesBase,uid)){
+    const pendingDetail=repoReadDetailLocal(repo.id,pendingBranchName,uid);
+    if(!pendingDetail)continue;
+    await repoOriginalSaveBranchCloud(repo,pendingBranchName,pendingDetail,uid);
+    updateProjectIdList(pendingBranchesBase,pendingBranchName,false,uid);
+  }
+  await repoSyncPendingCommits(repo,uid);
+  const remainingBranches=readProjectIdList(pendingBranchesBase,uid);
+  const remainingCommits=readProjectIdList(repoPendingCommitsBase(repo.id),uid);
+  if(remainingBranches.length||remainingCommits.length){
+    repoPending(repo.id,true,uid);repo.syncState="local";
+  }else{
+    repoPending(repo.id,false,uid);repo.syncState="synced";
+  }
+  repoIndexLocal();
+  return true;
 };
 async function repoLoadIndexFromCloud(uid=currentUser?.uid){
   if(!uid||!firestoreDb)return false;
@@ -5837,6 +5858,7 @@ async function repoSaveWorkingTree(repoId,branchName,files,folders){
   if(!repo)return false;
   const detail={files:repoCopy(files||[]),folders:repoCopy(folders||[]),branchName:branchName||"main"};
   repo.fileCount=detail.files.length;repo.updatedAt=new Date().toISOString();
+  if(currentUser?.uid&&firestoreDb)updateProjectIdList(repoPendingBranchesBase(repo.id),detail.branchName,true,currentUser.uid);
   repoSaveDetailLocal(repoId,branchName,detail);
   repoIndexLocal();
   activeRepositoryDetail={...detail,branches:repo.branches,commits:activeRepositoryDetail?.commits||repo.commitList||[]};
@@ -5996,6 +6018,7 @@ async function repoCreateBranch(){
   const now=new Date().toISOString(),id=repoBranchId(trimmed);
   const branch={id,name:trimmed,headCommitId:(repo.branches.find(item=>item.name===activeRepositoryDetail.branchName)||{}).headCommitId||"",createdAt:now,updatedAt:now};
   repo.branches.push(branch);
+  if(currentUser?.uid&&firestoreDb)updateProjectIdList(repoPendingBranchesBase(repo.id),trimmed,true,currentUser.uid);
   const detail={files:repoCopy(activeRepositoryDetail.files||[]),folders:repoCopy(activeRepositoryDetail.folders||[]),branchName:trimmed,branches:repo.branches,commits:activeRepositoryDetail.commits||[]};
   repoSaveDetailLocal(repo.id,trimmed,detail);repo.currentBranch=trimmed;repo.updatedAt=now;repoPending(repo.id,true);
   try{
