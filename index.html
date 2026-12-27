@@ -500,12 +500,12 @@ console.log(saudar());</pre>
       </section>
       <section><h3>Acções no projecto</h3>
         <label class="ai-permission-row"><span><strong>Propor alterações nos ficheiros</strong><small>Mostra a opção de aplicar código sugerido, sempre após confirmação.</small></span><input type="checkbox" id="aiPermissionEditFiles" data-ai-permission="editFiles"></label>
-        <label class="ai-permission-row"><span><strong>Executar código no ambiente de pré-visualização</strong><small>Permissão reservada; a execução automática ainda não está activa nesta fase.</small></span><input type="checkbox" id="aiPermissionRunCode" data-ai-permission="runCode" disabled></label>
-        <label class="ai-permission-row"><span><strong>Consultar ligações de bases de dados</strong><small>Permite à IA consultar fornecedor, nome, endereço do serviço e estado. Nunca recebe chaves, palavras-passe ou connection strings.</small></span><input type="checkbox" id="aiPermissionDatabase" data-ai-permission="database"></label>
-        <label class="ai-permission-row"><span><strong>Preparar pedidos de Deploy</strong><small>Permite consultar serviços e histórico e abrir a área Deploy. A publicação exige sempre confirmação na plataforma.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy"></label>
+        <label class="ai-permission-row"><span><strong>Executar código na pré-visualização isolada</strong><small>Permite à IA propor a execução no iframe sandbox do editor. Tens de carregar em “Confirmar execução” antes de correr o código.</small></span><input type="checkbox" id="aiPermissionRunCode" data-ai-permission="runCode"></label>
+        <label class="ai-permission-row"><span><strong>Consultar ligações de bases de dados</strong><small>Permite consultar metadados deste projecto. Não permite SQL, leitura de tabelas, alteração de dados ou acesso a credenciais.</small></span><input type="checkbox" id="aiPermissionDatabase" data-ai-permission="database"></label>
+        <label class="ai-permission-row"><span><strong>Preparar pedidos de Deploy</strong><small>Permite consultar serviços ligados e propor um destino. O botão abre Deploy e preenche a selecção; tens de rever e clicar em “Publicar projecto”.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy"></label>
       </section>
     </div>
-    <div class="ai-permissions-safety"><strong>Protecção de dados</strong><p>A IA recebe apenas metadados permitidos, sem credenciais. Não pode alterar bases de dados nem publicar sozinha. Toda a publicação continua sujeita à confirmação na área Deploy, e a aplicação de código exige confirmação própria.</p></div>
+    <div class="ai-permissions-safety"><strong>Protecção de dados</strong><p>As permissões de execução, Bases de Dados e Deploy aplicam-se apenas ao projecto aberto. A IA não recebe credenciais nem pode alterar bases de dados. A execução e a publicação só acontecem depois de carregares no botão correspondente e confirmares.</p></div>
     <footer><button type="button" class="secondary" data-ai-reset-permissions>Restaurar padrões</button><button type="button" class="primary" data-ai-save-permissions>Guardar permissões</button></footer>
   </section>
 </div>
