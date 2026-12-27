@@ -52,3 +52,36 @@ A criação automática de projectos de bases de dados nos fornecedores e as ope
 - Presença dos oito fornecedores, dos controlos de importação, e dos IDs de permissões por âmbito.
 
 Os testes de sintaxe não substituem os testes funcionais com uma conta Firebase e credenciais reais de cada fornecedor.
+
+
+## Correcção adicional — Worker da IA e qualidade das respostas
+
+O endpoint de pré-visualização da Fase 8 estava publicado, mas a subdomínio `workers.dev` encontrava-se desactivada. Foi activada a subdomínio pública do Worker `luzacode-ai-fase8-preview`; a configuração foi novamente consultada e confirmou `enabled: true`. A aplicação já aponta para este Worker. Esta configuração era compatível com o erro de rede `Failed to fetch` apresentado pelo navegador.
+
+As instruções do modelo foram melhoradas para:
+- responder directamente à pergunta;
+- adequar o detalhe à complexidade do pedido;
+- evitar explicações laterais, repetições e suposições;
+- distinguir dados confirmados, propostas e pontos por testar;
+- declarar incerteza e pedir apenas informação indispensável;
+- não inventar resultados, integrações ou funcionalidades.
+
+A validação sintáctica do Worker foi repetida depois da alteração. A confirmação final da resposta real depende de um teste autenticado na pré-visualização.
+
+## Próxima implementação necessária — Plugins ao nível da conta
+
+O Centro de Plugins apresentado nesta fase ainda escolhe um projecto porque os endpoints actuais e as tabelas `project_database_connections` e `project_deploy_connections` associam cada credencial a `user_id + project_id + provider`. Portanto, a ligação actual não é uma ligação global de conta.
+
+Para passar ao comportamento pretendido, a próxima fase deve introduzir armazenamento e APIs de plugins por conta, separados das ligações por projecto. A interface deixa de pedir um projecto e cada cartão passa a apresentar **Conectar**, **Gerir ligação** ou **Desligar**. A ligação global deverá poder ser reutilizada para criar/associar recursos em novos projectos da conta sem expor credenciais ao modelo.
+
+Essa implementação precisa ainda de:
+1. credenciais de gestão adequadas para cada fornecedor (as credenciais de ligação actuais, como URL/chave pública Supabase ou connection string Neon, não dão por si só poder para criar projectos);
+2. testes reais de autenticação e permissões para os oito fornecedores;
+3. operações de criação de projectos/recursos, com selecção de organização, região, plano e configurações próprias de cada fornecedor;
+4. associação do recurso criado ao projecto LUZACODE, guardando apenas metadados visíveis para a IA e mantendo segredos cifrados no servidor;
+5. operações de base de dados com limites, controlo de permissões, confirmação para alterações e histórico/auditoria;
+6. Deploy a partir dos ficheiros do repositório interno, com ambientes preview/production separados e confirmação explícita;
+7. tratamento específico do Render, que requer um repositório Git externo ou uma origem que o Render consiga alcançar; o repositório interno actual do LUZACODE não é, por si só, uma origem Git hospedada;
+8. testes de ponta a ponta por fornecedor, incluindo criação, falhas, revogação de tokens, desconexão e reutilização em outro projecto.
+
+Não basta retirar o selector do HTML: fazê-lo sem estes endpoints criaria botões de conexão sem uma ligação global real. A alteração visual account-wide só deve ser publicada juntamente com o backend correspondente.
