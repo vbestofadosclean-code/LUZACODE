@@ -2657,8 +2657,17 @@ function isNameTaken(name,parentId,type,ignoreId=null){
 
 function getFileIcon(file){
   const ext=getFileExtension(file.name);
-  const icons={html:"◈",css:"#",js:"JS",mjs:"JS",cjs:"JS",jsx:"JS",ts:"TS",tsx:"TS",json:"{}",py:"PY",md:"M"};
-  return icons[ext]||"•";
+  const icons={
+    html:["code","</>"],htm:["code","</>"],css:["palette","#"],
+    js:["file-code","JS"],mjs:["file-code","JS"],cjs:["file-code","JS"],jsx:["file-code","JS"],
+    ts:["file-code","TS"],tsx:["file-code","TS"],json:["braces","{}"],py:["file-code","PY"],
+    md:["file-text","M"],markdown:["file-text","M"],txt:["file-text","T"],csv:["table","CSV"],
+    sql:["database","SQL"],svg:["image","SVG"],png:["image","IMG"],jpg:["image","IMG"],jpeg:["image","IMG"],
+    webp:["image","IMG"],gif:["image","IMG"],mp3:["audio-lines","♫"],wav:["audio-lines","♫"],
+    mp4:["video","▶"],webm:["video","▶"],pdf:["file-text","PDF"]
+  };
+  const item=icons[ext]||["file","•"];
+  return '<i data-lucide="'+item[0]+'" aria-hidden="true">'+item[1]+'</i>';
 }
 
 function renderFileTree(){
@@ -2672,11 +2681,11 @@ function renderFileTree(){
     folders.forEach(folder=>{
       const expanded=expandedFolderIds.has(String(folder.id));
       const folderId=escapeHtml(folder.id);
-      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${expanded?"⌄":"›"}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">↑</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">×</span></span></button>`;
+      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon"><i data-lucide="${expanded?"folder-open":"folder"}" aria-hidden="true">▰</i></span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}"><i data-lucide="upload" aria-hidden="true">↑</i></span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}"><i data-lucide="pencil" aria-hidden="true">✎</i></span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}"><i data-lucide="trash-2" aria-hidden="true">×</i></span></span></button>`;
       if(expanded) html+=renderLevel(folder.id,depth+1);
     });
     files.forEach(file=>{
-      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}">⧉</span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}">×</span></span></button>`;
+      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}"><i data-lucide="copy" aria-hidden="true">⧉</i></span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}"><i data-lucide="pencil" aria-hidden="true">✎</i></span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}"><i data-lucide="trash-2" aria-hidden="true">×</i></span></span></button>`;
     });
     return html;
   };
@@ -5183,7 +5192,7 @@ projectCard=function(project){
       <p>${project.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} · ${fileCount} ficheiros · ${formatDate(project.updated)}</p>
     </div>
     <div class="project-actions">
-      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">↗</span><span class="project-action-label">Abrir</span></button>
+      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon"><i data-lucide="external-link" aria-hidden="true">↗</i></span><span class="project-action-label">Abrir</span></button>
       <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">↓</span><span class="project-action-label">Baixar</span></button>
       <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${project.favorite?"★":"☆"}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
       <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">×</span><span class="project-action-label">Apagar</span></button>
@@ -7470,7 +7479,7 @@ function aiRenderHistory(scope){
   if(!items.length){target.innerHTML='<div class="ai-history-empty">As suas conversas vão aparecer aqui.</div>';return;}
   target.innerHTML=items.map(item=>{
     const active=String(item.id)===activeId,when=item.updatedAt?new Date(item.updatedAt).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"}):"";
-    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">✦</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
+    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol"><i data-lucide="message-square" aria-hidden="true">✦</i></span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
   }).join("");
 }
 function aiRenderProjectChips(){
@@ -7492,7 +7501,7 @@ function aiFormatBytes(size){const n=Number(size)||0;if(n<1024)return n+" B";if(
 function aiRenderPending(scope){
   const target=$(scope==="project"?"#projectAiAttachmentTray":"#aiAttachmentTray");if(!target)return;
   target.innerHTML=(aiPending[scope]||[]).map(item=>{
-    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">▤</span>';
+    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon"><i data-lucide="file-text" aria-hidden="true">▤</i></span>';
     return '<div class="ai-attachment-item">'+thumb+'<span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(aiFormatBytes(item.size))+'</small></span><button type="button" data-ai-remove-attachment="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-label="Remover anexo">×</button></div>';
   }).join("");
 }
@@ -7790,3 +7799,22 @@ projectDeployRender=function(){
   const history=$("[data-deploy-history-panel]");if(history)history.hidden=!connected||projectDeployHistory.length===0;
 };
 
+
+
+// Iconografia partilhada do LUZACODE. O pacote é fixado no HTML; o fallback textual
+// continua disponível se a rede/CDN não estiver acessível.
+function luzacodeRefreshIcons(){
+  if(!window.lucide||typeof window.lucide.createIcons!=="function")return;
+  try{window.lucide.createIcons({attrs:{class:"luzacode-icon","stroke-width":1.9}});}catch(_){}
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",luzacodeRefreshIcons,{once:true});
+else luzacodeRefreshIcons();
+if(typeof MutationObserver!=="undefined"&&document.body){
+  const luzacodeIconObserver=new MutationObserver(records=>{
+    const needsRefresh=records.some(record=>Array.from(record.addedNodes||[]).some(node=>
+      node.nodeType===1&&(node.matches?.("[data-lucide]")||node.querySelector?.("[data-lucide]"))
+    ));
+    if(needsRefresh)luzacodeRefreshIcons();
+  });
+  luzacodeIconObserver.observe(document.body,{childList:true,subtree:true});
+}
