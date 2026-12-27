@@ -7624,7 +7624,7 @@ async function aiApplyCodeBlock(messageId,index){
   if(hinted)target=(activeRepositoryDetail.files||[]).find(file=>projectNodePath(editorProject||{},file)===hinted||String(file.name)===hinted);
   if(!target)target=(activeRepositoryDetail.files||[]).find(file=>String(file.id)===String(activeFileId));
   if(!target){toast("Abra no editor o ficheiro que pretende actualizar e volte a tentar.");return;}
-  if(!confirm("Substituir todo o conteúdo de \\""+target.name+"\\" pelo código sugerido? A alteração será guardada no repositório."))return;
+  if(!confirm('Substituir todo o conteúdo de "'+target.name+'" pelo código sugerido? A alteração será guardada no repositório.'))return;
   target.content=code;
   try{
     await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName||activeRepositoryBranch,activeRepositoryDetail.files,activeRepositoryDetail.folders);
