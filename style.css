@@ -1699,3 +1699,30 @@ body.dark .ai-permissions-safety{background:#27234a}
 .ai-code-head button .luzacode-icon,.ai-apply-code .luzacode-icon{width:13px;height:13px}
 .ai-message-attachments .luzacode-icon{width:13px;height:13px}
 .dark .ai-action-card{background:#101621;border-color:var(--border)}
+
+/* Fase 7 — alinhamento da iconografia nos módulos avançados */
+.luzacode-icon{stroke-linecap:round;stroke-linejoin:round}
+.project-icon .luzacode-icon{width:25px;height:25px}
+.project-action-icon .luzacode-icon{width:15px;height:15px}
+.repository-avatar .luzacode-icon,.repository-detail-avatar .luzacode-icon{width:20px;height:20px}
+.repository-detail-avatar .luzacode-icon{width:22px;height:22px}
+.repository-list-meta .luzacode-icon{width:11px;height:11px;vertical-align:-.12em}
+.repository-list-star .luzacode-icon,.repository-star-button .luzacode-icon{width:16px;height:16px}
+.repository-empty-icon .luzacode-icon{width:33px;height:33px}
+.repository-title-line .luzacode-icon{width:12px;height:12px;vertical-align:-.1em}
+.repository-branch-picker .luzacode-icon{width:14px;height:14px}
+.repository-detail-actions button .luzacode-icon,.repository-detail-tab .luzacode-icon{width:14px;height:14px;vertical-align:-.2em}
+.repository-file-table-head,.repository-file-row{
+  grid-template-columns:22px minmax(0,1fr) 90px 115px;
+}
+.repository-file-icon{display:grid;place-items:center;width:18px;height:18px;color:var(--muted)}
+.repository-file-icon .luzacode-icon{width:15px;height:15px}
+.repository-file-actions button .luzacode-icon{width:14px;height:14px}
+.achievement-icon .luzacode-icon{width:25px;height:25px;vertical-align:middle}
+.difficulty-guide .luzacode-icon{width:14px;height:14px;vertical-align:-.2em;margin-right:4px}
+.repository-file-table-head>span:first-child{font-size:0}
+@media(max-width:700px){
+  .repository-file-table-head,.repository-file-row{grid-template-columns:18px minmax(0,1fr) 54px 92px;gap:5px;padding:8px 7px}
+  .repository-file-actions{gap:3px}
+  .repository-file-actions button{width:26px;height:26px}
+}
