@@ -5747,6 +5747,13 @@ $("#repositoryCreateForm")?.addEventListener("submit",async event=>{
   finally{submit.disabled=false;submit.textContent="Criar repositório";}
 });
 
+async function repoPrepareDetailMutation(){
+  if(activeRepositoryId&&editorDirty){
+    if(!confirm("Existem alterações por guardar no editor. Guardar antes de alterar os ficheiros do repositório?"))return false;
+    await saveActiveRepositoryWorktree();
+  }
+  return true;
+}
 async function repoSaveWorkingTree(repoId,branchName,files,folders){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
   if(!repo)return false;
@@ -5943,7 +5950,7 @@ async function repoSwitchBranch(name){
 }
 async function repoRestoreCommit(commitId){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
-  if(!repo||!activeRepositoryDetail)return;
+  if(!repo||!activeRepositoryDetail||!await repoPrepareDetailMutation())return;
   if(!confirm("Restaurar os ficheiros desta versão na branch actual? Será criado um novo commit; o histórico existente não será apagado."))return;
   let snapshot=readAccountJSON("luzacode_repository_commit_"+repo.id+"_"+commitId,currentUser?.uid||"guest",null);
   if(!snapshot&&currentUser?.uid&&firestoreDb){
@@ -5985,8 +5992,8 @@ function repoDownloadZip(){
     toast("ZIP do repositório preparado.");
   }catch(error){toast(error.message||"Não foi possível exportar o repositório.");}
 }
-function repoCreateFile(){
-  if(!activeRepositoryDetail)return;
+async function repoCreateFile(){
+  if(!activeRepositoryDetail||!await repoPrepareDetailMutation())return;
   let name=prompt("Nome do novo ficheiro:","index.html");
   if(name===null)return;
   name=cleanNodeName(name);
@@ -6005,8 +6012,8 @@ function repoCreateFile(){
   repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
   renderRepositoryDetail();toast("Ficheiro criado. Faça commit para guardar esta versão.");
 }
-function repoCreateFolder(){
-  if(!activeRepositoryDetail)return;
+async function repoCreateFolder(){
+  if(!activeRepositoryDetail||!await repoPrepareDetailMutation())return;
   let name=prompt("Nome da nova pasta:","src");
   if(name===null)return;
   name=cleanNodeName(name);
@@ -6016,8 +6023,9 @@ function repoCreateFolder(){
   repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
   renderRepositoryDetail();toast("Pasta criada. Faça commit para guardar esta versão.");
 }
-function repoFileAction(action,id){
+async function repoFileAction(action,id){
   if(!activeRepositoryDetail)return;
+  if(action!=="open"&&!await repoPrepareDetailMutation())return;
   const file=activeRepositoryDetail.files.find(item=>String(item.id)===String(id));
   if(!file)return;
   if(action==="open"){
@@ -6040,8 +6048,8 @@ function repoFileAction(action,id){
   }
   toast("Alteração preparada. Crie um commit para guardar a nova versão.");
 }
-function repoFolderAction(action,id){
-  if(action!=="rename-folder"||!activeRepositoryDetail)return;
+async function repoFolderAction(action,id){
+  if(action!=="rename-folder"||!activeRepositoryDetail||!await repoPrepareDetailMutation())return;
   const folder=activeRepositoryDetail.folders.find(item=>String(item.id)===String(id));
   if(!folder)return;
   const name=prompt("Novo nome da pasta:",folder.name);
@@ -6064,9 +6072,10 @@ async function repoSaveSettings(event){
   catch(error){repo.syncState="local";toast("Definições guardadas localmente; sincronização pendente.");}
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();toast("Definições do repositório actualizadas.");
 }
-function repoArchiveToggle(){
+async function repoArchiveToggle(){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
   if(!repo)return;
+  if(!await repoPrepareDetailMutation())return;
   repo.archived=!repo.archived;repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
   if(currentUser?.uid&&firestoreDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
@@ -6089,6 +6098,11 @@ function repoStarToggle(){
 async function repoSelect(id){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(id));
   if(!repo)return;
+  if(editorDirty){
+    if(!confirm("Existem alterações por guardar no editor. Guardar antes de abrir outro repositório?"))return;
+    const saved=await saveProject();
+    if(!saved&&editorDirty)return;
+  }
   activeRepositoryId=repo.id;activeRepositoryBranch=repo.currentBranch||repo.defaultBranch||"main";
   const token=++repositoryLoadToken;
   activeRepositoryDetail=null;
