@@ -59,11 +59,12 @@ Nenhum token ou credencial é enviado ao modelo. As acções continuam a ser exe
 
 ## 3. Iconografia
 
-A interface passa a utilizar um sistema coerente de ícones SVG baseado em Lucide, com a biblioteca fixada numa versão específica através do CDN.
+A interface passa a utilizar um sistema coerente de ícones SVG baseado em Lucide 0.468.0, com a biblioteca fixada numa versão específica através do CDN.
 
-- Os ícones da pesquisa, perfil, definições, editor, gestão de ficheiros, anexos e chat passam a utilizar o mesmo estilo de traço e alinhamento.
+- Os ícones da pesquisa, perfil, definições, editor, cartões de projecto, aprendizagem, conquistas, repositórios, gestão de ficheiros, anexos e chat passam a utilizar o mesmo estilo de traço e alinhamento.
 - Os ícones criados dinamicamente na árvore de ficheiros, no histórico da IA e nos cartões de acção são actualizados automaticamente.
 - Os ícones SVG personalizados da navegação, que já eram adequados, são preservados.
+- Uma rotina comum actualiza também os elementos dinâmicos sempre que o conteúdo da interface é redesenhado.
 - Os símbolos próprios dos fornecedores (por exemplo, marcas de serviços de Deploy e bases de dados) são mantidos como identificadores de marca.
 - O conteúdo alternativo textual permanece no HTML para que os controlos não fiquem sem símbolo caso a biblioteca externa não carregue.
 
@@ -103,4 +104,4 @@ Não foi realizado um teste autenticado com uma sessão real do utilizador duran
 
 ## Estado desta fase
 
-**Implementada em branch de desenvolvimento para revisão.** Não foi feito merge para `main`, não houve Deploy para produção e não houve migração para Supabase.
+**Implementada em branch de desenvolvimento para revisão.** O Worker `luzacode-ai-preview` recebeu a versão da Fase 7, preservando a binding `AI`. O Pages ainda não criou uma publicação desta branch, por isso a validação visual no navegador continua pendente. Não foi feito merge para `main`, não houve Deploy para produção e não houve migração para Supabase.
