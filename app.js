@@ -5504,6 +5504,13 @@ async function repoSyncPendingCommits(repo,uid){
         repoWriteSnapshotCollection(commitRef.collection("files"),files),
         repoWriteSnapshotCollection(commitRef.collection("folders"),folders)
       ]);
+      const branchMeta=(repo.branches||[]).find(item=>item.name===commit.branch);
+      if(branchMeta){
+        await repoRef.collection("branches").doc(branchMeta.id).set({
+          id:branchMeta.id,name:branchMeta.name,head_commit_id:branchMeta.headCommitId||"",
+          created_at:branchMeta.createdAt||repo.createdAt,updated_at:branchMeta.updatedAt||repo.updatedAt
+        },{merge:true});
+      }
       updateProjectIdList(base,commitId,false,uid);
     }catch(error){
       allSynced=false;
