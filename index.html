@@ -117,7 +117,8 @@ console.log(saudar());</pre>
     <div class="editor-actions">
       <input id="projectName" class="project-name" placeholder="Nome do projeto" value="Meu projeto">
       <select id="language"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
-      <button class="secondary" id="saveBtn">Salvar</button>
+      <button class="secondary" id="saveBtn">Guardar</button>
+      <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden>✓ Commit</button>
       <button class="primary" id="runBtn">▶ Executar</button>
     </div>
   </div>
@@ -179,21 +180,69 @@ console.log(saudar());</pre>
 
 <section id="projects" class="page">
   <div class="page-head">
-    <div><span class="eyebrow">PROJETOS</span><h1>Meus projetos</h1><p>Crie, organize, edite e baixe os seus projetos.</p></div>
-    <button class="primary" id="newProjectFromPage">+ Criar projeto</button>
+    <div><span class="eyebrow">ESPAÇO DE TRABALHO</span><h1>Projectos e repositórios</h1><p>Organize os seus projectos e acompanhe a evolução do código.</p></div>
+    <button class="primary" id="newProjectFromPage">+ Novo projecto</button>
   </div>
-  <div class="projects-tools">
-    <label class="projects-search" for="projectsSearch"><span aria-hidden="true">⌕</span><input id="projectsSearch" type="search" placeholder="Pesquisar projectos..." autocomplete="off"></label>
-    <label class="projects-filter-label" for="projectsFilter"><span class="sr-only">Filtrar projectos</span>
-      <select id="projectsFilter" aria-label="Filtrar projectos"><option value="all">Todos</option><option value="recent">Recentes</option><option value="favorites">Favoritos</option></select>
-    </label>
-    <span id="projectsCount" class="projects-count" aria-live="polite">0 projectos</span>
+  <div class="workspace-tabs" role="tablist" aria-label="Escolher área de trabalho">
+    <button class="workspace-tab active" id="projectsWorkspaceTab" data-workspace-view="projects" role="tab" aria-selected="true" aria-controls="projectsWorkspace" type="button"><span aria-hidden="true">▣</span> Projectos</button>
+    <button class="workspace-tab" id="repositoriesWorkspaceTab" data-workspace-view="repositories" role="tab" aria-selected="false" aria-controls="repositoriesWorkspace" type="button"><span aria-hidden="true">⌘</span> Repositórios <span class="workspace-tab-count" id="repositoriesTabCount">0</span></button>
   </div>
-  <div class="project-help">
-    <strong>Fluxo simples:</strong>
-    <span>Crie → Edite → Execute → Guarde → Exporte quando precisar.</span>
+  <div id="projectsWorkspace" class="workspace-tab-panel" role="tabpanel" aria-labelledby="projectsWorkspaceTab">
+    <div class="projects-tools">
+      <label class="projects-search" for="projectsSearch"><span aria-hidden="true">⌕</span><input id="projectsSearch" type="search" placeholder="Pesquisar projectos..." autocomplete="off"></label>
+      <label class="projects-filter-label" for="projectsFilter"><span class="sr-only">Filtrar projectos</span>
+        <select id="projectsFilter" aria-label="Filtrar projectos"><option value="all">Todos</option><option value="recent">Recentes</option><option value="favorites">Favoritos</option></select>
+      </label>
+      <span id="projectsCount" class="projects-count" aria-live="polite">0 projectos</span>
+    </div>
+    <div class="project-help">
+      <strong>Fluxo simples:</strong>
+      <span>Crie → Edite → Execute → Guarde → Exporte quando precisar.</span>
+    </div>
+    <div id="projectsGrid" class="project-grid"></div>
   </div>
-  <div id="projectsGrid" class="project-grid"></div>
+  <div id="repositoriesWorkspace" class="workspace-tab-panel" role="tabpanel" aria-labelledby="repositoriesWorkspaceTab" hidden>
+    <div class="repository-workspace-head">
+      <div><span class="eyebrow">CONTROLO DE VERSÕES</span><h2>Os meus repositórios</h2><p>Guarde o código, organize branches e acompanhe cada alteração.</p></div>
+      <button class="primary" id="createRepositoryBtn" type="button">＋ Novo repositório</button>
+    </div>
+    <div class="repository-tools">
+      <label class="repository-search" for="repositorySearch"><span aria-hidden="true">⌕</span><input id="repositorySearch" type="search" placeholder="Pesquisar repositórios..." autocomplete="off"></label>
+      <select id="repositoryFilter" aria-label="Filtrar repositórios"><option value="active">Activos</option><option value="starred">Favoritos</option><option value="archived">Arquivados</option><option value="all">Todos</option></select>
+      <span id="repositorySyncStatus" class="repository-sync-status" aria-live="polite">Armazenamento da conta</span>
+    </div>
+    <div class="repository-layout" id="repositoryLayout">
+      <aside class="repository-list-panel">
+        <div class="repository-list-heading"><strong>Repositórios</strong><span id="repositoryCount">0</span></div>
+        <div id="repositoryList" class="repository-list"></div>
+      </aside>
+      <section id="repositoryDetail" class="repository-detail" aria-live="polite">
+        <div class="repository-empty-state">
+          <div class="repository-empty-icon">⌘</div><h3>O seu espaço de repositórios</h3>
+          <p>Crie o primeiro repositório ou transforme um projecto guardado num repositório com controlo de versões.</p>
+          <button class="primary" type="button" data-create-repository>＋ Criar repositório</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="repositoryCreateModal" class="modal repository-modal" hidden>
+    <form class="modal-box repository-create-box" id="repositoryCreateForm" role="dialog" aria-modal="true" aria-labelledby="repositoryCreateTitle">
+      <button class="modal-close" id="repositoryCreateClose" type="button" aria-label="Fechar">×</button>
+      <span class="eyebrow">NOVO REPOSITÓRIO</span>
+      <h2 id="repositoryCreateTitle">Criar repositório</h2>
+      <p>Crie um espaço próprio para guardar ficheiros e acompanhar versões do seu código.</p>
+      <label for="repositoryName">Nome do repositório</label>
+      <input id="repositoryName" name="name" maxlength="60" required placeholder="ex.: meu-primeiro-site">
+      <small class="repository-slug-preview" id="repositorySlugPreview">nome-do-repositorio</small>
+      <label for="repositoryDescription">Descrição <span>(opcional)</span></label>
+      <textarea id="repositoryDescription" name="description" rows="3" maxlength="240" placeholder="Explique brevemente o objectivo deste repositório."></textarea>
+      <label for="repositorySourceProject">Começar a partir de</label>
+      <select id="repositorySourceProject" name="sourceProject"><option value="">Repositório vazio com README</option></select>
+      <div class="repository-visibility-note"><span aria-hidden="true">▣</span><span><strong>Privado</strong><small>Só fica disponível na sua conta LUZACODE nesta versão.</small></span></div>
+      <div class="repository-form-actions"><button class="secondary" id="repositoryCreateCancel" type="button">Cancelar</button><button class="primary" id="repositoryCreateSubmit" type="submit">Criar repositório</button></div>
+      <p class="repository-form-error" id="repositoryCreateError" role="alert"></p>
+    </form>
+  </div>
 </section>
 
 <section id="favorites" class="page">
