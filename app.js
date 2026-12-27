@@ -7381,7 +7381,7 @@ const LUZACODE_AI_API="https://luzacode-ai-preview.vbestofadosclean.workers.dev"
 const AI_CHAT_STORE="luzacode_ai_conversations_v1";
 const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
 let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[]},aiSending=false,aiPermissionEditingScope="global";
-function aiDefaultPermissions(){return {projectList:true,readFiles:false,attachments:true,editFiles:false,runCode:false,database:false,deploy:false};}
+function aiDefaultPermissions(){return {projectList:true,allProjects:false,readFiles:false,attachments:true,editFiles:false,runCode:false,database:false,deploy:false};}
 function aiScopeKey(scope){return scope==="project"?"project:"+String(activeProjectWorkspaceId||"none"):"global";}
 function aiLoadAccountState(){
   const uid=String(activeAccountId()||"");
@@ -7396,8 +7396,10 @@ function aiLoadAccountState(){
 function aiSaveState(){if(!activeAccountId())return false;writeAccountJSON(AI_CHAT_STORE,aiConversations);writeAccountJSON(AI_PERMISSION_STORE,aiPermissionStore);writeAccountJSON("luzacode_ai_active_v1",aiActiveByScope);return true;}
 function aiGetPermissions(scope){
   aiLoadAccountState();const defaults=aiDefaultPermissions();
-  if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false};
-  return {...defaults,...(aiPermissionStore.global||{})};
+  if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false,allProjects:false,database:false,deploy:false,runCode:false};
+  const permissions={...defaults,...(aiPermissionStore.global||{})};
+  if(permissions.allProjects){permissions.projectList=true;permissions.readFiles=true;}
+  return permissions;
 }
 function aiEnsureConversation(scope){
   const key=aiScopeKey(scope),id=String(aiActiveByScope[key]||"");
@@ -7509,26 +7511,60 @@ function aiOpenProjectPicker(){
   list.innerHTML=projects.map(project=>'<label class="ai-project-picker-item"><input type="checkbox" value="'+escapeHtml(project.id)+'" '+(selected.has(String(project.id))?"checked":"")+'><span><strong>'+escapeHtml(project.name||"Projecto sem nome")+'</strong><small>'+escapeHtml(project.description||"Sem descrição")+'</small></span></label>').join("");
   modal.hidden=false;
 }
-function aiBuildProjectContext(scope,permissions,conversation){
+function aiSafeProjectFilePath(value){
+  const path=String(value||"").replace(/\\/g,"/");
+  return !!path&&!path.startsWith("/")&&!path.split("/").includes("..")&&!/(^|\\/)(?:\\.env(?:$|\\.)|\\.git|node_modules|credentials?|secrets?)(\\/|$)/i.test(path);
+}
+async function aiLoadProjectFiles(project,limit=80){
+  const id=String(project?.id||"");if(!id)return {branch:"main",files:[],truncated:false};
+  const repo=projectRepositoryByProject(id),uid=currentUser?.uid||activeAccountId(),branch=String(repo?.currentBranch||repo?.defaultBranch||"main");
+  if(repo&&uid&&firestoreDb&&!repoIsPending(repo.id,uid)){
+    try{
+      const branchRef=repoFirestoreRef(uid,repo.id).collection("branches").doc(repoBranchId(branch));
+      const [fileSnap,folderSnap]=await Promise.all([branchRef.collection("files").limit(limit).get(),branchRef.collection("folders").limit(250).get()]);
+      const files=[],folders=[];fileSnap.forEach(doc=>files.push({...doc.data(),id:doc.id}));folderSnap.forEach(doc=>folders.push({...doc.data(),id:doc.id}));
+      return {branch:branch,files:files.filter(file=>aiSafeProjectFilePath(projectNodePath({folders},file))).map(file=>({path:projectNodePath({folders},file),content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)})),truncated:fileSnap.size>=limit};
+    }catch(error){console.warn("A IA não conseguiu ler a árvore remota do projecto; usará a cópia local.",error);}
+  }
+  const cached=repo?repoReadDetailLocal(repo.id,branch):null,files=cached?.files||project.files||[],folders=cached?.folders||project.folders||[];
+  return {branch:branch,files:files.slice(0,limit).map(file=>({path:projectNodePath({folders},file),content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)})).filter(file=>aiSafeProjectFilePath(file.path)),truncated:files.length>limit};
+}
+async function aiBuildProjectContext(scope,permissions,conversation){
   const selected=[];
   if(scope==="project"){
     const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
-    if(project){const files=permissions.readFiles&&activeRepositoryDetail?activeRepositoryDetail.files:[];
-      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:String(activeRepositoryDetail?.branchName||activeRepositoryBranch||"main"),files:(files||[]).slice(0,50).map(file=>({path:projectNodePath(editorProject||project,file),content:String(file.content||"").slice(0,10000)}))});
+    if(project){
+      const tree=permissions.readFiles?await aiLoadProjectFiles(project,100):{branch:"main",files:[],truncated:false};
+      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:String(activeRepositoryDetail?.branchName||tree.branch||"main"),files:tree.files,filesTruncated:tree.truncated});
     }
   }else{
-    const ids=Array.isArray(conversation.projectIds)?conversation.projectIds.map(String):[],candidates=permissions.projectList?projects.slice(0,30):[];
-    const idSet=new Set([...ids,...candidates.map(project=>String(project.id))]);
-    for(const id of idSet){
-      const project=projects.find(item=>String(item.id)===id);if(!project)continue;let files=[];
-      if(permissions.readFiles&&ids.includes(id)){const repo=projectRepositoryByProject(id),cached=repo?repoReadDetailLocal(repo.id,repo.currentBranch||repo.defaultBranch||"main"):null;files=cached?.files||project.files||[];}
-      selected.push({id:id,name:project.name||"",description:project.description||"",branch:"",files:(files||[]).slice(0,35).map(file=>({path:file.name||"ficheiro",content:String(file.content||"").slice(0,8000)}))});
+    let targets=[];
+    if(permissions.allProjects)targets=projects.slice(0,100);
+    else{
+      const ids=Array.isArray(conversation.projectIds)?conversation.projectIds.map(String):[];
+      const candidates=permissions.projectList?projects.slice(0,30):[];
+      const idSet=new Set([...ids,...candidates.map(project=>String(project.id))]);
+      targets=[...idSet].map(id=>projects.find(project=>String(project.id)===id)).filter(Boolean);
+    }
+    let remainingChars=1800000;
+    for(const project of targets){
+      let files=[],branch="";
+      const shouldRead=permissions.readFiles&&(permissions.allProjects||(conversation.projectIds||[]).map(String).includes(String(project.id)));
+      if(shouldRead&&remainingChars>0){
+        const tree=await aiLoadProjectFiles(project,80);branch=tree.branch;
+        files=tree.files.map(file=>{
+          if(remainingChars<=0)return null;
+          const content=String(file.content||"").slice(0,Math.min(12000,remainingChars));remainingChars-=content.length;
+          return {...file,content};
+        }).filter(Boolean);
+      }
+      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:branch,files:files,filesTruncated:remainingChars<=0});
     }
   }
   return selected;
 }
-function aiMakePayload(scope,conversation,prompt,pendingAttachments){
-  const permissions=aiGetPermissions(scope),contextProjects=aiBuildProjectContext(scope,permissions,conversation);
+async function aiMakePayload(scope,conversation,prompt,pendingAttachments){
+  const permissions=aiGetPermissions(scope),contextProjects=await aiBuildProjectContext(scope,permissions,conversation);
   const attachments=(pendingAttachments||[]).map(item=>({name:item.name,mime:item.mime,type:item.type,content:item.content||"",dataUrl:item.dataUrl||""}));
   const recent=(conversation.messages||[]).filter(item=>!item.pending).slice(0,-1).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
   return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
@@ -7544,7 +7580,7 @@ async function aiSendMessage(scope){
   aiSending=true;aiUpdateComposer(scope);if(send)send.textContent="…";
   const pendingId=createNodeId("ai_message");conversation.messages.push({id:pendingId,role:"assistant",content:"A analisar o pedido…",createdAt:new Date().toISOString(),pending:true});aiRenderScope(scope);
   try{
-    const token=await currentUser.getIdToken(),payload=aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
+    const token=await currentUser.getIdToken(),payload=await aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
     const response=await fetch(LUZACODE_AI_API+"/api/chat",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
     const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||""};
@@ -7597,19 +7633,29 @@ function aiOpenPermissions(scope){
   $("#aiPermissionsScopeLabel").textContent=scope==="project"?"Projecto · "+(project?.name||"Projecto actual"):"Modo geral";
   $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
   const perms=aiGetPermissions(scope);
-  Object.entries({projectList:"aiPermissionProjectList",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=["runCode","database","deploy"].includes(key)||(scope==="project"&&key==="projectList")||(scope==="global"&&key==="editFiles");}
+  Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
+    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles");}
   });
   $("#aiPermissionsModal").hidden=false;
 }
 function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope;
   if(scope==="project"){
-    const id=String(activeProjectWorkspaceId||"");if(reset)delete aiPermissionStore.projects[id];
-    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,database:false,deploy:false,runCode:false};
+    const id=String(activeProjectWorkspaceId||"");
+    if(reset)delete aiPermissionStore.projects[id];
+    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,allProjects:false,database:false,deploy:false,runCode:false};
   }else{
     if(reset)aiPermissionStore.global=null;
-    else aiPermissionStore.global={projectList:!!$("#aiPermissionProjectList")?.checked,readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,database:false,deploy:false,runCode:false};
+    else aiPermissionStore.global={
+      projectList:!!$("#aiPermissionProjectList")?.checked,
+      allProjects:!!$("#aiPermissionAllProjects")?.checked,
+      readFiles:!!$("#aiPermissionReadFiles")?.checked||!!$("#aiPermissionAllProjects")?.checked,
+      attachments:!!$("#aiPermissionAttachments")?.checked,
+      editFiles:false,
+      database:!!$("#aiPermissionDatabase")?.checked,
+      deploy:!!$("#aiPermissionDeploy")?.checked,
+      runCode:false
+    };
   }
   aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
 }
