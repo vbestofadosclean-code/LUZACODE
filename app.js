@@ -4706,7 +4706,7 @@ function renderShortcutManual(){
   const rows=shortcuts.map(([key,action,description])=>`<tr><td><kbd class="shortcut-key">${escapeHtml(key)}</kbd></td><td><strong>${escapeHtml(action)}</strong></td><td>${escapeHtml(description)}</td></tr>`).join("");
   $("#manualContent").innerHTML=`
     <div class="manual-intro">
-      <div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">⛶ <span>Expandir</span></button></div>
+      <div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">${luzaIcon("maximize",15)} <span>Expandir</span></button></div>
       <span class="language-badge">GUIA DA V1</span>
       <h2>Manual de atalhos do LUZACODE</h2>
       <p>Este manual explica os atalhos de teclado disponíveis na Versão 1 e mostra quando cada um deve ser utilizado.</p>
