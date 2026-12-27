@@ -279,7 +279,7 @@ async function handleChat(request,env,cors){
   // O Worker recebe apenas o contexto que o utilizador autorizou no navegador; não lê documentos Firestore.
   // A autenticação Firebase continua obrigatória. Os IDs são apenas referências de contexto e não dão acesso a dados de terceiros.
   const projects=cleanProjects(body.projects,scope,projectId,permissions);
-  const uniqueIds=[...new Set((scope==="project"?[projectId]:projects.map(item=>item.id)).filter(Boolean))].slice(0,15);
+  const uniqueIds=[...new Set((scope==="project"?[projectId]:projects.map(item=>item.id)).filter(Boolean))].slice(0,100);
   for(const id of uniqueIds)validateProjectReference(id);
   const safeProjects=projects.filter(item=>uniqueIds.includes(item.id));
   if(scope==="project")for(let i=safeProjects.length-1;i>=0;i--)if(safeProjects[i].id!==projectId)safeProjects.splice(i,1);
