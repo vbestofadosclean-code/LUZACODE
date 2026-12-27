@@ -5763,7 +5763,7 @@ $("#repositoryCreateForm")?.addEventListener("submit",async event=>{
 });
 
 async function repoPrepareDetailMutation(){
-  if(activeRepositoryId&&editorDirty){
+  if(repositoryEditorLoaded&&activeRepositoryId&&editorDirty){
     if(!confirm("Existem alterações por guardar no editor. Guardar antes de alterar os ficheiros do repositório?"))return false;
     await saveActiveRepositoryWorktree();
   }
@@ -5857,7 +5857,7 @@ $("#saveBtn")?.addEventListener("click",()=>{void saveProject();});
 async function repoCreateCommit(message){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
   if(!repo||!activeRepositoryDetail)return false;
-  if(activeRepositoryId===repo.id&&editorDirty)await saveActiveRepositoryWorktree();
+  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&editorDirty)await saveActiveRepositoryWorktree();
   const cleanMessage=String(message||"").trim();
   if(!cleanMessage){toast("Escreva uma mensagem para identificar este commit.");return false;}
   const branchName=activeRepositoryDetail.branchName||activeRepositoryBranch||"main";
