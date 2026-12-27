@@ -754,7 +754,528 @@ async function retestProvider(env, uid, projectId, provider) {
   }
 }
 
+
+// =========================================================
+// FASE 5 — Integrações e publicação de projectos
+// Tokens dos serviços cifrados no D1; nunca são devolvidos ao cliente.
+// =========================================================
+const deployProviderNames={cloudflare:"Cloudflare Pages",netlify:"Netlify",vercel:"Vercel",render:"Render"};
+const deployProviderHosts={cloudflare:"api.cloudflare.com",netlify:"api.netlify.com",vercel:"api.vercel.com",render:"api.render.com"};
+
+function deploySlug(value){
+  return String(value||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9._-]+/g,"-").replace(/^[._-]+|[._-]+$/g,"").replace(/-{2,}/g,"-").slice(0,80);
+}
+
+function deployValidateTarget(provider,credentials){
+  const c=credentials||{};
+  if(provider==="cloudflare"){
+    const accountId=String(c.accountId||"").trim();
+    const projectName=deploySlug(c.projectName);
+    const token=String(c.apiToken||"").trim();
+    if(!/^[a-f0-9]{32}$/i.test(accountId))throw new Error("O Account ID do Cloudflare deve ter 32 caracteres hexadecimais.");
+    if(!projectName||!/^[a-z0-9][a-z0-9-]*$/.test(projectName))throw new Error("Introduza um nome válido para o projecto Cloudflare Pages.");
+    if(token.length<20||token.length>4000)throw new Error("Introduza um token de API Cloudflare válido.");
+    return {apiToken:token,accountId:accountId,projectName:projectName};
+  }
+  if(provider==="netlify"){
+    const token=String(c.apiToken||"").trim();
+    const siteName=deploySlug(c.siteName);
+    if(token.length<20||token.length>4000)throw new Error("Introduza um token de acesso Netlify válido.");
+    if(!siteName||!/^[a-z0-9][a-z0-9-]*$/.test(siteName))throw new Error("Introduza um nome válido para o site Netlify.");
+    return {apiToken:token,siteName:siteName};
+  }
+  if(provider==="vercel"){
+    const token=String(c.apiToken||"").trim();
+    const projectName=deploySlug(c.projectName);
+    const teamId=String(c.teamId||"").trim();
+    if(token.length<20||token.length>4000)throw new Error("Introduza um token de acesso Vercel válido.");
+    if(!projectName||!/^[a-z0-9][a-z0-9._-]{0,99}$/.test(projectName)||projectName.includes("---"))throw new Error("Introduza um nome válido para o projecto Vercel.");
+    if(teamId&&!/^team_[a-zA-Z0-9]+$/.test(teamId))throw new Error("O Team ID Vercel não parece válido.");
+    return {apiToken:token,projectName:projectName,teamId:teamId};
+  }
+  if(provider==="render"){
+    const token=String(c.apiToken||"").trim();
+    const serviceId=String(c.serviceId||"").trim();
+    if(token.length<20||token.length>4000)throw new Error("Introduza uma API key Render válida.");
+    if(!/^[a-zA-Z0-9_-]{5,120}$/.test(serviceId))throw new Error("Introduza o ID de um serviço Render já existente.");
+    return {apiToken:token,serviceId:serviceId};
+  }
+  throw new Error("Fornecedor de Deploy desconhecido.");
+}
+
+async function deployFetch(url,token,options){
+  const opts=options||{};
+  const headers=new Headers(opts.headers||{});
+  headers.set("Authorization","Bearer "+token);
+  headers.set("Accept","application/json");
+  if(opts.json!==undefined){headers.set("Content-Type","application/json");opts.body=JSON.stringify(opts.json);}
+  const response=await fetch(url,{method:opts.method||"GET",headers:headers,body:opts.body,signal:AbortSignal.timeout(opts.timeout||25000)});
+  const contentType=response.headers.get("content-type")||"";
+  const data=contentType.includes("json")?await response.json().catch(()=>null):null;
+  if(!response.ok){
+    const message=String(data?.errors?.[0]?.message||data?.error?.message||data?.message||"");
+    throw new Error(message||("O fornecedor recusou o pedido ("+response.status+")."));
+  }
+  return {response:response,data:data};
+}
+
+async function testDeployProvider(provider,credentials){
+  const c=deployValidateTarget(provider,credentials);
+  if(provider==="cloudflare"){
+    const result=await deployFetch("https://api.cloudflare.com/client/v4/accounts/"+c.accountId+"/pages/projects?per_page=10",c.apiToken);
+    if(result.data?.success===false)throw new Error("O Cloudflare não autorizou a consulta dos projectos Pages. Confirme o token e a permissão Pages Read/Edit.");
+    return {provider:provider,displayName:"Cloudflare Pages",endpointHost:deployProviderHosts[provider],targetId:c.accountId,targetName:c.projectName,verificationLevel:"token_and_account",message:"Token aceite e acesso à conta Cloudflare confirmado. O projecto Pages será criado no primeiro deployment se ainda não existir."};
+  }
+  if(provider==="netlify"){
+    await deployFetch("https://api.netlify.com/api/v1/user",c.apiToken);
+    return {provider:provider,displayName:"Netlify",endpointHost:deployProviderHosts[provider],targetId:"",targetName:c.siteName,verificationLevel:"token",message:"Token Netlify aceite. O site será encontrado ou criado com o nome escolhido no primeiro deployment."};
+  }
+  if(provider==="vercel"){
+    await deployFetch("https://api.vercel.com/v2/user",c.apiToken);
+    const query=c.teamId?"?teamId="+encodeURIComponent(c.teamId):"";
+    const projectCheck=await fetch("https://api.vercel.com/v9/projects/"+encodeURIComponent(c.projectName)+query,{headers:{Authorization:"Bearer "+c.apiToken,Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+    if(projectCheck.status===401||projectCheck.status===403)throw new Error("O token Vercel não tem permissão para consultar os projectos da equipa seleccionada.");
+    if(projectCheck.status!==404&&!projectCheck.ok)throw new Error("Não foi possível validar o projecto Vercel.");
+    return {provider:provider,displayName:"Vercel",endpointHost:deployProviderHosts[provider],targetId:"",targetName:c.projectName,verificationLevel:"token",message:projectCheck.status===404?"Token aceite. O projecto Vercel será criado no primeiro deployment.":"Token aceite e projecto Vercel localizado."};
+  }
+  if(provider==="render"){
+    const result=await deployFetch("https://api.render.com/v1/services/"+encodeURIComponent(c.serviceId),c.apiToken);
+    const service=result.data?.service||result.data||{};
+    if(String(service.id||"")!==c.serviceId)throw new Error("O ID do serviço Render não corresponde ao serviço devolvido.");
+    const repo=String(service.repo||"");
+    const branch=String(service.branch||"");
+    return {provider:provider,displayName:"Render",endpointHost:deployProviderHosts[provider],targetId:c.serviceId,targetName:String(service.name||c.serviceId),verificationLevel:"service",message:repo?"Serviço Render confirmado. O seu próximo deployment irá usar o repositório Git ligado ao serviço ("+repo+(branch?", branch "+branch:"")+"), não os ficheiros internos ainda não enviados do LUZACODE.":"Serviço Render confirmado. O deployment irá usar a origem já configurada nesse serviço."};
+  }
+  throw new Error("Fornecedor de Deploy desconhecido.");
+}
+
+async function listDeployConnections(env,uid,projectId){
+  const result=await env.CONNECTIONS.prepare(
+    "SELECT provider,display_name,endpoint_host,target_id,target_name,status,created_at,updated_at,last_tested_at FROM project_deploy_connections WHERE user_id=? AND project_id=? ORDER BY updated_at DESC"
+  ).bind(uid,projectId).all();
+  return (result.results||[]).map(row=>({
+    provider:row.provider,displayName:row.display_name,endpointHost:row.endpoint_host,
+    targetId:row.target_id,targetName:row.target_name,status:row.status,
+    createdAt:row.created_at,updatedAt:row.updated_at,lastTestedAt:row.last_tested_at
+  }));
+}
+
+async function listProjectDeploymentHistory(env,uid,projectId){
+  const result=await env.CONNECTIONS.prepare(
+    "SELECT id,provider,target_name,deployment_id,deployment_url,environment,status,message,branch_name,created_at FROM project_deployment_history WHERE user_id=? AND project_id=? ORDER BY created_at DESC LIMIT 20"
+  ).bind(uid,projectId).all();
+  return (result.results||[]).map(row=>({
+    id:row.id,provider:row.provider,targetName:row.target_name,deploymentId:row.deployment_id,
+    url:row.deployment_url,environment:row.environment,status:row.status,message:row.message,
+    branchName:row.branch_name,createdAt:row.created_at
+  }));
+}
+
+async function decryptDeployCredentials(env,row){
+  const aad=encoder.encode(row.user_id+"|"+row.project_id+"|deploy_"+row.provider);
+  const key=await vaultKey(env);
+  const iv=base64ToBytes(row.credentials_iv);
+  const cipher=base64ToBytes(row.credentials_ciphertext);
+  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:iv,additionalData:aad},key,cipher);
+  return JSON.parse(decoder.decode(clear));
+}
+
+function base64ToBytes(value){
+  const raw=atob(String(value||""));
+  const out=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+  return out;
+}
+
+function deployBytesToBase64(value){
+  let raw="";
+  for(let i=0;i<value.length;i+=0x8000)raw+=String.fromCharCode.apply(null,value.subarray(i,i+0x8000));
+  return btoa(raw);
+}
+
+function normalizeDeployPath(value){
+  const path=String(value||"").replace(/\\/g,"/").replace(/^\/+/,"");
+  if(!path||path.length>240||path.includes("?")||path.includes("#")||/[\u0000-\u001f\u007f]/.test(path))throw new Error("Um caminho de ficheiro não é válido para publicação.");
+  const parts=path.split("/");
+  if(parts.some(part=>!part||part==="."||part===".."||/[<>:"|?*]/.test(part)))throw new Error("O caminho "+path+" contém um segmento inválido.");
+  if(parts.some(part=>/^\.env(?:\.|$)/i.test(part))||parts.some(part=>part===".git"||part===".vercel"))throw new Error("Retire ficheiros .env, .git ou .vercel antes de publicar. Estes ficheiros podem conter segredos ou dados locais.");
+  if(/\.(?:pem|key|p12|pfx)$/i.test(path)||/(?:^|\/)(?:id_rsa|id_ed25519)$/i.test(path))throw new Error("A publicação foi bloqueada porque o projecto contém um possível ficheiro de chave privada: "+path+".");
+  return path;
+}
+
+function validateDeployFiles(rawFiles){
+  if(!Array.isArray(rawFiles)||!rawFiles.length)throw new Error("Este projecto não tem ficheiros para publicar.");
+  if(rawFiles.length>2000)throw new Error("O projecto ultrapassa o limite de 2.000 ficheiros por publicação nesta versão.");
+  const seen=new Set();
+  const files=[];
+  let totalBytes=0;
+  for(const source of rawFiles){
+    const path=normalizeDeployPath(source?.path);
+    const key=path.toLowerCase();
+    if(seen.has(key))throw new Error("Existem caminhos duplicados no projecto: "+path+".");
+    seen.add(key);
+    const binary=!!source.binary;
+    const bytes=binary?base64ToBytes(source.content):encoder.encode(String(source.content??""));
+    if(bytes.length>8*1024*1024)throw new Error("O ficheiro "+path+" ultrapassa o limite de 8 MB.");
+    totalBytes+=bytes.length;
+    if(totalBytes>8*1024*1024)throw new Error("O projecto ultrapassa o limite de 8 MB de ficheiros por publicação nesta versão.");
+    files.push({path:path,bytes:bytes,mimeType:String(source.mimeType||"application/octet-stream").slice(0,120)});
+  }
+  return files;
+}
+
+function md5Deploy(bytes){
+  const shifts=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const total=Math.ceil((bytes.length+9)/64)*64;
+  const msg=new Uint8Array(total);msg.set(bytes);msg[bytes.length]=128;
+  const bits=BigInt(bytes.length)*8n;
+  for(let i=0;i<8;i++)msg[total-8+i]=Number((bits>>BigInt(8*i))&255n);
+  let a0=0x67452301|0,b0=0xefcdab89|0,c0=0x98badcfe|0,d0=0x10325476|0;
+  const k=Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*4294967296)>>>0);
+  for(let off=0;off<total;off+=64){
+    const m=new Int32Array(16);
+    for(let i=0;i<16;i++){const p=off+i*4;m[i]=(msg[p]|(msg[p+1]<<8)|(msg[p+2]<<16)|(msg[p+3]<<24))|0;}
+    let a=a0,b=b0,c=c0,d=d0;
+    for(let i=0;i<64;i++){
+      let f,g;
+      if(i<16){f=(b&c)|(~b&d);g=i;}
+      else if(i<32){f=(d&b)|(~d&c);g=(5*i+1)%16;}
+      else if(i<48){f=b^c^d;g=(3*i+5)%16;}
+      else{f=c^(b|~d);g=(7*i)%16;}
+      const sum=(a+f+(k[i]|0)+m[g])|0,s=shifts[i];
+      const rotated=(sum<<s)|(sum>>>(32-s)),next=(b+rotated)|0;
+      a=d;d=c;c=b;b=next;
+    }
+    a0=(a0+a)|0;b0=(b0+b)|0;c0=(c0+c)|0;d0=(d0+d)|0;
+  }
+  const out=new Uint8Array(16),states=[a0,b0,c0,d0];
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++)out[i*4+j]=(states[i]>>>(j*8))&255;
+  return Array.from(out).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+
+async function sha1Deploy(bytes){
+  const digest=await crypto.subtle.digest("SHA-1",bytes);
+  return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+
+function deployCrc32(bytes){
+  let crc=0xffffffff;
+  for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc&1)?(crc>>>1)^0xedb88320:crc>>>1;}
+  return (crc^0xffffffff)>>>0;
+}
+
+function zipUint16(value){const out=new Uint8Array(2);new DataView(out.buffer).setUint16(0,value,true);return out;}
+function zipUint32(value){const out=new Uint8Array(4);new DataView(out.buffer).setUint32(0,value>>>0,true);return out;}
+function zipJoin(parts){
+  const total=parts.reduce((sum,part)=>sum+part.length,0),out=new Uint8Array(total);let offset=0;
+  for(const part of parts){out.set(part,offset);offset+=part.length;}return out;
+}
+
+function buildDeployZip(files){
+  const local=[],central=[];
+  let offset=0;
+  const dosTime=0,dosDate=0x5c21;
+  for(const file of files){
+    const name=encoder.encode(file.path);
+    const crc=deployCrc32(file.bytes),size=file.bytes.length;
+    const header=zipJoin([
+      zipUint32(0x04034b50),zipUint16(20),zipUint16(0x0800),zipUint16(0),
+      zipUint16(dosTime),zipUint16(dosDate),zipUint32(crc),zipUint32(size),zipUint32(size),
+      zipUint16(name.length),zipUint16(0),name
+    ]);
+    local.push(header,file.bytes);
+    const cdir=zipJoin([
+      zipUint32(0x02014b50),zipUint16(20),zipUint16(20),zipUint16(0x0800),zipUint16(0),
+      zipUint16(dosTime),zipUint16(dosDate),zipUint32(crc),zipUint32(size),zipUint32(size),
+      zipUint16(name.length),zipUint16(0),zipUint16(0),zipUint16(0),zipUint16(0),
+      zipUint32(0),zipUint32(offset),name
+    ]);
+    central.push(cdir);
+    offset+=header.length+size;
+  }
+  const centralBytes=zipJoin(central);
+  const end=zipJoin([
+    zipUint32(0x06054b50),zipUint16(0),zipUint16(0),zipUint16(files.length),zipUint16(files.length),
+    zipUint32(centralBytes.length),zipUint32(offset),zipUint16(0)
+  ]);
+  return zipJoin([...local,centralBytes,end]);
+}
+
+async function saveDeployConnection(env,uid,projectId,provider,credentials){
+  const tested=await testDeployProvider(provider,credentials);
+  const cipher=await encryptCredentials(env,uid,projectId,"deploy_"+provider,credentials);
+  const now=Date.now();
+  await env.CONNECTIONS.prepare(
+    "INSERT INTO project_deploy_connections (id,user_id,project_id,provider,display_name,endpoint_host,target_id,target_name,credentials_ciphertext,credentials_iv,encryption_version,status,created_at,updated_at,last_tested_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,'connected',?,?,?) ON CONFLICT(user_id,project_id,provider) DO UPDATE SET display_name=excluded.display_name,endpoint_host=excluded.endpoint_host,target_id=excluded.target_id,target_name=excluded.target_name,credentials_ciphertext=excluded.credentials_ciphertext,credentials_iv=excluded.credentials_iv,status='connected',updated_at=excluded.updated_at,last_tested_at=excluded.last_tested_at"
+  ).bind(crypto.randomUUID(),uid,projectId,provider,tested.displayName,tested.endpointHost,tested.targetId||"",tested.targetName||"",cipher.cipher,cipher.iv,now,now,now).run();
+  return {provider:provider,displayName:tested.displayName,targetName:tested.targetName,status:"connected",verificationLevel:tested.verificationLevel,message:tested.message};
+}
+
+async function getDeployConnection(env,uid,projectId,provider){
+  const row=await env.CONNECTIONS.prepare(
+    "SELECT * FROM project_deploy_connections WHERE user_id=? AND project_id=? AND provider=? LIMIT 1"
+  ).bind(uid,projectId,provider).first();
+  if(!row)throw new Error("Conecte primeiro "+(deployProviderNames[provider]||"o serviço")+" a este projecto.");
+  const credentials=await decryptDeployCredentials(env,row);
+  return {row:row,credentials:credentials};
+}
+
+async function retestDeployConnection(env,uid,projectId,provider){
+  const connection=await getDeployConnection(env,uid,projectId,provider);
+  try{
+    const tested=await testDeployProvider(provider,connection.credentials);
+    const now=Date.now();
+    await env.CONNECTIONS.prepare("UPDATE project_deploy_connections SET status='connected',last_tested_at=?,updated_at=? WHERE user_id=? AND project_id=? AND provider=?")
+      .bind(now,now,uid,projectId,provider).run();
+    return {provider:provider,status:"connected",message:tested.message};
+  }catch(_){
+    await env.CONNECTIONS.prepare("UPDATE project_deploy_connections SET status='needs_attention',last_tested_at=?,updated_at=? WHERE user_id=? AND project_id=? AND provider=?")
+      .bind(Date.now(),Date.now(),uid,projectId,provider).run();
+    throw new Error("O teste do serviço falhou. Confirme o token, a conta e o alvo de publicação.");
+  }
+}
+
+async function deployToCloudflare(env,credentials,files,environment,projectName){
+  const account=credentials.accountId,token=credentials.apiToken;
+  const base="https://api.cloudflare.com/client/v4/accounts/"+account;
+  const projectUrl=base+"/pages/projects/"+encodeURIComponent(credentials.projectName);
+  let projectResponse=await fetch(projectUrl,{headers:{Authorization:"Bearer "+token,Accept:"application/json"},signal:AbortSignal.timeout(15000)});
+  if(projectResponse.status===404){
+    const created=await deployFetch(base+"/pages/projects",token,{method:"POST",json:{name:credentials.projectName,production_branch:"main",build_config:{build_command:"",destination_dir:"."}}});
+    if(created.data?.success===false)throw new Error("Não foi possível criar o projecto Cloudflare Pages.");
+    projectResponse=await fetch(projectUrl,{headers:{Authorization:"Bearer "+token,Accept:"application/json"},signal:AbortSignal.timeout(15000)});
+  }
+  if(!projectResponse.ok)throw new Error("Não foi possível abrir o projecto Cloudflare Pages seleccionado.");
+  const tokenResult=await deployFetch(projectUrl+"/upload-token",token);
+  const uploadJwt=tokenResult.data?.result?.jwt;
+  if(!uploadJwt)throw new Error("O Cloudflare não devolveu um token temporário de upload.");
+  const manifest={};
+  const hashes=[];
+  const uploadItems=[];
+  for(const file of files){
+    const hash=md5Deploy(file.bytes);
+    manifest["/"+file.path]=hash;
+    hashes.push(hash);
+    uploadItems.push({hash:hash,bytes:file.bytes,mimeType:file.mimeType});
+  }
+  const check=await fetch("https://api.cloudflare.com/client/v4/pages/assets/check-missing",{
+    method:"POST",headers:{Authorization:"Bearer "+uploadJwt,"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({hashes:hashes}),signal:AbortSignal.timeout(20000)
+  });
+  const checkData=await check.json().catch(()=>null);
+  if(!check.ok||checkData?.success===false)throw new Error("O Cloudflare não conseguiu verificar os ficheiros a enviar.");
+  const missing=new Set(Array.isArray(checkData?.result)?checkData.result:[]);
+  for(const item of uploadItems){
+    if(!missing.has(item.hash))continue;
+    const upload=await fetch("https://api.cloudflare.com/client/v4/pages/assets/upload",{
+      method:"POST",headers:{Authorization:"Bearer "+uploadJwt,"Content-Type":"application/json",Accept:"application/json"},
+      body:JSON.stringify([{key:item.hash,value:deployBytesToBase64(item.bytes),base64:true,metadata:{contentType:item.mimeType}}]),
+      signal:AbortSignal.timeout(25000)
+    });
+    const uploadData=await upload.json().catch(()=>null);
+    if(!upload.ok||uploadData?.success===false)throw new Error("O Cloudflare não conseguiu enviar um dos ficheiros do projecto.");
+  }
+  const registered=await fetch("https://api.cloudflare.com/client/v4/pages/assets/upsert-hashes",{
+    method:"POST",headers:{Authorization:"Bearer "+uploadJwt,"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({hashes:hashes}),signal:AbortSignal.timeout(20000)
+  });
+  const registeredData=await registered.json().catch(()=>null);
+  if(!registered.ok||registeredData?.success===false)throw new Error("O Cloudflare não conseguiu registar os ficheiros publicados.");
+  const form=new FormData();
+  form.append("branch",environment==="production"?"main":"luzacode-preview");
+  form.append("commit_message","Publicação a partir do LUZACODE — "+projectName);
+  form.append("commit_dirty","false");
+  form.append("pages_build_output_dir",".");
+  form.append("manifest",JSON.stringify(manifest));
+  const deployed=await deployFetch(base+"/pages/projects/"+encodeURIComponent(credentials.projectName)+"/deployments",token,{method:"POST",body:form,timeout:45000});
+  const result=deployed.data?.result||{};
+  return {deploymentId:String(result.id||""),url:String(result.url||""),status:String(result.latest_stage?.status||"queued"),message:environment==="production"?"Deployment Cloudflare Pages enviado para produção.":"Deployment Cloudflare Pages enviado para preview."};
+}
+
+async function ensureNetlifySite(credentials){
+  const list=await deployFetch("https://api.netlify.com/api/v1/sites?per_page=100",credentials.apiToken);
+  const sites=Array.isArray(list.data)?list.data:[];
+  let site=sites.find(item=>String(item.name||"").toLowerCase()===credentials.siteName.toLowerCase());
+  if(!site){
+    const created=await deployFetch("https://api.netlify.com/api/v1/sites",credentials.apiToken,{method:"POST",json:{name:credentials.siteName}});
+    site=created.data;
+  }
+  if(!site?.id)throw new Error("Não foi possível localizar ou criar o site Netlify.");
+  return site;
+}
+
+async function deployToNetlify(credentials,files,environment){
+  const site=await ensureNetlifySite(credentials);
+  const digests={};
+  const byDigest=new Map();
+  for(const file of files){
+    const digest=await sha1Deploy(file.bytes);
+    digests["/"+file.path]=digest;
+    byDigest.set(digest,file);
+  }
+  const created=await deployFetch("https://api.netlify.com/api/v1/sites/"+encodeURIComponent(site.id)+"/deploys",credentials.apiToken,{
+    method:"POST",json:{files:digests,draft:environment!=="production"},timeout:30000
+  });
+  const deploy=created.data||{};
+  if(!deploy.id)throw new Error("O Netlify não devolveu um ID de deployment.");
+  const required=Array.isArray(deploy.required)?deploy.required:[];
+  for(const digest of required){
+    const file=byDigest.get(digest);
+    if(!file)throw new Error("O Netlify pediu um ficheiro que não está no manifesto enviado.");
+    const encodedPath=file.path.split("/").map(encodeURIComponent).join("/");
+    const put=await fetch("https://api.netlify.com/api/v1/deploys/"+encodeURIComponent(deploy.id)+"/files/"+encodedPath,{
+      method:"PUT",headers:{Authorization:"Bearer "+credentials.apiToken,Accept:"application/json","Content-Type":"application/octet-stream"},
+      body:file.bytes,signal:AbortSignal.timeout(25000)
+    });
+    if(!put.ok)throw new Error("O Netlify não conseguiu receber o ficheiro "+file.path+".");
+  }
+  const state=await deployFetch("https://api.netlify.com/api/v1/deploys/"+encodeURIComponent(deploy.id),credentials.apiToken);
+  const final=state.data||deploy;
+  return {deploymentId:String(deploy.id),url:String(final.ssl_url||final.deploy_ssl_url||final.url||site.ssl_url||site.url||""),status:String(final.state||"processing"),message:environment==="production"?"Deployment Netlify criado para produção.":"Deployment Netlify criado como draft/preview; o site publicado actual não foi substituído."};
+}
+
+async function ensureVercelProject(credentials){
+  const query=credentials.teamId?"?teamId="+encodeURIComponent(credentials.teamId):"";
+  const projectUrl="https://api.vercel.com/v9/projects/"+encodeURIComponent(credentials.projectName)+query;
+  let response=await fetch(projectUrl,{headers:{Authorization:"Bearer "+credentials.apiToken,Accept:"application/json"},signal:AbortSignal.timeout(15000)});
+  if(response.status===404){
+    const created=await deployFetch("https://api.vercel.com/v11/projects"+query,credentials.apiToken,{
+      method:"POST",json:{name:credentials.projectName,framework:null}
+    });
+    return created.data||{};
+  }
+  if(!response.ok)throw new Error("Não foi possível consultar o projecto Vercel. Verifique o Team ID e as permissões.");
+  return await response.json();
+}
+
+async function deployToVercel(credentials,files,environment){
+  await ensureVercelProject(credentials);
+  const query=credentials.teamId?"?teamId="+encodeURIComponent(credentials.teamId):"";
+  const refs=[];
+  for(const file of files){
+    const digest=await sha1Deploy(file.bytes);
+    const uploaded=await fetch("https://api.vercel.com/v2/files"+query,{
+      method:"POST",
+      headers:{
+        Authorization:"Bearer "+credentials.apiToken,
+        "Content-Type":"application/octet-stream",
+        "Content-Length":String(file.bytes.length),
+        "x-vercel-digest":digest,
+        "x-now-digest":digest,
+        "x-now-size":String(file.bytes.length)
+      },
+      body:file.bytes,signal:AbortSignal.timeout(25000)
+    });
+    if(!uploaded.ok)throw new Error("A Vercel não conseguiu receber o ficheiro "+file.path+".");
+    refs.push({file:file.path,sha:digest,size:file.bytes.length});
+  }
+  const created=await deployFetch("https://api.vercel.com/v13/deployments"+query,credentials.apiToken,{
+    method:"POST",json:{
+      name:credentials.projectName,
+      project:credentials.projectName,
+      target:environment==="production"?"production":undefined,
+      files:refs,
+      projectSettings:{framework:null,buildCommand:null,devCommand:null,installCommand:null,outputDirectory:"."}
+    },timeout:45000
+  });
+  const result=created.data||{};
+  const deploymentUrl=result.url?(String(result.url).startsWith("http")?String(result.url):"https://"+String(result.url)):"";
+  return {deploymentId:String(result.id||""),url:deploymentUrl,status:String(result.readyState||"QUEUED"),message:environment==="production"?"Deployment Vercel criado para produção.":"Deployment Vercel criado como preview."};
+}
+
+async function deployToRender(credentials){
+  const serviceResult=await deployFetch("https://api.render.com/v1/services/"+encodeURIComponent(credentials.serviceId),credentials.apiToken);
+  const service=serviceResult.data?.service||serviceResult.data||{};
+  if(String(service.id||"")!==credentials.serviceId)throw new Error("O serviço Render ligado não foi encontrado.");
+  if(service.type==="cron_job")throw new Error("Este serviço Render é uma tarefa agendada e não aceita este tipo de publicação.");
+  const created=await deployFetch("https://api.render.com/v1/services/"+encodeURIComponent(credentials.serviceId)+"/deploys",credentials.apiToken,{
+    method:"POST",json:{clearCache:"do_not_clear"},timeout:30000
+  });
+  const deployment=created.data?.deploy||created.data||{};
+  return {
+    deploymentId:String(deployment.id||""),
+    url:String(service.serviceDetails?.url||service.url||""),
+    status:String(deployment.status||deployment.state||"queued"),
+    message:"O Render foi instruído a publicar o serviço ligado. A origem é o repositório/branch configurado no Render; os ficheiros internos do editor LUZACODE ainda não são enviados para Render nesta fase."
+  };
+}
+
+async function recordProjectDeployment(env,uid,projectId,provider,target,environment,branch,result){
+  const now=Date.now(),id=crypto.randomUUID();
+  await env.CONNECTIONS.prepare(
+    "INSERT INTO project_deployment_history (id,user_id,project_id,provider,target_name,deployment_id,deployment_url,environment,status,message,branch_name,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(id,uid,projectId,provider,target||"",result.deploymentId||"",result.url||"",environment,result.status||"queued",result.message||"",branch||"",now).run();
+  return {...result,id:id,provider:provider,targetName:target||"",environment:environment,branchName:branch||"",createdAt:now};
+}
+
+async function handleDeployRequest(context,cors){
+  const request=context.request,env=context.env;
+  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+  if(request.headers.get("Origin")&&!cors["Access-Control-Allow-Origin"])return json({error:"Origem não autorizada."},403,cors);
+  if(!env.CONNECTIONS||!env.DATABASE_ENCRYPTION_KEY)return json({error:"O serviço seguro de Deploy ainda não está configurado."},503,cors);
+  try{
+    const auth=await verifyFirebaseToken(request);
+    const url=new URL(request.url);
+    if(request.method==="GET"){
+      const projectId=url.searchParams.get("projectId")||"";
+      await verifyProjectOwnership(auth.uid,projectId,auth.token);
+      return json({connections:await listDeployConnections(env,auth.uid,projectId),history:await listProjectDeploymentHistory(env,auth.uid,projectId)},200,cors);
+    }
+    if(request.method!=="POST")return json({error:"Método não permitido."},405,cors);
+    const length=Number(request.headers.get("Content-Length")||0);
+    if(length>15000000)return json({error:"O pedido ultrapassa o limite de 15 MB."},413,cors);
+    const raw=await request.text();
+    if(raw.length>15000000)return json({error:"O pedido ultrapassa o limite de 15 MB."},413,cors);
+    let body;
+    try{body=JSON.parse(raw);}catch(_){return json({error:"O pedido não contém JSON válido."},400,cors);}
+    const projectId=String(body.projectId||"");
+    const provider=String(body.provider||"");
+    await verifyProjectOwnership(auth.uid,projectId,auth.token);
+    if(!["cloudflare","netlify","vercel","render"].includes(provider))return json({error:"Fornecedor de Deploy inválido."},400,cors);
+    if(body.action==="connect"){
+      const credentials=deployValidateTarget(provider,body.credentials||{});
+      const result=await saveDeployConnection(env,auth.uid,projectId,provider,credentials);
+      return json({connection:result,connections:await listDeployConnections(env,auth.uid,projectId)},200,cors);
+    }
+    if(body.action==="retest"){
+      const result=await retestDeployConnection(env,auth.uid,projectId,provider);
+      return json({connection:result,connections:await listDeployConnections(env,auth.uid,projectId)},200,cors);
+    }
+    if(body.action==="disconnect"){
+      await env.CONNECTIONS.prepare("DELETE FROM project_deploy_connections WHERE user_id=? AND project_id=? AND provider=?")
+        .bind(auth.uid,projectId,provider).run();
+      return json({disconnected:true,connections:await listDeployConnections(env,auth.uid,projectId)},200,cors);
+    }
+    if(body.action==="deploy"){
+      const connection=await getDeployConnection(env,auth.uid,projectId,provider);
+      const environment=body.environment==="production"?"production":"preview";
+      const branch=String(body.branchName||"main").slice(0,100);
+      const projectName=String(body.projectName||"Projecto LUZACODE").slice(0,100);
+      let result;
+      if(provider==="render"){
+        result=await deployToRender(connection.credentials);
+      }else{
+        const files=validateDeployFiles(body.files);
+        if(provider==="cloudflare")result=await deployToCloudflare(env,connection.credentials,files,environment,projectName);
+        else if(provider==="netlify")result=await deployToNetlify(connection.credentials,files,environment);
+        else if(provider==="vercel")result=await deployToVercel(connection.credentials,files,environment);
+      }
+      const record=await recordProjectDeployment(env,auth.uid,projectId,provider,connection.row.target_name,environment,branch,result);
+      return json({deployment:record,history:await listProjectDeploymentHistory(env,auth.uid,projectId)},200,cors);
+    }
+    return json({error:"Acção de Deploy não reconhecida."},400,cors);
+  }catch(error){
+    const message=String(error&&error.message||"");
+    const status=/Inicie sessão|sessão expirou|sessão da conta/i.test(message)?401:
+      /não está sincronizado|não autorizou|não é válido|propriedade/i.test(message)?403:400;
+    return json({error:message||"Não foi possível concluir a operação de Deploy."},status,cors);
+  }
+}
+
 async function handleRequest(context) {
+  const requestPath=new URL(context.request.url).pathname;
+  if(requestPath==="/api/deploy")return handleDeployRequest(context,corsHeaders(context.request));
   const request = context.request;
   const env = context.env;
   const cors = corsHeaders(request);
