@@ -9,7 +9,7 @@
 
 A Fase 4 mantém o Firebase actual do LUZACODE para autenticação e dados dos projectos. As bases externas escolhidas pelos utilizadores são ligações independentes; não ocorre qualquer migração dos dados internos do LUZACODE.
 
-A aplicação continua estática em HTML/CSS/JavaScript. A API segura é implementada num Cloudflare Worker independente, chamado `luzacode-database-api`, para separar as operações com sockets e as credenciais da camada estática da aplicação. O código de referência também fica em `functions/api/database.js` para permitir futura integração no runtime Pages, mas o cliente nesta fase comunica com o Worker através de HTTPS.
+A aplicação continua estática em HTML/CSS/JavaScript. A API segura é implementada num Cloudflare Worker independente, chamado `luzacode-database-api`, para separar as operações com sockets e as credenciais da camada estática da aplicação. O código-fonte principal do Worker fica em `workers/database-api.js`. O cliente comunica com o Worker através de HTTPS; não existe uma rota Pages Function a duplicar a API.
 
 Endpoint da pré-visualização:
 
@@ -17,7 +17,7 @@ Endpoint da pré-visualização:
 https://luzacode-database-api.vbestofadosclean.workers.dev/api/database
 ```
 
-O Worker tem uma base D1 exclusiva chamada `luzacode-connections-preview`, ligada à Function através do binding `CONNECTIONS`. A chave de cifragem `DATABASE_ENCRYPTION_KEY` está configurada como segredo no Worker, não é exposta ao cliente nem está guardada no repositório.
+O Worker tem uma base D1 exclusiva chamada `luzacode-connections-preview`, ligada ao Worker através do binding `CONNECTIONS`. A chave de cifragem `DATABASE_ENCRYPTION_KEY` está configurada como segredo no Worker, não é exposta ao cliente nem está guardada no repositório.
 
 **Produção:** a branch `main` não recebeu alterações. O ambiente de produção do Pages e o Worker de produção não receberam binding D1 nem segredo nesta fase.
 
@@ -25,7 +25,7 @@ O Worker tem uma base D1 exclusiva chamada `luzacode-connections-preview`, ligad
 
 Cada pedido da API exige um Firebase ID token no cabeçalho Authorization.
 
-A Function:
+O Worker:
 1. valida a assinatura RS256 do token com as chaves públicas oficiais do Firebase;
 2. confirma emissor, audiência, UID e validade temporal;
 3. consulta o documento `users/{uid}/projects/{projectId}` através da API Firestore, usando o token da própria conta;
@@ -53,7 +53,7 @@ A D1 guarda apenas o texto cifrado, IV, fornecedor, estado, host de referência 
 - Limita o endereço a HTTPS em domínios `.supabase.co`.
 - Consulta a raiz REST com a chave pública e confirma que o endpoint responde.
 
-Este teste confirma a API e a chave pública; o acesso às tabelas continua dependente das grants e das políticas Row Level Security configuradas no próprio Supabase. A Function não usa uma chave administrativa.
+Este teste confirma a API e a chave pública; o acesso às tabelas continua dependente das grants e das políticas Row Level Security configuradas no próprio Supabase. O Worker não usa uma chave administrativa.
 
 ### Firebase
 
@@ -62,7 +62,7 @@ Este teste confirma a API e a chave pública; o acesso às tabelas continua depe
 - Faz uma validação não destrutiva da configuração através do serviço Identity Toolkit.
 - Não pede nem aceita service-account JSON, chave privada ou credenciais de administrador.
 
-O estado é apresentado como **Configuração verificada**, não como confirmação de que as regras Firestore permitem operações. A aplicação produzida deve autenticar os seus utilizadores no Firebase de destino e respeitar as respectivas Security Rules.
+O estado é apresentado como **Configuração aceite**. O teste não confirma que o Project ID e a chave Web pertencem ao mesmo projecto nem que as regras Firestore permitem operações. A aplicação produzida deve autenticar os seus utilizadores no Firebase de destino e respeitar as respectivas Security Rules.
 
 ### Neon
 
@@ -111,7 +111,7 @@ O formulário não guarda os campos de credenciais no armazenamento local.
 
 Esta fase implementa gestão e validação de ligações, não um explorador de tabelas/colecções nem um editor SQL/NoSQL. Também não faz leitura ou escrita de dados arbitrários das bases externas.
 
-O Firebase recebe uma verificação de configuração Web; o teste de acesso real ao Firestore depende da autenticação e das regras no projecto de destino. O teste Supabase confirma a chave pública e a API REST, não substitui o teste de RLS para tabelas específicas.
+O Firebase recebe uma validação limitada da chave Web e da resposta do Identity Toolkit; não confirma a correspondência exacta entre Project ID e chave, nem o acesso real ao Firestore. Isso depende da autenticação e das regras no projecto de destino. O teste Supabase confirma a chave pública e a API REST, não substitui o teste de RLS para tabelas específicas.
 
 As credenciais reais dos utilizadores ainda não foram introduzidas nem testadas nesta implementação. O teste operacional de cada fornecedor deve ser feito com uma conta de teste, uma role de baixo privilégio e regras de segurança adequadas.
 
@@ -126,7 +126,7 @@ As credenciais reais dos utilizadores ainda não foram introduzidas nem testadas
 - [x] Credenciais guardadas com AES-256-GCM.
 - [x] Quatro cartões ligados à interface de formulários e estados.
 - [x] JavaScript principal: verificação de sintaxe aprovada.
-- [x] Function: verificação de sintaxe aprovada.
+- [x] Worker: verificação de sintaxe aprovada.
 - [x] HTML: sem IDs duplicados; formulários e fornecedores presentes.
 - [x] CSS: chavetas balanceadas.
 - [ ] Confirmar execução do Worker através de um teste HTTP externo autenticado e não autenticado.
