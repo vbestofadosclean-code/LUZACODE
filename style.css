@@ -1666,3 +1666,36 @@ body.dark .ai-permissions-safety{background:#27234a}
   .ai-composer-bottom{padding:0 8px 8px 11px}
   .ai-menu-drawer{width:min(320px,88vw);padding:15px 12px}
 }
+
+/* Fase 7 — sistema de ícones coerente e escalável */
+.luzacode-icon,.ai-action-card [data-lucide],.ai-action-unavailable [data-lucide]{
+  width:1.08em;height:1.08em;display:inline-block;vertical-align:-.18em;flex:0 0 auto;
+  stroke-width:1.9;fill:none;stroke:currentColor;
+}
+.feature-icon .luzacode-icon{width:24px;height:24px}
+.profile-menu-icon .luzacode-icon{width:17px;height:17px}
+.toolbar button .luzacode-icon,.mobile-editor-tab .luzacode-icon{width:17px;height:17px}
+.files-actions button .luzacode-icon{width:15px;height:15px;vertical-align:-.18em}
+.file-icon .luzacode-icon{width:15px;height:15px;vertical-align:-.2em}
+.file-node .folder-import .luzacode-icon,.file-node .node-actions .luzacode-icon{width:13px;height:13px}
+.ai-chat-avatar .luzacode-icon,.ai-welcome-orb .luzacode-icon{width:23px;height:23px}
+.ai-attachment-file-icon .luzacode-icon{width:17px;height:17px}
+.project-action-icon .luzacode-icon{width:15px;height:15px}
+.ai-action-card{
+  display:grid;gap:10px;margin:14px 0;padding:14px;border:1px solid var(--border);
+  border-radius:13px;background:var(--bg);box-shadow:var(--shadow)
+}
+.ai-action-card-head{display:flex;align-items:center;gap:9px;min-width:0}
+.ai-action-card-head>i{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:var(--soft);color:var(--primary)}
+.ai-action-card-head .luzacode-icon{width:17px;height:17px}
+.ai-action-card-head strong{font-size:12px;flex:1}
+.ai-action-card-head span{font-size:9px;color:var(--muted);white-space:nowrap}
+.ai-action-card p{margin:0;color:var(--muted);font-size:11px;line-height:1.55}
+.ai-action-confirm{min-height:38px;padding:8px 12px;border:0;border-radius:9px;background:var(--primary);color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+.ai-action-card>small{color:var(--muted);font-size:9px;line-height:1.45}
+.ai-action-unavailable{display:flex;align-items:center;gap:7px;margin:12px 0;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:10px;line-height:1.5}
+.ai-action-unavailable .luzacode-icon{width:15px;height:15px}
+.ai-code-head button,.ai-apply-code{display:inline-flex;align-items:center;gap:6px}
+.ai-code-head button .luzacode-icon,.ai-apply-code .luzacode-icon{width:13px;height:13px}
+.ai-message-attachments .luzacode-icon{width:13px;height:13px}
+.dark .ai-action-card{background:#101621;border-color:var(--border)}
