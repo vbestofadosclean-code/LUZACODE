@@ -59,6 +59,10 @@ Foi acrescentada uma biblioteca SVG partilhada com traço e dimensões consisten
 - O Worker `luzacode-database-api`, o D1 de ligações e o histórico de Deploy não foram alterados. O novo Worker isolado `luzacode-ai-fase7-preview` foi publicado com binding `AI`.
 - A branch `main` e a versão de produção não fazem parte desta fase.
 
+## Correcção adicional — autenticação na pré-visualização
+
+Durante o teste da pré-visualização foi encontrado um erro de sintaxe no `app.js`, no helper de validação de caminhos de ficheiros e na declaração assíncrona do contexto da IA. Esse erro impedia o navegador de executar o ficheiro inteiro, pelo que a inicialização do Firebase e os eventos de Entrar/Criar conta também não eram registados. Os dois pontos foram corrigidos e o ficheiro completo voltou a passar na verificação de sintaxe. A configuração Firebase e as funções `signInWithEmailAndPassword` / `createUserWithEmailAndPassword` não foram alteradas.
+
 ## Limites e validação
 
 - O acesso global depende dos projectos carregados pela sessão actual e está limitado a 100 projectos por pedido nesta versão.
