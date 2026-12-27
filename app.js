@@ -5307,6 +5307,7 @@ window.matchMedia?.("(orientation: landscape)").addEventListener?.("change",()=>
    ========================================================= */
 let luzacodeRepositories=[];
 let activeRepositoryId=null;
+let repositoryEditorLoaded=false;
 let activeRepositoryBranch="main";
 let activeRepositoryDetail=null;
 let repositoryActiveTab="files";
@@ -5356,6 +5357,12 @@ function repoMarkDetailDirty(){
   if(!repo)return;
   repo.updatedAt=new Date().toISOString();repo.syncState="local";
   repoPending(repo.id,true,currentUser?.uid);
+  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&!editorDirty&&editorProject){
+    editorProject.files=repoCopy(activeRepositoryDetail.files);
+    editorProject.folders=repoCopy(activeRepositoryDetail.folders);
+    if(!getFileById(activeFileId))activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
+    showFileInEditor(getFileById(activeFileId));updateLines();renderFileSystem();syncHistoryBaseline();
+  }
   repoIndexLocal();
   repoSetSyncStatus("Alterações locais por guardar","local");
 }
@@ -5786,7 +5793,7 @@ async function repoSaveWorkingTree(repoId,branchName,files,folders){
   return true;
 }
 async function saveActiveRepositoryWorktree(){
-  if(!activeRepositoryId||!editorProject)return false;
+  if(!repositoryEditorLoaded||!activeRepositoryId||!editorProject)return false;
   flushPendingTextHistory();
   syncTextareaToActiveFile();
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
@@ -5802,7 +5809,7 @@ async function saveActiveRepositoryWorktree(){
   return true;
 }
 function repoRenderEditorMode(){
-  const mode=!!activeRepositoryId;
+  const mode=!!activeRepositoryId&&repositoryEditorLoaded;
   const name=$("#projectName"),save=$("#saveBtn"),commit=$("#repoEditorCommitBtn");
   if(name){name.readOnly=mode;name.title=mode?"O nome é gerido nas definições do repositório.":"";}
   if(save)save.textContent=mode?"Guardar ficheiros":"Guardar";
@@ -5817,6 +5824,8 @@ async function repoOpenInEditor(repoId){
     activeRepositoryId=repo.id;activeRepositoryBranch=repo.currentBranch||repo.defaultBranch||"main";
     await repoLoadDetail(repo.id,activeRepositoryBranch);
   }
+  activeRepositoryId=repo.id;repositoryEditorLoaded=true;
+  activeRepositoryBranch=activeRepositoryDetail.branchName||activeRepositoryBranch;
   const detail=activeRepositoryDetail;
   editorProject=normalizeProject({
     id:null,name:repo.name,lang:"html",
@@ -5837,7 +5846,7 @@ async function repoOpenInEditor(repoId){
   toast("Repositório aberto no editor.");
 }
 $("#repoEditorCommitBtn")?.addEventListener("click",async()=>{
-  if(!activeRepositoryId)return;
+  if(!repositoryEditorLoaded||!activeRepositoryId)return;
   await saveActiveRepositoryWorktree();
   const message=prompt("Mensagem do commit:","Actualizar ficheiros");
   if(message===null)return;
@@ -5918,7 +5927,7 @@ async function repoCreateBranch(){
   const trimmed=name.trim();
   if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/.test(trimmed)){toast("Use letras, números, ponto, hífen ou underscore; sem espaços ou barras.");return;}
   if(repo.branches.some(item=>item.name.toLowerCase()===trimmed.toLowerCase())){toast("Já existe uma branch com esse nome.");return;}
-  if(activeRepositoryId&&editorDirty&&!await saveActiveRepositoryWorktree())return;
+  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&editorDirty)await saveActiveRepositoryWorktree();
   const now=new Date().toISOString(),id=repoBranchId(trimmed);
   const branch={id,name:trimmed,headCommitId:(repo.branches.find(item=>item.name===activeRepositoryDetail.branchName)||{}).headCommitId||"",createdAt:now,updatedAt:now};
   repo.branches.push(branch);
@@ -5941,7 +5950,7 @@ async function repoCreateBranch(){
 async function repoSwitchBranch(name){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
   if(!repo||!name||name===activeRepositoryDetail?.branchName)return;
-  if(activeRepositoryId&&editorDirty){
+  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&editorDirty){
     if(!confirm("Existem alterações por guardar nesta branch. Guardar antes de mudar?")){renderRepositoryDetail();return;}
     await saveActiveRepositoryWorktree();
   }
@@ -5955,7 +5964,7 @@ async function repoSwitchBranch(name){
       repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
     }catch(error){repo.syncState="local";}
   }
-  if(activeRepositoryId===repo.id&&$("#write")?.classList.contains("active")){
+  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&$("#write")?.classList.contains("active")){
     editorProject=normalizeProject({id:null,name:repo.name,lang:"html",code:activeRepositoryDetail.files.find(file=>getFileExtension(file.name)==="html")?.content||"",files:activeRepositoryDetail.files,folders:activeRepositoryDetail.folders});
     activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
     window.openFileIds=activeFileId?[activeFileId]:[];
@@ -5987,7 +5996,7 @@ async function repoRestoreCommit(commitId){
   await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName,activeRepositoryDetail.files,activeRepositoryDetail.folders);
   const message="Restaurar versão "+String(commitId).slice(-8);
   await repoCreateCommit(message);
-  if(String(activeRepositoryId)===String(repo.id)&&editorProject&&activeRepositoryId){
+  if(repositoryEditorLoaded&&String(activeRepositoryId)===String(repo.id)&&editorProject){
     if(activeRepositoryId===repo.id){
       editorProject.files=repoCopy(activeRepositoryDetail.files);
       editorProject.folders=repoCopy(activeRepositoryDetail.folders);
@@ -6118,10 +6127,14 @@ function repoStarToggle(){
 async function repoSelect(id){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(id));
   if(!repo)return;
+  const previousEditorRepoId=repositoryEditorLoaded?activeRepositoryId:null;
   if(editorDirty){
     if(!confirm("Existem alterações por guardar no editor. Guardar antes de abrir outro repositório?"))return;
     const saved=await saveProject();
     if(!saved&&editorDirty)return;
+  }
+  if(previousEditorRepoId&&String(previousEditorRepoId)!==String(id)){
+    repositoryEditorLoaded=false;currentProjectId=null;resetEditor(false);repoRenderEditorMode();
   }
   activeRepositoryId=repo.id;activeRepositoryBranch=repo.currentBranch||repo.defaultBranch||"main";
   const token=++repositoryLoadToken;
@@ -6206,18 +6219,18 @@ clearActiveAccountMemory=function(){
 const repoPreviousResetEditor=resetEditor;
 resetEditor=function(withStarter){
   const result=repoPreviousResetEditor(withStarter);
-  activeRepositoryId=null;activeRepositoryBranch="main";
+  activeRepositoryId=null;repositoryEditorLoaded=false;activeRepositoryBranch="main";
   repoRenderEditorMode();
   return result;
 };
 const repoPreviousOpenProject=openProject;
 openProject=async function(id){
   const result=await repoPreviousOpenProject(id);
-  if(result){activeRepositoryId=null;activeRepositoryBranch="main";repoRenderEditorMode();}
+  if(result){activeRepositoryId=null;repositoryEditorLoaded=false;activeRepositoryBranch="main";repoRenderEditorMode();}
   return result;
 };
 const repoPreviousSaveProject=saveProject;
 saveProject=async function(){
-  if(activeRepositoryId)return saveActiveRepositoryWorktree();
+  if(repositoryEditorLoaded&&activeRepositoryId)return saveActiveRepositoryWorktree();
   return repoPreviousSaveProject();
 };
