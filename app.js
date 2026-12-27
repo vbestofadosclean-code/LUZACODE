@@ -6283,7 +6283,7 @@ $("#repositoryDetail")?.addEventListener("click",event=>{
   if(action){
     const kind=action.dataset.repoAction;
     if(kind==="new-branch")repoCreateBranch();
-    else if(kind==="open-editor")repoOpenInEditor(activeRepositoryId);
+    else if(kind==="open-editor")setProjectArea("editor");
     else if(kind==="download")repoDownloadZip();
     else if(kind==="commit"){
       const message=prompt("Mensagem do commit:","Actualizar código");
@@ -6568,6 +6568,7 @@ function projectWorkspaceSyncEditorFromBranch(){
 function setProjectArea(area,options={}){
   const valid=["deploy","database","editor","repository","ai","settings"];
   if(!valid.includes(area))return;
+  const previousArea=projectWorkspaceArea;
   if(projectWorkspaceOpen&&projectWorkspaceArea==="editor"&&area!=="editor"&&editorDirty&&!options.skipSave){
     if(!confirm("Existem alterações por guardar neste projecto. Guardar antes de mudar de área?"))return;
     Promise.resolve(saveProject()).then(saved=>{
@@ -6587,7 +6588,10 @@ function setProjectArea(area,options={}){
   const editorHost=$("#projectEditorHost");
   if(editorHost){
     editorHost.hidden=area!=="editor";
-    if(area==="editor")projectWorkspaceMountEditor();
+    if(area==="editor"){
+      if(previousArea!=="editor"&&projectWorkspaceRepositoryReady)projectWorkspaceSyncEditorFromBranch();
+      projectWorkspaceMountEditor();
+    }
   }
   if(area==="repository"&&projectWorkspaceRepositoryReady){
     renderRepositoryDetail();
@@ -6617,6 +6621,7 @@ async function enterProjectWorkspace(projectId,returnPage){
     await ensureRepositoryForProject(project);
     if(projectWorkspaceOpen&&String(activeProjectWorkspaceId)===String(projectId)){
       projectWorkspaceRepositoryReady=true;
+      projectWorkspaceSyncEditorFromBranch();
       if(projectWorkspaceArea==="repository")renderRepositoryDetail();
     }
   }catch(error){
