@@ -5708,7 +5708,7 @@ function renderRepositoryList(){
     const status=repo.syncState==="synced"?"Sincronizado":"Cópia local";
     return '<button class="repository-list-item '+(active?"active":"")+'" type="button" data-repository-id="'+escapeHtml(repo.id)+'" aria-current="'+(active?"true":"false")+'">'+
       '<span class="repository-avatar">luzaIcon("git-branch",18)</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>⑂ '+(repo.branches?.length||1)+'</span><span>◷ '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
-      '<span class="repository-list-star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</span></button>';
+      '<span class="repository-list-star" aria-hidden="true">'+luzaIcon("star",16,repo.favorite?"is-favorite":"")+'</span></button>';
   }).join("");
 }
 
@@ -5753,7 +5753,7 @@ function renderRepositoryDetail(){
   const branchOptions=(detail.branches||repo.branches||[]).map(branch=>
     '<option value="'+escapeHtml(branch.name)+'" '+(branch.name===detail.branchName?"selected":"")+'>'+escapeHtml(branch.name)+'</option>'
   ).join("");
-  const tabButton=(id,label,icon)=>'<button class="repository-detail-tab '+(repositoryActiveTab===id?"active":"")+'" data-repository-detail-tab="'+id+'" type="button" aria-pressed="'+(repositoryActiveTab===id?"true":"false")+'"><span>'+icon+'</span>'+label+'</button>';
+  const tabButton=(id,label,icon)=>'<button class="repository-detail-tab '+(repositoryActiveTab===id?"active":"")+'" data-repository-detail-tab="'+id+'" type="button" aria-pressed="'+(repositoryActiveTab===id?"true":"false")+'"><span>'+luzaIcon(icon,15)+'</span>'+label+'</button>';
   let content="";
   if(repositoryActiveTab==="files")content=repoRenderFiles(detail);
   else if(repositoryActiveTab==="history")content=renderRepositoryHistory(repo,detail);
