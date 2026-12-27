@@ -1699,3 +1699,14 @@ body.dark .ai-permissions-safety{background:#27234a}
 .ai-menu-new-chat .ui-icon,.ai-menu-permissions .ui-icon{width:16px;height:16px}
 .ai-attach-menu .ui-icon{width:17px;height:17px}
 .theme-setting-icon .ui-icon{width:18px;height:18px}
+
+/* Fase 7 — cartões de acção da IA: acções propostas, sempre confirmadas pelo utilizador */
+.ai-action-card{display:grid;gap:9px;margin:14px 0;padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--panel);box-shadow:var(--shadow)}
+.ai-action-heading{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--text)}
+.ai-action-heading .lc-icon{color:var(--primary)}
+.ai-action-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.ai-action-meta{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:5px 9px;border-radius:8px;background:var(--soft);color:var(--text);font-size:11px;font-weight:700}
+.ai-action-card button{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:100%;padding:9px 13px;border:1px solid var(--primary);border-radius:9px;background:var(--soft);color:var(--primary);font-size:12px;font-weight:800;cursor:pointer}
+.ai-action-card button:disabled{opacity:.55;cursor:not-allowed}
+.ai-action-card button:hover{filter:brightness(1.07)}
+.ai-action-note{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--muted);font-size:11px;line-height:1.5}
