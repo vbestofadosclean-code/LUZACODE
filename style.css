@@ -1666,3 +1666,25 @@ body.dark .ai-permissions-safety{background:#27234a}
   .ai-composer-bottom{padding:0 8px 8px 11px}
   .ai-menu-drawer{width:min(320px,88vw);padding:15px 12px}
 }
+
+/* Fase 7 — ícones e propostas de acção da IA */
+.lc-icon{display:inline-block;vertical-align:-.18em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.file-type-icon{width:17px;height:17px;opacity:.94}
+.file-node .file-icon{display:inline-flex;align-items:center;justify-content:center}
+.file-node .file-icon .lc-icon{width:16px;height:16px}
+.node-actions [role="button"] .lc-icon,.folder-import .lc-icon{display:block}
+.repository-avatar .lc-icon{width:20px;height:20px}
+.repository-list-meta .lc-icon{vertical-align:-.15em;opacity:.8}
+.repository-list-star .lc-icon{width:16px;height:16px}
+.repository-file-icon .lc-icon{width:17px;height:17px}
+.repository-file-actions button .lc-icon{width:14px;height:14px}
+.project-icon .lc-icon{width:24px;height:24px}
+.project-actions button .lc-icon{vertical-align:-.2em}
+.achievement-icon .lc-icon{width:24px;height:24px}
+.ai-history-symbol .lc-icon{width:17px;height:17px}
+.ai-project-chip>.lc-icon{vertical-align:-.2em}
+.ai-attachment-file-icon .lc-icon{width:18px;height:18px}
+.ai-action-suggestion{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--bg)}
+.ai-action-suggestion>span{color:var(--muted);font-size:11px;line-height:1.5}
+.ai-action-suggestion button{display:inline-flex;align-items:center;gap:7px;flex:none;padding:8px 11px;border:1px solid var(--primary);border-radius:9px;background:var(--soft);color:var(--primary);font-size:11px;font-weight:800;cursor:pointer}
+@media(max-width:540px){.ai-action-suggestion{align-items:flex-start;flex-direction:column}.ai-action-suggestion button{width:100%;justify-content:center}}
