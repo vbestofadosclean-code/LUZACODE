@@ -7423,21 +7423,45 @@ function aiNewConversation(scope){
 }
 function aiFormatText(value){let safe=escapeHtml(String(value||""));safe=safe.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");return safe.replace(/\n/g,"<br>");}
 function aiRenderMessageContent(message,scope){
-  const text=String(message?.content||""),blocks=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
+  const text=String(message?.content||""),blocks=[],actions=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
   let html="",last=0,match;
   while((match=re.exec(text))){
     html+=aiFormatText(text.slice(last,match.index));
-    const code=match[2].replace(/\s+$/,""),index=blocks.length;blocks.push(code);
-    const label=String(match[1]||"Código").trim();
-    const canApply=scope==="project"&&aiGetPermissions("project").editFiles&&!!activeRepositoryDetail&&projectWorkspaceRepositoryReady;
-    html+='<div class="ai-code-card"><div class="ai-code-head"><span>'+escapeHtml(label||"Código")+'</span><button type="button" class="ai-copy-code" data-ai-copy-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Copiar</button></div><pre><code>'+escapeHtml(code)+'</code></pre>';
-    if(canApply)html+='<button type="button" class="ai-apply-code" data-ai-apply-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Aplicar no ficheiro aberto</button>';
-    html+='</div>';last=re.lastIndex;
+    const label=String(match[1]||"").trim().toLowerCase(),content=String(match[2]||"").replace(/\s+$/,"");
+    if(label==="luza-action"){
+      let action=null;
+      try{action=JSON.parse(content);}catch(_){}
+      const perms=scope==="project"?aiGetPermissions("project"):{};
+      const allowed=scope==="project"&&action&&(
+        (action.type==="run_preview"&&perms.runCode===true)||
+        (action.type==="deploy"&&perms.deploy===true&&["cloudflare","netlify","vercel","render"].includes(action.provider)&&
+          (action.provider==="render"?action.environment==="production":["preview","production"].includes(action.environment)))
+      );
+      if(allowed){
+        const index=actions.length;actions.push(action);
+        const isDeploy=action.type==="deploy";
+        const title=isDeploy?"Pedido de publicação":"Pedido para executar a pré-visualização";
+        const buttonText=isDeploy?"Rever e publicar":"Rever e executar";
+        const reason=escapeHtml(String(action.reason||"Acção solicitada pela IA").slice(0,240));
+        html+='<section class="ai-action-card"><div class="ai-action-card-head"><i data-lucide="'+(isDeploy?"cloud-upload":"play-circle")+'" aria-hidden="true">'+(isDeploy?"↥":"▶")+'</i><strong>'+title+'</strong><span>À sua confirmação</span></div><p>'+reason+'</p><button type="button" class="ai-action-confirm" data-ai-run-action="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">'+buttonText+'</button><small>Nada será executado ou publicado sem a sua confirmação.</small></section>';
+      }else{
+        html+='<div class="ai-action-unavailable"><i data-lucide="lock" aria-hidden="true">⌑</i> A IA apresentou um pedido de acção, mas a permissão correspondente não está activa ou o pedido não é válido.</div>';
+      }
+    }else{
+      const index=blocks.length;blocks.push(content);
+      const labelText=String(match[1]||"Código").trim();
+      const canApply=scope==="project"&&aiGetPermissions("project").editFiles&&!!activeRepositoryDetail&&projectWorkspaceRepositoryReady;
+      html+='<div class="ai-code-card"><div class="ai-code-head"><span>'+escapeHtml(labelText||"Código")+'</span><button type="button" class="ai-copy-code" data-ai-copy-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'"><i data-lucide="copy" aria-hidden="true">⧉</i> Copiar</button></div><pre><code>'+escapeHtml(content)+'</code></pre>';
+      if(canApply)html+='<button type="button" class="ai-apply-code" data-ai-apply-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'"><i data-lucide="file-check" aria-hidden="true">✓</i> Aplicar no ficheiro aberto</button>';
+      html+='</div>';
+    }
+    last=re.lastIndex;
   }
   html+=aiFormatText(text.slice(last));
-  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>📎 '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
+  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span><i data-lucide="paperclip" aria-hidden="true">📎</i> '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
   return html;
 }
+
 function aiRenderHistory(scope){
   const target=$(scope==="project"?"#projectAiHistoryList":"#aiHistoryList");if(!target)return;
   const key=aiScopeKey(scope),search=scope==="global"?String($("#aiHistorySearch")?.value||"").toLowerCase().trim():"";
@@ -7571,16 +7595,21 @@ function aiCopyCode(scope,messageId,index){
   const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)];
   if(blocks[Number(index)]){const value=blocks[Number(index)][2].replace(/\s+$/,"");if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast("Código copiado."),()=>toast("Não foi possível copiar o código."));else toast("A cópia automática não está disponível.");}
 }
-async function aiApplyCodeBlock(messageId,index){
+async async function aiApplyCodeBlock(messageId,index){
   if(!aiGetPermissions("project").editFiles){toast("A permissão para alterar ficheiros não está activa.");return;}
   if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail){toast("O repositório do projecto ainda não está pronto.");return;}
-  const message=aiCurrentConversation("project").messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)],block=blocks[Number(index)];
-  if(!block)return;const header=String(block[1]||"").trim(),code=String(block[2]||"").replace(/\s+$/,""),repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));if(!repo)return;
+  const message=aiCurrentConversation("project").messages.find(item=>String(item.id)===String(messageId));
+  const blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)]
+    .filter(match=>String(match[1]||"").trim().toLowerCase()!=="luza-action");
+  const block=blocks[Number(index)];
+  if(!block)return;
+  const header=String(block[1]||"").trim(),code=String(block[2]||"").replace(/\s+$/,""),repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return;
   let target=null;const hinted=header.split(/\s+/).slice(1).join(" ");
   if(hinted)target=(activeRepositoryDetail.files||[]).find(file=>projectNodePath(editorProject||{},file)===hinted||String(file.name)===hinted);
   if(!target)target=(activeRepositoryDetail.files||[]).find(file=>String(file.id)===String(activeFileId));
   if(!target){toast("Abra no editor o ficheiro que pretende actualizar e volte a tentar.");return;}
-  if(!confirm("Substituir todo o conteúdo de \""+target.name+"\" pelo código sugerido? A alteração será guardada no repositório."))return;
+  if(!confirm("Substituir todo o conteúdo de \\""+target.name+"\\" pelo código sugerido? A alteração será guardada no repositório."))return;
   target.content=code;
   try{
     await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName||activeRepositoryBranch,activeRepositoryDetail.files,activeRepositoryDetail.folders);
@@ -7591,28 +7620,113 @@ async function aiApplyCodeBlock(messageId,index){
     await repoCreateCommit("Actualização sugerida pela IA");toast("Alteração aplicada ao ficheiro "+target.name+".");
   }catch(error){toast(error.message||"Não foi possível guardar a alteração.");}
 }
+async function aiRunRequestedAction(scope,messageId,index){
+  if(scope!=="project"||!activeProjectWorkspaceId){toast("Abra um projecto para utilizar esta acção.");return;}
+  const permissions=aiGetPermissions("project"),conversation=aiCurrentConversation("project");
+  if(String(conversation.projectId||"")!==String(activeProjectWorkspaceId)){toast("A conversa já não corresponde ao projecto aberto.");return;}
+  const message=conversation.messages.find(item=>String(item.id)===String(messageId));
+  if(!message||message.role!=="assistant")return;
+  const actions=[...String(message.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)]
+    .filter(match=>String(match[1]||"").trim().toLowerCase()==="luza-action");
+  const block=actions[Number(index)];
+  if(!block)return;
+  let action;try{action=JSON.parse(block[2]);}catch(_){toast("O pedido da IA não é válido.");return;}
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+  if(!project){toast("Não foi possível identificar o projecto actual.");return;}
+  if(action.type==="run_preview"){
+    if(!permissions.runCode){toast("Conceda primeiro a permissão de pré-visualização à IA.");return;}
+    if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail){toast("O repositório deste projecto ainda não está pronto.");return;}
+    const reason=String(action.reason||"A IA pediu para executar a pré-visualização.").slice(0,240);
+    if(!confirm(reason+"\n\nO projecto será executado apenas na pré-visualização isolada do LUZACODE. Continuar?"))return;
+    setProjectArea("editor",{skipSave:true});
+    try{runCode();toast("Pré-visualização executada a seu pedido.");}
+    catch(error){toast(error.message||"Não foi possível executar a pré-visualização.");}
+    return;
+  }
+  if(action.type!=="deploy"||!permissions.deploy){toast("Este pedido de publicação não está autorizado.");return;}
+  const provider=String(action.provider||"");
+  if(!["cloudflare","netlify","vercel","render"].includes(provider)){toast("O fornecedor pedido não é suportado.");return;}
+  const environment=provider==="render"?"production":String(action.environment||"preview");
+  if(!["preview","production"].includes(environment)){toast("O ambiente de publicação não é válido.");return;}
+  if(projectDeployBusy){toast("Já existe uma publicação em curso.");return;}
+  let files=[];
+  try{
+    const current=await projectDeployRequest("GET");
+    const connections=Array.isArray(current.connections)?current.connections:[];
+    const connection=connections.find(item=>item.provider===provider&&item.status==="connected");
+    if(!connection)throw new Error("O serviço "+(projectDeployProviderNames[provider]||provider)+" não está ligado ou precisa de atenção.");
+    if(provider!=="render"){
+      files=projectDeployCurrentFiles();
+      const totalChars=files.reduce((sum,file)=>sum+file.content.length,0);
+      if(totalChars>10500000)throw new Error("O projecto é demasiado grande para esta publicação.");
+    }
+    const reason=String(action.reason||"A IA pediu para publicar este projecto.").slice(0,240);
+    const target=connection.targetName||connection.displayName||projectDeployProviderNames[provider]||provider;
+    const productionWarning=environment==="production"
+      ?"\n\nATENÇÃO: esta publicação irá actualizar o ambiente de PRODUÇÃO, que pode estar público."
+      :"\n\nEsta publicação será enviada para PRÉ-VISUALIZAÇÃO.";
+    const renderWarning=provider==="render"?"\nO Render publicará a origem Git que já está ligada ao serviço; não receberá os ficheiros internos desta branch do LUZACODE.":"";
+    if(!confirm(reason+"\n\nFornecedor: "+providerDeployLabel(provider)+"\nDestino: "+target+productionWarning+renderWarning+"\n\nAutoriza esta publicação?"))return;
+    if(environment==="production"&&!confirm("CONFIRMAÇÃO ADICIONAL: confirma que queres publicar no ambiente de PRODUÇÃO deste serviço?"))return;
+    projectDeployBusy=true;
+    const result=await projectDeployRequest("POST",{
+      action:"deploy",provider:provider,environment:environment,
+      branchName:activeRepositoryDetail?.branchName||"main",
+      projectName:project.name||"Projecto LUZACODE",
+      files:provider==="render"?undefined:files
+    });
+    projectDeployConnections=Array.isArray(result.connections)?result.connections:connections;
+    projectDeployHistory=Array.isArray(result.history)?result.history:[];
+    projectDeployRender();
+    toast(projectDeployStatusText(result.deployment?.status||"queued")+": "+(projectDeployProviderNames[provider]||provider)+".");
+  }catch(error){toast(error.message||"Não foi possível concluir a publicação.");}
+  finally{projectDeployBusy=false;projectDeployRender();}
+}
+function providerDeployLabel(provider){return ({cloudflare:"Cloudflare Pages",netlify:"Netlify",vercel:"Vercel",render:"Render"})[provider]||provider;}
+
 function aiOpenPermissions(scope){
   aiSetMenuOpen(scope,false);aiLoadAccountState();aiPermissionEditingScope=scope;
   const project=scope==="project"?projects.find(item=>String(item.id)===String(activeProjectWorkspaceId)):null;
   $("#aiPermissionsScopeLabel").textContent=scope==="project"?"Projecto · "+(project?.name||"Projecto actual"):"Modo geral";
-  $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
+  $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto. As acções continuam sujeitas à sua confirmação.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos. Acções de projecto só podem ser autorizadas dentro de cada projecto.";
   const perms=aiGetPermissions(scope);
   Object.entries({projectList:"aiPermissionProjectList",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=["runCode","database","deploy"].includes(key)||(scope==="project"&&key==="projectList")||(scope==="global"&&key==="editFiles");}
+    const input=$("#"+id);
+    if(input){
+      input.checked=!!perms[key];
+      input.disabled=(scope==="project"&&key==="projectList")||
+        (scope==="global"&&["editFiles","runCode","database","deploy"].includes(key));
+    }
   });
   $("#aiPermissionsModal").hidden=false;
 }
 function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope;
   if(scope==="project"){
-    const id=String(activeProjectWorkspaceId||"");if(reset)delete aiPermissionStore.projects[id];
-    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,database:false,deploy:false,runCode:false};
+    const id=String(activeProjectWorkspaceId||"");
+    if(reset)delete aiPermissionStore.projects[id];
+    else aiPermissionStore.projects[id]={
+      readFiles:!!$("#aiPermissionReadFiles")?.checked,
+      attachments:!!$("#aiPermissionAttachments")?.checked,
+      editFiles:!!$("#aiPermissionEditFiles")?.checked,
+      projectList:false,
+      runCode:!!$("#aiPermissionRunCode")?.checked,
+      database:!!$("#aiPermissionDatabase")?.checked,
+      deploy:!!$("#aiPermissionDeploy")?.checked
+    };
   }else{
     if(reset)aiPermissionStore.global=null;
-    else aiPermissionStore.global={projectList:!!$("#aiPermissionProjectList")?.checked,readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,database:false,deploy:false,runCode:false};
+    else aiPermissionStore.global={
+      projectList:!!$("#aiPermissionProjectList")?.checked,
+      readFiles:!!$("#aiPermissionReadFiles")?.checked,
+      attachments:!!$("#aiPermissionAttachments")?.checked,
+      editFiles:false,runCode:false,database:false,deploy:false
+    };
   }
-  aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
+  aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);
+  toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
 }
+
 function aiWireScope(scope){
   const textarea=$("#"+(scope==="project"?"projectAiComposer":"aiComposer")),send=$("#"+(scope==="project"?"projectAiSendBtn":"aiSendBtn"));
   textarea?.addEventListener("input",()=>aiUpdateComposer(scope));
@@ -7626,7 +7740,8 @@ function aiWireScope(scope){
   const messages=$("#"+(scope==="project"?"projectAiMessages":"aiMessages"));
   messages?.addEventListener("click",event=>{
     const copy=event.target.closest("[data-ai-copy-code]");if(copy){aiCopyCode(scope,copy.dataset.aiMessageId,copy.dataset.aiCopyCode);return;}
-    const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project")void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);
+    const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project"){void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);return;}
+    const action=event.target.closest("[data-ai-run-action]");if(action&&scope==="project"){void aiRunRequestedAction(scope,action.dataset.aiMessageId,action.dataset.aiRunAction);return;}
   });
   $("#"+(scope==="project"?"projectAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-prompt]");if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}});
   document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
