@@ -1,146 +1,132 @@
-# LUZACODE — Fase 3: sistema próprio de repositórios
+# LUZACODE — Fase 3: ambiente individual de projecto e repositório próprio
 
 **Data:** 27 de dezembro de 2026  
-**Branch:** `fase-3/repositorios`  
-**Base:** `fase-2/mobile-first`  
-**Objectivo:** introduzir no LUZACODE uma área própria para organizar código e controlar versões, integrada com o editor existente e desenhada para computador e telemóvel.
+**Branch:** `fase-3/estrutura-projecto`  
+**Base funcional:** `fase-3/repositorios`  
+**Objectivo:** cada projecto passa a ter um ambiente próprio, com navegação contextual, editor principal e repositório privado individual.
 
-## 1. Resultado desta fase
+## 1. Nova arquitectura
 
-A Fase 3 cria uma área de **Repositórios** separada dos **Projectos**. Os projectos guardados continuam a funcionar como antes; um repositório é uma entidade independente com branches, working tree, commits e histórico de versões.
+A área global de Projectos contém apenas a lista de projectos. Os repositórios deixaram de aparecer nessa lista como uma área separada.
 
-A área tem:
-- lista pesquisável de repositórios;
-- filtros para activos, favoritos, arquivados e todos;
-- cartões com estado de sincronização, branches e commits;
-- painel de detalhe do repositório;
-- criação a partir de um projecto guardado ou com README inicial;
-- identificação de repositório privado;
-- gestão de branches;
-- gestão de ficheiros e pastas;
-- commits com mensagem, autor, data, branch e versão-pai;
-- snapshots dos ficheiros e pastas por commit;
+Ao abrir um projecto, o LUZACODE entra num ambiente dedicado a esse projecto. A barra de navegação normal é substituída por seis áreas:
+
+1. **Deploy** — serviços Cloudflare, Netlify, Vercel e Render.
+2. **Base de dados** — Supabase, Firebase, Neon e MongoDB.
+3. **Editor** — editor principal do projecto; é a área aberta por omissão.
+4. **Repositório** — o repositório privado daquele projecto, com branches, ficheiros, commits e histórico.
+5. **LUZA CODE AI** — espaço de assistência contextual, preparado para a Fase 6.
+6. **Definições** — nome, descrição e tecnologia principal do projecto.
+
+O botão **Voltar**, no canto superior esquerdo, sai do ambiente do projecto e devolve à página normal de onde o projecto foi aberto. A navegação habitual do LUZACODE continua preservada fora deste ambiente.
+
+## 2. Um repositório por projecto
+
+O repositório é associado ao identificador do projecto. Quando um projecto é aberto pela primeira vez, o LUZACODE cria o respectivo repositório privado, copia a árvore actual de ficheiros e pastas para a branch `main` e cria o commit inicial.
+
+Quando o projecto já tem repositório, o LUZACODE recupera o estado local/remoto desse mesmo repositório. Não cria um repositório global nem mistura o conteúdo de projectos diferentes.
+
+O repositório mantém:
+- branch principal `main`;
+- branches adicionais com árvores próprias;
+- criação, abertura, renomeação e remoção segura de ficheiros;
+- criação e renomeação de pastas e remoção de pastas vazias;
+- commits com mensagem, autor, data, branch, pai e snapshot;
+- histórico de versões;
 - restauro de uma versão como um novo commit;
-- favoritos e arquivo sem apagar o histórico;
-- edição dos ficheiros no editor normal do LUZACODE;
-- exportação da árvore actual para ZIP.
+- favorito, arquivo e definições privadas;
+- exportação ZIP.
 
-## 2. Modelo de utilização
+O editor é a área principal de edição. Guardar na branch `main` actualiza também o documento do projecto; guardar numa branch alternativa actualiza apenas essa branch, sem substituir os ficheiros da branch principal. Ao mudar de branch, o editor passa a mostrar a árvore dessa branch.
 
-### Criar um repositório
+## 3. Estrutura de dados por projecto
 
-O utilizador pode criar um repositório vazio, que começa com um `README.md`, ou copiar o conteúdo de um projecto já guardado. O projecto de origem não é apagado nem modificado.
-
-Cada repositório começa com uma branch `main` e um commit inicial (`Initial commit`).
-
-### Trabalhar com branches
-
-Cada branch mantém a sua própria árvore de ficheiros e pastas. O utilizador pode criar branches com nomes próprios, mudar de branch e continuar a trabalhar sem substituir os ficheiros de outra branch.
-
-Para manter os identificadores de documentos seguros e simples, os nomes de branches nesta fase aceitam letras, números, ponto, hífen e underscore; não aceitam espaços nem barras.
-
-### Guardar e criar commits
-
-O botão **Guardar ficheiros** no editor grava a árvore de trabalho da branch activa. O botão **Commit** cria um registo de versão com:
-- mensagem do commit;
-- branch;
-- autor associado à conta;
-- data;
-- identificador;
-- commit-pai;
-- número de ficheiros;
-- snapshot dos ficheiros e pastas.
-
-As alterações feitas directamente na área de ficheiros ficam assinaladas como locais pendentes até serem guardadas num commit. O histórico anterior não é reescrito quando é criado um novo commit.
-
-### Restaurar versões
-
-A acção Restaurar recupera os ficheiros e pastas do snapshot escolhido e cria um novo commit na branch actual. Não apaga nem substitui os commits anteriores.
-
-### Exportar
-
-O botão ZIP usa o exportador já existente no LUZACODE, mantendo os caminhos de ficheiros e a estrutura de pastas. A exportação não altera o conteúdo do repositório.
-
-## 3. Estrutura de dados
-
-A Fase 3 mantém o Firebase/Firestore actual. O modelo remoto preparado é:
+A estrutura remota passa a ficar dentro do documento do projecto:
 
 ```text
-users/{uid}/repositories/{repoId}
-  branches/{branchId}
-    files/{fileId}
-    folders/{folderId}
-  commits/{commitId}
-    files/{fileId}
-    folders/{folderId}
+users/{uid}/projects/{projectId}
+  repository/{repositoryId}
+    branches/{branchId}
+      files/{fileId}
+      folders/{folderId}
+    commits/{commitId}
+      files/{fileId}
+      folders/{folderId}
 ```
 
-O documento principal guarda os metadados do repositório (nome, slug, descrição, visibilidade, branch principal/actual, contagens, favorito, arquivo e datas).
+O documento do projecto continua a guardar os dados necessários à lista e à abertura inicial. O documento do repositório guarda metadados e a associação ao projecto. Cada branch tem uma árvore de trabalho própria e cada commit guarda um snapshot imutável dos ficheiros e pastas.
 
-Cada branch guarda a sua própria árvore de trabalho. Cada commit guarda os metadados e snapshots próprios dos ficheiros e pastas dessa versão. O conteúdo não é duplicado num único documento de metadados.
+A cache local mantém a mesma separação por conta, repositório e branch. Os identificadores pendentes de branches e commits continuam a ser mantidos para tentar sincronizar posteriormente.
 
-O navegador mantém uma cópia local por conta e por branch. As alterações de working tree e os commits que não conseguem chegar à nuvem ficam registados como pendentes por branch/commit. Numa gravação posterior com ligação disponível, o LUZACODE volta a tentar sincronizar as branches pendentes e os snapshots de commits guardados localmente. A interface mantém o estado local enquanto existir trabalho pendente e não apresenta uma cópia local como se estivesse sincronizada.
+**Atenção às regras Firestore:** a aplicação usa agora subcolecções `repository` dentro de cada documento de projecto. As regras existentes no Firebase Console não foram consultadas nem alteradas nesta fase. Se não autorizarem explicitamente essas subcolecções para o UID proprietário, as operações remotas serão recusadas e a aplicação manterá a cópia local pendente. Antes da aprovação final, as regras têm de ser revistas e testadas.
 
-## 4. Segurança e visibilidade
+## 4. Deploy e bases de dados
 
-Nesta fase, os repositórios são **privados e associados à conta autenticada**. O modo local pode manter repositórios apenas no dispositivo, sem os sincronizar com outras contas.
+A área Deploy apresenta quatro opções:
+- Cloudflare;
+- Netlify;
+- Vercel;
+- Render.
 
-Não foi activada visibilidade pública, partilha por link nem colaboração multiutilizador. As regras actuais do Firestore não estão guardadas no repositório e ainda não foram auditadas no Firebase Console. Antes de expor repositórios a outras pessoas, será necessário:
-1. confirmar regras de leitura/escrita por UID;
-2. garantir que o proprietário não pode ser alterado pelo cliente;
-3. definir regras de acesso público e partilha;
-4. testar acesso entre duas contas distintas.
+A área Base de dados apresenta:
+- Supabase;
+- Firebase;
+- Neon;
+- MongoDB.
 
-A interface não promete acesso público ou colaboração enquanto estes controlos não forem implementados e testados.
+Cada fornecedor tem uma acção **Conectar**. Nesta fase, os botões apresentam o estado de preparação e indicam a fase técnica necessária. Não recolhem, guardam nem enviam tokens, palavras-passe, connection strings ou chaves privadas.
 
-## 5. Limites desta implementação
+A ligação real fica para as fases próprias:
+- **Fase 4:** integração e ligação segura de bases de dados.
+- **Fase 5:** integração e ligação de serviços de Deploy.
 
-- O sistema é um gestor interno de repositórios e versões do LUZACODE; não é ainda um servidor Git compatível com o protocolo Git.
-- Não há ligação remota a GitHub/GitLab, push/pull, pull requests, merge requests ou colaboração em equipa.
-- A branch principal inicial é `main`; não há ainda protecção de branches, tags, releases ou comparação visual de diferenças.
-- O conteúdo de cada ficheiro é guardado em documentos Firestore separados. A aplicação recusa sincronizar um documento de ficheiro superior a 850 KiB e preserva a cópia local. O suporte durável a ficheiros grandes e binários deve ser evoluído com a arquitectura de armazenamento da fase própria.
-- O carregamento do histórico remoto apresenta os 40 commits mais recentes; o contador mantém o total conhecido.
-- A segurança efectiva do Firestore depende das regras configuradas no Firebase Console, que não foram modificadas nesta fase.
-- A migração Firebase → Supabase continua suspensa e não foi iniciada.
+Assim, a interface não apresenta fornecedores como conectados quando ainda não existe uma ligação real configurada.
 
-## 6. Compatibilidade
+## 5. LUZA CODE AI e definições
 
-- Os projectos existentes continuam na colecção `users/{uid}/projects`.
-- Os repositórios usam a subcolecção separada `users/{uid}/repositories`.
-- Não foram convertidos nem apagados projectos antigos.
-- Cursos, desafios, favoritos, autenticação, cache local, IndexedDB e recuperação do editor foram mantidos.
-- Não foram introduzidos frameworks, dependências ou processo de build.
-- A navegação principal existente foi mantida; a área de repositórios fica dentro do espaço de trabalho, no separador próprio.
+A área LUZA CODE AI é contextual ao projecto e encontra-se preparada para a integração prevista na Fase 6. Ainda não executa operações de IA.
 
-## 7. Verificações realizadas
+As definições permitem alterar nome, descrição e tecnologia principal do projecto. As alterações são guardadas na cache local e sincronizadas para o documento do projecto quando a conta e o Firestore estão disponíveis.
 
-- [x] Branch própria criada a partir de `fase-2/mobile-first`.
-- [x] JavaScript verificado com compilação sintáctica.
-- [x] HTML verificado para IDs duplicados.
-- [x] CSS verificado para equilíbrio de blocos.
-- [x] Estrutura de repositórios, branches e commits separada dos projectos.
-- [x] Cópia local e marcadores de sincronização pendente implementados.
-- [x] Protecção de alterações não guardadas ao trocar de repositório/branch ou restaurar versões.
-- [x] Exportação ZIP reutiliza o exportador existente.
-- [ ] Testar criação, sincronização e leitura numa conta Firebase real.
-- [ ] Confirmar as regras Firestore para as subcolecções de repositórios.
-- [ ] Testar duas contas e confirmar isolamento.
-- [ ] Testar restauro, mudança de branch e exportação em telemóvel.
-- [ ] Testar ficheiros binários e limites de tamanho no ambiente publicado.
+## 6. Compatibilidade e protecção de dados
 
-**Limitação dos testes:** as verificações executadas nesta fase são estáticas. Não foram executadas operações em contas de teste nem confirmadas as regras do Firestore. Assim, a sincronização real entre dispositivos ainda precisa de validação com uma conta autenticada.
+- Os projectos existentes não são eliminados nem convertidos.
+- Os dados antigos continuam na colecção `users/{uid}/projects`.
+- O repositório é criado numa subcolecção própria de cada projecto.
+- O conteúdo do projecto original e a sua branch `main` são mantidos sincronizados quando se guarda o editor.
+- Branches alternativas não substituem o projecto principal.
+- Commits anteriores não são apagados quando uma versão é restaurada.
+- A cópia local e os marcadores de sincronização pendente continuam activos.
+- Cursos, desafios, autenticação, favoritos, recuperação do editor e preferências da aplicação foram preservados.
+- A branch `main` do GitHub não é alterada nesta fase.
 
-## 8. Critérios para aprovar a Fase 3
+## 7. Limites desta fase
 
-A fase só deve ser considerada aprovada depois de confirmar que:
-- criar repositórios e importar projectos funciona;
-- os ficheiros e pastas se mantêm ao recarregar;
-- branches mantêm árvores separadas;
-- commits guardam snapshots completos;
-- restaurar cria uma nova versão sem apagar o histórico;
-- o editor guarda na branch certa;
-- os projectos normais não são confundidos com repositórios;
-- os dados de uma conta não são visíveis noutra;
-- a experiência de lista, detalhe e edição é confortável em telemóvel e computador.
+- Os botões Conectar de Deploy e Bases de dados são pontos de entrada visuais; não fazem OAuth nem guardam credenciais. A ligação funcional fica nas Fases 4 e 5.
+- LUZA CODE AI continua em preparação; a implementação funcional é prevista para a Fase 6.
+- O gestor de repositórios é interno ao LUZACODE; ainda não implementa o protocolo Git para push/pull, GitHub/GitLab, pull requests ou colaboração.
+- Repositórios são privados nesta fase. Não existe partilha pública.
+- O suporte de ficheiros grandes e armazenamento durável será tratado na fase de armazenamento.
+- As regras Firestore para as subcolecções novas ainda precisam de validação no Firebase Console.
 
-A branch `main` não é actualizada nesta fase.
+## 8. Verificações e testes pendentes
+
+Verificações estáticas previstas:
+- [x] Área Projectos sem lista global de repositórios.
+- [x] Navegação individual com os seis módulos definidos.
+- [x] Editor principal integrado no ambiente do projecto.
+- [x] Botão Voltar para a navegação normal.
+- [x] Lista de fornecedores de Deploy e bases de dados com acção Conectar.
+- [x] Repositório associado ao identificador do projecto.
+- [x] Dados do repositório endereçados em subcolecções dentro do projecto.
+- [x] Branches e commits independentes e sincronização pendente preservada.
+- [ ] Testar criação e abertura de projectos numa conta Firebase real.
+- [ ] Confirmar regras de acesso às subcolecções `repository`.
+- [ ] Confirmar isolamento de dados entre duas contas.
+- [ ] Testar criação/troca de branches, commits e restauro em diferentes projectos.
+- [ ] Testar a navegação completa e a edição em Android, na vertical e na horizontal.
+- [ ] Validar o estado real das opções de conexão nas Fases 4 e 5.
+
+**Critério de aprovação:** um projecto deve abrir no seu próprio ambiente; cada projecto deve ter um único repositório privado; o editor deve trabalhar sobre a branch seleccionada; o botão Voltar deve devolver à navegação habitual; e os dados de dois projectos/contas não podem ser misturados.
+
+As verificações estáticas não substituem os testes funcionais com contas de teste e regras reais do Firestore.
