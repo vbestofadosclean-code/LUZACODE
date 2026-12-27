@@ -5937,7 +5937,7 @@ $("#repoEditorCommitBtn")?.addEventListener("click",async()=>{
   if(message===null)return;
   await repoCreateCommit(message.trim());
 });
-$("#saveBtn")?.addEventListener("click",()=>{void saveProject();});
+// O onclick original do V1 chama saveProject(), incluindo o dispatcher do repositório; não duplicar o evento.
 
 async function repoCreateCommit(message){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
