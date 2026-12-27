@@ -6890,11 +6890,11 @@ async function projectDatabaseRequest(method,body){
   const send=async forceRefresh=>{
     const token=await user.getIdToken(!!forceRefresh);
     const options={method:method,headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}};
-    let url="/api/database?projectId="+encodeURIComponent(projectId);
+    let url="https://luzacode-database-api.vbestofadosclean.workers.dev/api/database?projectId="+encodeURIComponent(projectId);
     if(method==="POST"){
       options.headers["Content-Type"]="application/json";
       options.body=JSON.stringify({...body,projectId:projectId});
-      url="/api/database";
+      url="https://luzacode-database-api.vbestofadosclean.workers.dev/api/database";
     }
     return fetch(url,options);
   };
