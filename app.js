@@ -7535,8 +7535,10 @@ function aiOpenProjectPicker(){
   modal.hidden=false;
 }
 function aiSafeProjectFilePath(value){
-  const path=String(value||"").replace(/\\/g,"/");
-  return !!path&&!path.startsWith("/")&&!path.split("/").includes("..")&&!/(^|\\/)(?:\\.env(?:$|\\.)|\\.git|node_modules|credentials?|secrets?)(\\/|$)/i.test(path);
+  const path=String(value||"").replace(/\\/g,"/").trim();
+  if(!path||path.startsWith("/")||path.split("/").includes(".."))return false;
+  const forbidden=[".git","node_modules",".env","credentials","credential","secrets","secret"];
+  return !path.toLowerCase().split("/").some(part=>forbidden.some(name=>part===name||(name===".env"&&part.startsWith(".env."))));
 }
 async function aiLoadProjectFiles(project,limit=80){
   const id=String(project?.id||"");if(!id)return {branch:"main",files:[],truncated:false};
