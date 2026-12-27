@@ -5946,9 +5946,15 @@ async function repoSwitchBranch(name){
     await saveActiveRepositoryWorktree();
   }
   activeRepositoryBranch=name;repo.currentBranch=name;
-  repoPending(repo.id,true,currentUser?.uid);
   activeRepositoryDetail=await repoLoadDetail(repo.id,name);
   repoSaveDetailLocal(repo.id,name,activeRepositoryDetail);
+  repoPending(repo.id,true,currentUser?.uid);
+  if(currentUser?.uid&&firestoreDb){
+    try{
+      await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
+      repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
+    }catch(error){repo.syncState="local";}
+  }
   if(activeRepositoryId===repo.id&&$("#write")?.classList.contains("active")){
     editorProject=normalizeProject({id:null,name:repo.name,lang:"html",code:activeRepositoryDetail.files.find(file=>getFileExtension(file.name)==="html")?.content||"",files:activeRepositoryDetail.files,folders:activeRepositoryDetail.folders});
     activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
