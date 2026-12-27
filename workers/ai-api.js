@@ -211,6 +211,8 @@ export default {
     catch(error){
       const message=String(error?.message||"");
       const status=/Inicie sessão|sessão expirou|sessão da conta|chave de sessão/i.test(message)?401:
+        /Workers Paid plan|paid plan|requires a paid|5035/i.test(message)?403:
+        /daily free allocation|free allocation|neurons|out of capacity|429/i.test(message)?429:
         /não autorizada|Firebase não autorizou|não está sincronizado|propriedade|não é válido/i.test(message)?403:
         /ultrapassa o limite/i.test(message)?413:400;
       return json({error:message||"Não foi possível concluir o pedido ao LUZACODE AI."},status,cors);
