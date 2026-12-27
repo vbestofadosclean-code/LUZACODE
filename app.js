@@ -7470,13 +7470,33 @@ function aiRenderMessageContent(message,scope){
     html+=aiFormatText(text.slice(last,match.index));
     const code=match[2].replace(/\s+$/,""),index=blocks.length;blocks.push(code);
     const label=String(match[1]||"Código").trim();
-    const canApply=scope==="project"&&aiGetPermissions("project").editFiles&&!!activeRepositoryDetail&&projectWorkspaceRepositoryReady;
-    html+='<div class="ai-code-card"><div class="ai-code-head"><span>'+escapeHtml(label||"Código")+'</span><button type="button" class="ai-copy-code" data-ai-copy-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Copiar</button></div><pre><code>'+escapeHtml(code)+'</code></pre>';
-    if(canApply)html+='<button type="button" class="ai-apply-code" data-ai-apply-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Aplicar no ficheiro aberto</button>';
-    html+='</div>';last=re.lastIndex;
+    if(label.toLowerCase()==="luza-action"){
+      let action=null;
+      try{action=JSON.parse(code);}catch(_){}
+      const permissions=scope==="project"?aiGetPermissions("project"):{runCode:false,deploy:false};
+      if(action&&scope==="project"&&action.type==="run_preview"&&permissions.runCode){
+        const reason=String(action.reason||"A IA propõe executar o projecto na pré-visualização isolada.").slice(0,280);
+        html+='<div class="ai-action-card"><div class="ai-action-heading">'+lcIcon("play",17)+' <strong>Executar pré-visualização</strong></div><p>'+escapeHtml(reason)+'</p><button type="button" data-ai-action="run_preview">'+lcIcon("play",14)+' Confirmar execução</button></div>';
+      }else if(action&&scope==="project"&&action.type==="deploy"&&permissions.deploy&&Object.prototype.hasOwnProperty.call(projectDeployProviderNames,String(action.provider||""))&&["preview","production"].includes(String(action.environment||""))){
+        const provider=String(action.provider),environment=String(action.environment);
+        const reason=String(action.reason||"A IA propõe preparar uma publicação.").slice(0,280);
+        if(provider!=="render"||environment==="production"){
+          html+='<div class="ai-action-card"><div class="ai-action-heading">'+lcIcon("cloud-upload",17)+' <strong>Pedido de Deploy</strong></div><p>'+escapeHtml(reason)+'</p><div class="ai-action-meta">'+escapeHtml(projectDeployProviderNames[provider])+' · '+(environment==="production"?"Produção":"Pré-visualização")+'</div><button type="button" data-ai-action="deploy" data-ai-provider="'+escapeHtml(provider)+'" data-ai-environment="'+escapeHtml(environment)+'">'+lcIcon("external-link",14)+' Rever no Deploy</button></div>';
+        }else{
+          html+='<div class="ai-action-note">O Render só pode ser utilizado no ambiente de produção.</div>';
+        }
+      }else{
+        html+='<div class="ai-action-note">A acção proposta não está disponível neste contexto ou a permissão correspondente está desligada.</div>';
+      }
+    }else{
+      const canApply=scope==="project"&&aiGetPermissions("project").editFiles&&!!activeRepositoryDetail&&projectWorkspaceRepositoryReady;
+      html+='<div class="ai-code-card"><div class="ai-code-head"><span>'+escapeHtml(label||"Código")+'</span><button type="button" class="ai-copy-code" data-ai-copy-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Copiar</button></div><pre><code>'+escapeHtml(code)+'</code></pre>';
+      if(canApply)html+='<button type="button" class="ai-apply-code" data-ai-apply-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Aplicar no ficheiro aberto</button>';
+      html+='</div>';
+    }
+    last=re.lastIndex;
   }
   html+=aiFormatText(text.slice(last));
-  if(message.showDeployLink&&scope==="project")html+='<div class="ai-action-suggestion"><span>Pedido de publicação preparado. Revê o destino e confirma na área Deploy.</span><button type="button" data-ai-open-deploy>'+lcIcon("cloud-upload",15)+' Abrir Deploy</button></div>';
   if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>'+lcIcon("paperclip",13)+' '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
   return html;
 }
