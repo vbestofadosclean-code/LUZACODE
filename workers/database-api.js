@@ -361,13 +361,16 @@ async function testFirebase(credentials) {
     throw new Error("O Firebase não reconheceu a chave Web ou o projecto. Confirme a configuração.");
   }
   if (response.status >= 500) throw new Error("O serviço Firebase não respondeu correctamente. Tente novamente.");
+  if (!/INVALID_ID_TOKEN|CONFIGURATION_NOT_FOUND|OPERATION_NOT_ALLOWED/i.test(errorText)) {
+    throw new Error("O Identity Toolkit não confirmou a configuração. Verifique a chave Web, o Project ID e se o serviço de autenticação está disponível.");
+  }
   return {
     provider: "firebase",
     displayName: "Firebase",
     endpointHost: "firebase.googleapis.com",
     databaseName: config.projectId,
     verificationLevel: "configuration",
-    message: "A chave Web e o projecto foram aceites pelo serviço de identidade. As permissões do Firestore e as regras de segurança ainda devem ser testadas pela aplicação criada."
+    message: "O Identity Toolkit aceitou a chave Web para o teste de configuração. Isto não confirma que o Project ID e a chave pertencem ao mesmo projecto, nem testa acesso ao Firestore ou as respectivas regras."
   };
 }
 
