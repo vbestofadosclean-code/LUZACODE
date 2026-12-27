@@ -5473,6 +5473,62 @@ async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
   repo.syncState="synced";
   return true;
 }
+function repoPendingCommitsBase(repoId){return "luzacode_pending_repository_commits_"+String(repoId);}
+async function repoSyncPendingCommits(repo,uid){
+  if(!uid||!firestoreDb||!repo)return false;
+  const base=repoPendingCommitsBase(repo.id);
+  const pending=readProjectIdList(base,uid);
+  let allSynced=true;
+  for(const commitId of pending){
+    const snapshot=readAccountJSON("luzacode_repository_commit_"+repo.id+"_"+commitId,uid,null);
+    if(!snapshot?.commit){allSynced=false;continue;}
+    const commit=snapshot.commit;
+    const files=(snapshot.files||[]).map(file=>({
+      id:String(file.id),name:String(file.name),parentId:file.parentId||null,
+      content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||"",
+      size:Number(file.size)||0,order:Number(file.order)||0
+    }));
+    const folders=(snapshot.folders||[]).map(folder=>({
+      id:String(folder.id),name:String(folder.name),parentId:folder.parentId||null,order:Number(folder.order)||0
+    }));
+    try{
+      repoValidateCloudSize(files,"ficheiros do commit pendente");
+      repoValidateCloudSize(folders,"pastas do commit pendente");
+      const repoRef=repoFirestoreRef(uid,repo.id);
+      const commitRef=repoRef.collection("commits").doc(String(commit.id));
+      await commitRef.set({
+        message:commit.message,branch:commit.branch,parent_commit_id:commit.parentCommitId||"",
+        created_at:commit.createdAt,file_count:commit.fileCount,author:commit.author||"Conta LUZACODE"
+      },{merge:true});
+      await Promise.all([
+        repoWriteSnapshotCollection(commitRef.collection("files"),files),
+        repoWriteSnapshotCollection(commitRef.collection("folders"),folders)
+      ]);
+      updateProjectIdList(base,commitId,false,uid);
+    }catch(error){
+      allSynced=false;
+      console.warn("Commit pendente ainda não sincronizado:",commitId,error);
+    }
+  }
+  const remaining=readProjectIdList(base,uid);
+  if(remaining.length){
+    repoPending(repo.id,true,uid);repo.syncState="local";
+    return false;
+  }
+  await repoRefSetMeta(repo,uid);
+  repo.syncState="synced";
+  repoPending(repo.id,false,uid);
+  return allSynced;
+}
+async function repoRefSetMeta(repo,uid){
+  await repoFirestoreRef(uid,repo.id).set(repoMetaPayload(repo),{merge:true});
+}
+const repoOriginalSaveBranchCloud=repoSaveBranchCloud;
+repoSaveBranchCloud=async function(repo,branchName,detail,uid=currentUser?.uid){
+  const saved=await repoOriginalSaveBranchCloud(repo,branchName,detail,uid);
+  if(saved&&uid)await repoSyncPendingCommits(repo,uid);
+  return saved;
+};
 async function repoLoadIndexFromCloud(uid=currentUser?.uid){
   if(!uid||!firestoreDb)return false;
   const cached=luzacodeRepositories.map(repoNormalizeMeta);
@@ -5872,6 +5928,7 @@ async function repoCreateCommit(message){
     createdAt:now,fileCount:files.length,author:currentUser?.displayName||currentUser?.email||"Conta LUZACODE"
   };
   writeAccountJSON("luzacode_repository_commit_"+repo.id+"_"+id,{files,folders,commit});
+  if(currentUser?.uid)updateProjectIdList(repoPendingCommitsBase(repo.id),id,true,currentUser.uid);
   try{
     if(currentUser?.uid&&firestoreDb){
       const repoRef=repoFirestoreRef(currentUser.uid,repo.id);
@@ -5898,6 +5955,7 @@ async function repoCreateCommit(message){
       repoPending(repo.id,true,currentUser.uid);
       repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;
       await repoRef.set(repoMetaPayload(repo),{merge:true});
+      if(currentUser?.uid)updateProjectIdList(repoPendingCommitsBase(repo.id),id,false,currentUser.uid);
       repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
     }else{
       branch.headCommitId=id;branch.updatedAt=now;
@@ -5905,7 +5963,7 @@ async function repoCreateCommit(message){
     }
   }catch(error){
     console.warn("O commit foi mantido na cópia local; a sincronização ficou pendente.",error);
-    branch.headCommitId=previousHeadCommitId;branch.updatedAt=now;
+    branch.headCommitId=id;branch.updatedAt=now;
     repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;
     repo.syncState="local";repoPending(repo.id,true,currentUser?.uid);
     toast("Commit local criado; não foi possível sincronizar com a nuvem. Verifique as regras do Firestore.");
