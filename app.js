@@ -5344,7 +5344,8 @@ function repoNormalizeMeta(value){
     updatedAt:String(value?.updatedAt||now),
     createdAt:String(value?.createdAt||now),
     lastCommitMessage:String(value?.lastCommitMessage||""),
-    syncState:String(value?.syncState||"local")
+    syncState:String(value?.syncState||"local"),
+    commitList:Array.isArray(value?.commitList)?value.commitList:[]
   };
 }
 function repoIndexLocal(){
@@ -5832,11 +5833,14 @@ $("#saveBtn")?.addEventListener("click",()=>{void saveProject();});
 async function repoCreateCommit(message){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
   if(!repo||!activeRepositoryDetail)return false;
+  if(activeRepositoryId===repo.id&&editorDirty)await saveActiveRepositoryWorktree();
   const cleanMessage=String(message||"").trim();
   if(!cleanMessage){toast("Escreva uma mensagem para identificar este commit.");return false;}
   const branchName=activeRepositoryDetail.branchName||activeRepositoryBranch||"main";
   const branch=repo.branches.find(item=>item.name===branchName);
   if(!branch)return false;
+  await repoSaveWorkingTree(repo.id,branchName,activeRepositoryDetail.files,activeRepositoryDetail.folders);
+  const previousHeadCommitId=branch.headCommitId||"";
   const id=createNodeId("commit"),now=new Date().toISOString();
   const files=repoCopy(activeRepositoryDetail.files||[]),folders=repoCopy(activeRepositoryDetail.folders||[]);
   const commit={
@@ -5873,11 +5877,11 @@ async function repoCreateCommit(message){
       repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
     }else{
       branch.headCommitId=id;branch.updatedAt=now;
-      repo.commitCount=(repo.commitCount||0)+1;repo.syncState="local";
+      repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;repo.syncState="local";
     }
   }catch(error){
     console.warn("O commit foi mantido na cópia local; a sincronização ficou pendente.",error);
-    branch.headCommitId=id;branch.updatedAt=now;
+    branch.headCommitId=previousHeadCommitId;branch.updatedAt=now;
     repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;
     repo.syncState="local";repoPending(repo.id,true,currentUser?.uid);
     toast("Commit local criado; não foi possível sincronizar com a nuvem. Verifique as regras do Firestore.");
@@ -5929,6 +5933,12 @@ async function repoSwitchBranch(name){
   activeRepositoryBranch=name;repo.currentBranch=name;
   activeRepositoryDetail=await repoLoadDetail(repo.id,name);
   repoSaveDetailLocal(repo.id,name,activeRepositoryDetail);
+  if(activeRepositoryId===repo.id&&$("#write")?.classList.contains("active")){
+    editorProject=normalizeProject({id:null,name:repo.name,lang:"html",code:activeRepositoryDetail.files.find(file=>getFileExtension(file.name)==="html")?.content||"",files:activeRepositoryDetail.files,folders:activeRepositoryDetail.folders});
+    activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
+    window.openFileIds=activeFileId?[activeFileId]:[];
+    showFileInEditor(getFileById(activeFileId));updateLines();renderFileSystem();editorDirty=false;
+  }
   repoIndexLocal();renderRepositoryDetail();
 }
 async function repoRestoreCommit(commitId){
@@ -6177,10 +6187,3 @@ saveProject=async function(){
   if(activeRepositoryId)return saveActiveRepositoryWorktree();
   return repoPreviousSaveProject();
 };
-$("#saveBtn")?.addEventListener("click",()=>{void saveProject();});
-$("#repoEditorCommitBtn")?.addEventListener("click",async()=>{
-  if(!activeRepositoryId)return;
-  await saveActiveRepositoryWorktree();
-  const message=prompt("Mensagem do commit:","Actualizar ficheiros");
-  if(message!==null)await repoCreateCommit(message.trim());
-});
