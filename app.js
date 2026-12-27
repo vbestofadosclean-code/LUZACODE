@@ -7389,7 +7389,7 @@ function luzaIcon(name,size=18,extraClass=""){
   const px=Math.max(12,Math.min(32,Number(size)||18));
   return '<svg class="luza-icon '+escapeHtml(extraClass)+'" width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><use href="#luza-icon-'+safe+'"></use></svg>';
 }
-const LUZACODE_AI_API="https://luzacode-ai-preview.vbestofadosclean.workers.dev";
+const LUZACODE_AI_API="https://luzacode-ai-fase7-preview.vbestofadosclean.workers.dev";
 const AI_CHAT_STORE="luzacode_ai_conversations_v1";
 const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
 let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[]},aiSending=false,aiPermissionEditingScope="global";
