@@ -7725,7 +7725,7 @@ async function aiExecutePluginAction(messageId,actionId){
   const button=document.querySelector('[data-ai-execute-plugin="'+CSS.escape(actionId)+'"]');
   if(button){button.disabled=true;button.textContent="A preparar ficheiros…";}
   try{
-    const tree=await aiLoadProjectFiles(project,2000);
+    const tree=await aiLoadProjectFiles(project,400);
     const files=(tree.files||[]).filter(file=>aiSafeProjectFilePath(file.path)).map(file=>({path:file.path,content:file.content,binary:!!file.binary,mimeType:file.mimeType||"application/octet-stream"}));
     if(!files.length)throw new Error("O projecto não tem ficheiros nesta branch.");
     const total=files.reduce((sum,file)=>sum+(file.binary?Math.floor(String(file.content).length*.75):new TextEncoder().encode(String(file.content)).length),0);
