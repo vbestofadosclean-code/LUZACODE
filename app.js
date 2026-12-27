@@ -2689,7 +2689,10 @@ function lcIcon(name,size=16,extraClass=""){
     "chevron-down":'<path d="m6 9 6 6 6-6"/>',
     plus:'<path d="M12 5v14m-7-7h14"/>',
     close:'<path d="m6 6 12 12M18 6 6 18"/>',
-    send:'<path d="m22 2-7 20-4-9-9-4 20-7z"/><path d="M22 2 11 13"/>'
+    send:'<path d="m22 2-7 20-4-9-9-4 20-7z"/><path d="M22 2 11 13"/>',
+    "arrow-left":'<path d="m12 19-7-7 7-7M5 12h14"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9m-8 4h2"/>'
   };
   return '<svg class="lc-icon '+String(extraClass||"").replace(/[^a-z0-9_-]/gi,"")+'" width="'+Number(size)+'" height="'+Number(size)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[name]||paths.file)+'</svg>';
 }
@@ -2719,7 +2722,7 @@ function renderFileTree(){
     return html;
   };
   const html=renderLevel(null,0);
-  tree.innerHTML=html||`<div class="file-empty">Este projeto ainda não tem arquivos.<br>Use “＋ Arquivo” para começar.</div>`;
+  tree.innerHTML=html||`<div class="file-empty">Este projeto ainda não tem arquivos.<br>Use “'+lcIcon("plus",13)+' Arquivo” para começar.</div>`;
 }
 
 function renderFileTabs(){
@@ -4538,7 +4541,7 @@ function openDownloadDialog(id){
     <p class="download-description">Projeto: <strong>${escapeHtml(project.name)}</strong>. Seleccione os ficheiros que pretende exportar.</p>\
     <div class="download-select-all"><label><input type="checkbox" id="downloadSelectAll" checked> Seleccionar todos</label><span>${files.length} ficheiro(s)</span></div>\
     <div class="download-file-list">${files.map(file=>{const path=projectNodePath(project,file);const kb=file.binary?Math.max(1,Math.round(file.content.length*.75/1024)):Math.max(1,Math.round(new Blob([file.content]).size/1024));return `<label class="download-file-option"><input type="checkbox" class="download-file-check" value="${escapeHtml(file.id)}" checked><span class="download-file-icon">${getFileIcon(file)}</span><span class="download-file-meta"><strong>${escapeHtml(path)}</strong><small>${file.binary?"Ficheiro binário":"Ficheiro de texto"} · ${kb} KB</small></span></label>`;}).join("")}</div>\
-    <div class="download-actions"><button type="button" class="secondary" id="downloadSelectedBtn">↓ Baixar</button><button type="button" class="primary" id="downloadZipBtn">▣ Baixar ZIP</button></div>\
+    <div class="download-actions"><button type="button" class="secondary" id="downloadSelectedBtn">↓ Baixar</button><button type="button" class="primary" id="downloadZipBtn">'+lcIcon("archive",14)+' Baixar ZIP</button></div>\
     <p class="download-note">O ZIP mantém a estrutura das pastas. Ao baixar ficheiros separados, o navegador pode pedir permissão para vários downloads.</p>\
   </div>`;
   document.body.appendChild(modal);
@@ -5770,7 +5773,7 @@ function renderRepositorySettings(repo){
   return '<form id="repositorySettingsForm" class="repository-settings-form"><div class="repository-settings-heading"><strong>Definições do repositório</strong><small>Altere o nome e a descrição. O identificador do repositório mantém-se.</small></div>'+
     '<label for="repositoryEditName">Nome</label><input id="repositoryEditName" maxlength="60" required value="'+escapeHtml(repo.name)+'">'+
     '<label for="repositoryEditDescription">Descrição</label><textarea id="repositoryEditDescription" rows="3" maxlength="240">'+escapeHtml(repo.description||"")+'</textarea>'+
-    '<div class="repository-visibility-note"><span>▣</span><span><strong>Repositório privado</strong><small>O acesso público e a colaboração serão activados apenas depois de configurar e auditar as regras de segurança.</small></span></div>'+
+    '<div class="repository-visibility-note"><span>'+lcIcon("lock",15)+'</span><span><strong>Repositório privado</strong><small>O acesso público e a colaboração serão activados apenas depois de configurar e auditar as regras de segurança.</small></span></div>'+
     '<div class="repository-settings-actions"><button class="primary" type="submit">Guardar definições</button><button class="secondary" type="button" data-repo-action="archive">'+(repo.archived?"Desarquivar":"Arquivar repositório")+'</button></div></form>';
 }
 function renderRepositoryDetail(){
@@ -5779,7 +5782,7 @@ function renderRepositoryDetail(){
   if(!target)return;
   if(!repo||!activeRepositoryDetail){
     if(layout)layout.classList.remove("has-active-repo");
-    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon">⌘</div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository>＋ Criar repositório</button></div>';
+    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon">'+lcIcon("git-branch",25)+'</div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository>'+lcIcon("plus",14)+' Criar repositório</button></div>';
     return;
   }
   if(layout)layout.classList.add("has-active-repo");
@@ -5795,11 +5798,11 @@ function renderRepositoryDetail(){
   const currentBranch=(repo.branches||[]).find(item=>item.name===detail.branchName);
   const headId=currentBranch?.headCommitId||"";
   target.innerHTML=
-    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button">← Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar">⌘</span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge">▣ Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="Marcar favorito">'+(repo.favorite?"★":"☆")+'</button></div>'+
+    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button">← Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar">'+lcIcon("git-branch",20)+'</span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge">'+lcIcon("lock",13)+' Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="Marcar favorito">'+(repo.favorite?"★":"☆")+'</button></div>'+
     '<p class="repository-description">'+escapeHtml(repo.description||"Sem descrição.")+'</p>'+
-    '<div class="repository-detail-actions"><label class="repository-branch-picker"><span>⑂</span><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch">＋ Branch</button><button class="secondary" type="button" data-repo-action="open-editor">Abrir no editor</button><button class="secondary" type="button" data-repo-action="download">↓ ZIP</button><button class="primary" type="button" data-repo-action="commit">✓ Commit</button></div>'+
+    '<div class="repository-detail-actions"><label class="repository-branch-picker"><span>'+lcIcon("git-branch",15)+'</span><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch">'+lcIcon("plus",13)+' Branch</button><button class="secondary" type="button" data-repo-action="open-editor">Abrir no editor</button><button class="secondary" type="button" data-repo-action="download">'+lcIcon("download",14)+' ZIP</button><button class="primary" type="button" data-repo-action="commit">'+lcIcon("check",14)+' Commit</button></div>'+
     '<div class="repository-stat-grid"><div><strong>'+(repo.branches?.length||1)+'</strong><span>Branches</span></div><div><strong>'+(repo.commitCount||0)+'</strong><span>Commits</span></div><div><strong>'+(detail.files?.length||0)+'</strong><span>Ficheiros</span></div><div><strong>'+escapeHtml(headId?headId.slice(-7):"—")+'</strong><span>Versão actual</span></div></div>'+
-    '<div class="repository-detail-tabs">'+tabButton("files","Código","▤")+tabButton("history","Histórico","◷")+tabButton("settings","Definições","⚙")+'</div>'+
+    '<div class="repository-detail-tabs">'+tabButton("files","Código",lcIcon("file-code",15))+tabButton("history","Histórico",lcIcon("clock",15))+tabButton("settings","Definições",lcIcon("settings",15))+'</div>'+
     '<div class="repository-detail-content">'+content+'</div>';
 }
 function setRepositoryWorkspaceView(view){
