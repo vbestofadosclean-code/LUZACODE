@@ -2657,8 +2657,10 @@ function isNameTaken(name,parentId,type,ignoreId=null){
 
 function getFileIcon(file){
   const ext=getFileExtension(file.name);
-  const icons={html:"◈",css:"#",js:"JS",mjs:"JS",cjs:"JS",jsx:"JS",ts:"TS",tsx:"TS",json:"{}",py:"PY",md:"M"};
-  return icons[ext]||"•";
+  if(["png","jpg","jpeg","webp","gif","avif"].includes(ext))return luzaIcon("image",16);
+  if(ext==="json")return luzaIcon("file-json",16);
+  if(["html","htm","css","js","mjs","cjs","jsx","ts","tsx","py","md","svg","sql"].includes(ext))return luzaIcon("file-code",16);
+  return luzaIcon("file-text",16);
 }
 
 function renderFileTree(){
@@ -4500,7 +4502,7 @@ function openDownloadDialog(id){
     <p class="download-description">Projeto: <strong>${escapeHtml(project.name)}</strong>. Seleccione os ficheiros que pretende exportar.</p>\
     <div class="download-select-all"><label><input type="checkbox" id="downloadSelectAll" checked> Seleccionar todos</label><span>${files.length} ficheiro(s)</span></div>\
     <div class="download-file-list">${files.map(file=>{const path=projectNodePath(project,file);const kb=file.binary?Math.max(1,Math.round(file.content.length*.75/1024)):Math.max(1,Math.round(new Blob([file.content]).size/1024));return `<label class="download-file-option"><input type="checkbox" class="download-file-check" value="${escapeHtml(file.id)}" checked><span class="download-file-icon">${getFileIcon(file)}</span><span class="download-file-meta"><strong>${escapeHtml(path)}</strong><small>${file.binary?"Ficheiro binário":"Ficheiro de texto"} · ${kb} KB</small></span></label>`;}).join("")}</div>\
-    <div class="download-actions"><button type="button" class="secondary" id="downloadSelectedBtn">↓ Baixar</button><button type="button" class="primary" id="downloadZipBtn">▣ Baixar ZIP</button></div>\
+    <div class="download-actions"><button type="button" class="secondary" id="downloadSelectedBtn">'+luzaIcon("download",15)+' Baixar</button><button type="button" class="primary" id="downloadZipBtn">'+luzaIcon("file-zip",15)+' Baixar ZIP</button></div>\
     <p class="download-note">O ZIP mantém a estrutura das pastas. Ao baixar ficheiros separados, o navegador pode pedir permissão para vários downloads.</p>\
   </div>`;
   document.body.appendChild(modal);
@@ -4725,7 +4727,7 @@ function toggleManualExpanded(){
   const expanded=page.classList.toggle("manual-expanded");
   document.body.classList.toggle("manual-open",expanded);
   const btn=$("#manualExpandBtn");
-  if(btn){btn.title=expanded?"Sair da expansão":"Expandir manual";btn.innerHTML=expanded?"← <span>Voltar</span>":"⛶ <span>Expandir</span>";}
+  if(btn){btn.title=expanded?"Sair da expansão":"Expandir manual";btn.innerHTML=expanded?luzaIcon("arrow-left",15)+" <span>Voltar</span>":luzaIcon("maximize",15)+" <span>Expandir</span>";}
   if(expanded) window.scrollTo({top:0,behavior:"smooth"});
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#manual")?.classList.contains("manual-expanded")) toggleManualExpanded();});
@@ -4770,7 +4772,7 @@ function openCourse(id){
   const next=done<18?done:0;
   const exercise=done<18?courseExercises[id][done]:null;
   const modal=document.createElement("div"); modal.className="modal course-modal";
-  modal.innerHTML=`<div class="modal-box course-box"><button class="modal-close" onclick="this.closest('.modal').remove()">×</button><span class="eyebrow">${level.name.toUpperCase()}</span><h2>${info.title}</h2><p>${info.desc}</p><div class="lesson-guide"><h3>Aprenda antes de praticar</h3><p><strong>O que é?</strong> ${info.topics[done%6][1]}</p><p><strong>Para que serve?</strong> ${id==='html'?"Para estruturar o conteúdo.":id==='css'?"Para definir a aparência e o layout.":"Para criar lógica e interatividade."}</p><p><strong>Como escrever?</strong> Veja o exemplo e observe a relação entre os elementos e os comandos.</p><pre>${escapeHtml(info.topics[done%6][2])}</pre><p><strong>Resultado:</strong> o código deve produzir exatamente a estrutura ou comportamento que o exercício pede.</p></div>${exercise?`<div class="exercise-box"><span class="level ${level.className}">${exercise[0]}</span><h3>Exercício ${done+1} de 18</h3><p>${exercise[1]}</p><ol><li>Leia o objetivo com atenção.</li><li>Abra o editor e escreva o código sozinho.</li><li>Execute e corrija os erros.</li><li>Quando terminar, volte aqui e marque como concluído.</li></ol><button class="primary" onclick="completeCourseStep('${id}',${next+1});this.closest('.modal').remove()">✓ Marcar exercício como concluído</button></div>`:`<div class="completed-course"><strong>🎉 Parabéns!</strong><p>Você concluiu os 18 exercícios de ${info.title}.</p></div>`}</div>`;
+  modal.innerHTML=`<div class="modal-box course-box"><button class="modal-close" onclick="this.closest('.modal').remove()">×</button><span class="eyebrow">${level.name.toUpperCase()}</span><h2>${info.title}</h2><p>${info.desc}</p><div class="lesson-guide"><h3>Aprenda antes de praticar</h3><p><strong>O que é?</strong> ${info.topics[done%6][1]}</p><p><strong>Para que serve?</strong> ${id==='html'?"Para estruturar o conteúdo.":id==='css'?"Para definir a aparência e o layout.":"Para criar lógica e interatividade."}</p><p><strong>Como escrever?</strong> Veja o exemplo e observe a relação entre os elementos e os comandos.</p><pre>${escapeHtml(info.topics[done%6][2])}</pre><p><strong>Resultado:</strong> o código deve produzir exatamente a estrutura ou comportamento que o exercício pede.</p></div>${exercise?`<div class="exercise-box"><span class="level ${level.className}">${exercise[0]}</span><h3>Exercício ${done+1} de 18</h3><p>${exercise[1]}</p><ol><li>Leia o objetivo com atenção.</li><li>Abra o editor e escreva o código sozinho.</li><li>Execute e corrija os erros.</li><li>Quando terminar, volte aqui e marque como concluído.</li></ol><button class="primary" onclick="completeCourseStep('${id}',${next+1});this.closest('.modal').remove()">'+luzaIcon("check",15)+' Marcar exercício como concluído</button></div>`:`<div class="completed-course"><strong>'+luzaIcon("award",22)+' Parabéns!</strong><p>Você concluiu os 18 exercícios de ${info.title}.</p></div>`}</div>`;
   document.body.appendChild(modal);
 }
 function completeCourseStep(id,next){
@@ -4787,7 +4789,7 @@ function renderAchievements(){
   const items=[
     ["Primeiro passo",total>=1,"Conclua o primeiro exercício."],["6 exercícios",total>=6,"Conclua 6 exercícios."],["Primeiro nível",Object.values(courseProgress).some(v=>v>=6),"Chegue ao nível Intermédio em qualquer curso."],["Avançado",Object.values(courseProgress).some(v=>v>=12),"Chegue ao nível Avançado em qualquer curso."],["Curso concluído",finished>=1,"Conclua um curso inteiro."],["Mestre LUZACODE",finished===3,"Conclua os 3 cursos da V1."]
   ];
-  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon">${a[1]?"🏆":"🔒"}</div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
+  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon">${a[1]?luzaIcon("trophy",24):luzaIcon("lock",24)}</div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
 }
 
 function renderChallenges(){
@@ -5183,10 +5185,10 @@ projectCard=function(project){
       <p>${project.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} · ${fileCount} ficheiros · ${formatDate(project.updated)}</p>
     </div>
     <div class="project-actions">
-      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">↗</span><span class="project-action-label">Abrir</span></button>
-      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">↓</span><span class="project-action-label">Baixar</span></button>
-      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${project.favorite?"★":"☆"}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
-      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">×</span><span class="project-action-label">Apagar</span></button>
+      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">'+luzaIcon("external-link",16)+'</span><span class="project-action-label">Abrir</span></button>
+      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">'+luzaIcon("download",16)+'</span><span class="project-action-label">Baixar</span></button>
+      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${luzaIcon("star",16,project.favorite?"is-favorite":"")}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
+      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">'+luzaIcon("trash-2",16)+'</span><span class="project-action-label">Apagar</span></button>
     </div>
   </article>`;
 };
@@ -5246,7 +5248,7 @@ renderManual=function(){
   if(intro&&!$("#manualTopicSearch")){
     const search=document.createElement("label");
     search.className="manual-search-wrap";
-    search.innerHTML='<span aria-hidden="true">⌕</span><input id="manualTopicSearch" type="search" placeholder="Pesquisar temas deste manual..." aria-label="Pesquisar temas deste manual">';
+    search.innerHTML='<span aria-hidden="true">'+luzaIcon("search",16)+'</span><input id="manualTopicSearch" type="search" placeholder="Pesquisar temas deste manual..." aria-label="Pesquisar temas deste manual">';
     intro.appendChild(search);
     search.querySelector("input").addEventListener("input",event=>{
       const value=event.target.value.trim().toLocaleLowerCase("pt");
