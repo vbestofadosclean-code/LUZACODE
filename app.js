@@ -2655,10 +2655,48 @@ function isNameTaken(name,parentId,type,ignoreId=null){
   });
 }
 
+function lcIcon(name,size=16,extraClass=""){
+  const paths={
+    code:'<path d="m8 8-4 4 4 4m8-8 4 4-4 4m-2-11-4 14"/>',
+    file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+    "file-code":'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l-2 2 2 2m8-4 2 2-2 2m-3-5-2 6"/>',
+    "file-text":'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
+    "file-json":'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13c-1 0-1 1-1 2s0 2-1 2m8-4c1 0 1 1 1 2s0 2 1 2m-5-5v6"/>',
+    palette:'<path d="M12 22a10 10 0 1 1 10-10c0 1.7-1.3 3-3 3h-1.5a1.5 1.5 0 0 0-1.2 2.4A2 2 0 0 1 14.7 21z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.5" r="1"/><circle cx="16" cy="8" r="1"/>',
+    terminal:'<path d="m4 17 6-6-6-6m8 14h8"/>',
+    image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    "folder-open":'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2"/><path d="m3 12 1.4 7a2 2 0 0 0 2 1.6h11.8a2 2 0 0 0 2-1.6L22 12a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/>',
+    upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5m5-5v12"/>',
+    edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>',
+    trash:'<path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6"/>',
+    copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+    "git-branch":'<circle cx="6" cy="3" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="21" r="2"/><path d="M6 5v14m12-11a4 4 0 0 1-4 4H10a4 4 0 0 0-4 4"/>',
+    "git-commit":'<circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/>',
+    star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
+    "star-filled":'<path fill="currentColor" stroke="none" d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
+    "external-link":'<path d="M15 3h6v6m-11 5L21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/>',
+    download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5m-5 5V3"/>',
+    trophy:'<path d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>',
+    lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+    sparkles:'<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/><path d="m19 3 .7 2.2L22 6l-2.3.8L19 9l-.7-2.2L16 6l2.3-.8z"/>',
+    "cloud-upload":'<path d="M20 16.2A4.8 4.8 0 0 0 18 7h-1.3A7 7 0 0 0 3 10.5a4.5 4.5 0 0 0 1 8.9h6"/><path d="m16 13-4-4-4 4m4-4v12"/>',
+    paperclip:'<path d="m21 11.5-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8-.1 1.7 1.7 0 0 0-1 1.5v.2h-3.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.1l-.2.1L7 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H5.7v-3.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L7 7.6l1.7-2.9.2.1a1.7 1.7 0 0 0 1.8.1 1.7 1.7 0 0 0 1-1.5v-.2h3.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.1l.2-.1 1.7 2.9-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1z"/>',
+    moon:'<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.6 8.6 0 1 0 20.5 14.5z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    "chevron-down":'<path d="m6 9 6 6 6-6"/>',
+    plus:'<path d="M12 5v14m-7-7h14"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    send:'<path d="m22 2-7 20-4-9-9-4 20-7z"/><path d="M22 2 11 13"/>'
+  };
+  return '<svg class="lc-icon '+String(extraClass||"").replace(/[^a-z0-9_-]/gi,"")+'" width="'+Number(size)+'" height="'+Number(size)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[name]||paths.file)+'</svg>';
+}
 function getFileIcon(file){
   const ext=getFileExtension(file.name);
-  const icons={html:"◈",css:"#",js:"JS",mjs:"JS",cjs:"JS",jsx:"JS",ts:"TS",tsx:"TS",json:"{}",py:"PY",md:"M"};
-  return icons[ext]||"•";
+  const icons={html:"file-code",css:"palette",js:"file-code",mjs:"file-code",cjs:"file-code",jsx:"file-code",ts:"file-code",tsx:"file-code",json:"file-json",py:"terminal",md:"file-text",svg:"image",png:"image",jpg:"image",jpeg:"image",webp:"image",gif:"image"};
+  return lcIcon(icons[ext]||"file",16,"file-type-icon");
 }
 
 function renderFileTree(){
@@ -2672,11 +2710,11 @@ function renderFileTree(){
     folders.forEach(folder=>{
       const expanded=expandedFolderIds.has(String(folder.id));
       const folderId=escapeHtml(folder.id);
-      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${expanded?"⌄":"›"}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">↑</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">×</span></span></button>`;
+      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${lcIcon(expanded?"folder-open":"folder",16)}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">${lcIcon("upload",13)}</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">${lcIcon("edit",13)}</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">${lcIcon("trash",13)}</span></span></button>`;
       if(expanded) html+=renderLevel(folder.id,depth+1);
     });
     files.forEach(file=>{
-      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}">⧉</span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}">×</span></span></button>`;
+      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}">${lcIcon("copy",13)}</span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}">${lcIcon("edit",13)}</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}">${lcIcon("trash",13)}</span></span></button>`;
     });
     return html;
   };
@@ -4636,13 +4674,13 @@ function downloadBlob(content,name,type){
 
 function projectCard(p){
   return `<article class="project-card">
-    <div class="project-icon">&lt;/&gt;</div>
+    <div class="project-icon">${lcIcon("code",23)}</div>
     <div class="project-info"><h3>${escapeHtml(p.name)}</h3><p>${p.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} • ${formatDate(p.updated)}</p></div>
     <div class="project-actions">
       <button onclick="openProject('${p.id}')">Abrir</button>
-      <button onclick="downloadProject('${p.id}')">↓ Baixar</button>
-      <button onclick="toggleFavorite('${p.id}')">${p.favorite?"★":"☆"}</button>
-      <button class="danger" onclick="deleteProject('${p.id}')">Apagar</button>
+      <button onclick="downloadProject('${p.id}')">${lcIcon("download",14)} Baixar</button>
+      <button aria-label="${p.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" onclick="toggleFavorite('${p.id}')">${p.favorite?lcIcon("star-filled",14):lcIcon("star",14)}</button>
+      <button class="danger" onclick="deleteProject('${p.id}')">${lcIcon("trash",14)} Apagar</button>
     </div>
   </article>`;
 }
@@ -4787,7 +4825,7 @@ function renderAchievements(){
   const items=[
     ["Primeiro passo",total>=1,"Conclua o primeiro exercício."],["6 exercícios",total>=6,"Conclua 6 exercícios."],["Primeiro nível",Object.values(courseProgress).some(v=>v>=6),"Chegue ao nível Intermédio em qualquer curso."],["Avançado",Object.values(courseProgress).some(v=>v>=12),"Chegue ao nível Avançado em qualquer curso."],["Curso concluído",finished>=1,"Conclua um curso inteiro."],["Mestre LUZACODE",finished===3,"Conclua os 3 cursos da V1."]
   ];
-  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon">${a[1]?"🏆":"🔒"}</div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
+  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon">${lcIcon(a[1]?"trophy":"lock",23)}</div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
 }
 
 function renderChallenges(){
@@ -5664,8 +5702,8 @@ function repoPath(detail,node){
 }
 function repoFileIcon(name){
   const ext=getFileExtension(name);
-  const icons={html:"◇",css:"#",js:"JS",mjs:"JS",ts:"TS",tsx:"TS",jsx:"JS",json:"{}",py:"PY",md:"M",svg:"◇",png:"▧",jpg:"▧",jpeg:"▧",webp:"▧"};
-  return icons[ext]||"·";
+  const icons={html:"file-code",css:"palette",js:"file-code",mjs:"file-code",ts:"file-code",tsx:"file-code",jsx:"file-code",json:"file-json",py:"terminal",md:"file-text",svg:"image",png:"image",jpg:"image",jpeg:"image",webp:"image",gif:"image"};
+  return lcIcon(icons[ext]||"file",16,"file-type-icon");
 }
 function repoFormatDate(value){
   const date=new Date(value||"");
@@ -5705,17 +5743,17 @@ function renderRepositoryList(){
     const active=String(repo.id)===String(activeRepositoryId);
     const status=repo.syncState==="synced"?"Sincronizado":"Cópia local";
     return '<button class="repository-list-item '+(active?"active":"")+'" type="button" data-repository-id="'+escapeHtml(repo.id)+'" aria-current="'+(active?"true":"false")+'">'+
-      '<span class="repository-avatar">⌘</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>⑂ '+(repo.branches?.length||1)+'</span><span>◷ '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
-      '<span class="repository-list-star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</span></button>';
+      '<span class="repository-avatar">${lcIcon("git-branch",19)}</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>'+lcIcon("git-branch",12)+' '+(repo.branches?.length||1)+'</span><span>'+lcIcon("git-commit",12)+' '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
+      '<span class="repository-list-star" aria-hidden="true">'+(repo.favorite?lcIcon("star-filled",15):lcIcon("star",15))+'</span></button>';
   }).join("");
 }
 function repoRenderFiles(detail){
   const folders=(detail.folders||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
   const files=(detail.files||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
-  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon">▰</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta">✎</button><button type="button" data-repo-file-action="delete-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Apagar pasta">×</button></span></div>').join("");
+  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon">'+lcIcon("folder",16)+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta">'+lcIcon("edit",14)+'</button><button type="button" data-repo-file-action="delete-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Apagar pasta">'+lcIcon("trash",14)+'</button></span></div>').join("");
   const fileRows=files.map(file=>{
     const size=file.binary?Math.max(1,Math.round(String(file.content||"").length*.75/1024)):Math.max(1,Math.round(new Blob([String(file.content||"")]).size/1024));
-    return '<div class="repository-file-row"><span class="repository-file-icon">'+escapeHtml(repoFileIcon(file.name))+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro">↗</button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro">✎</button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro">×</button></span></div>';
+    return '<div class="repository-file-row"><span class="repository-file-icon">'+repoFileIcon(file.name)+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro">'+lcIcon("external-link",14)+'</button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro">'+lcIcon("edit",14)+'</button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro">'+lcIcon("trash",14)+'</button></span></div>';
   }).join("");
   return '<div class="repository-files-toolbar"><div><strong>Ficheiros</strong><small>'+(files.length)+' ficheiro(s) · '+folders.length+' pasta(s)</small></div><div><button class="secondary" type="button" data-repo-action="new-folder">＋ Pasta</button><button class="secondary" type="button" data-repo-action="new-file">＋ Ficheiro</button></div></div>'+
     '<div class="repository-file-table"><div class="repository-file-table-head"><span>Nome</span><span>Tamanho / Tipo</span><span>Acções</span></div>'+
@@ -7435,7 +7473,7 @@ function aiRenderMessageContent(message,scope){
     html+='</div>';last=re.lastIndex;
   }
   html+=aiFormatText(text.slice(last));
-  if(message.showDeployLink&&scope==="project")html+='<div class="ai-action-suggestion"><span>Pedido de publicação preparado. Revê o destino e confirma na área Deploy.</span><button type="button" data-ai-open-deploy>⇧ Abrir Deploy</button></div>';
+  if(message.showDeployLink&&scope==="project")html+='<div class="ai-action-suggestion"><span>Pedido de publicação preparado. Revê o destino e confirma na área Deploy.</span><button type="button" data-ai-open-deploy>'+lcIcon("cloud-upload",15)+' Abrir Deploy</button></div>';
   if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>📎 '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
   return html;
 }
@@ -7447,13 +7485,13 @@ function aiRenderHistory(scope){
   if(!items.length){target.innerHTML='<div class="ai-history-empty">As suas conversas vão aparecer aqui.</div>';return;}
   target.innerHTML=items.map(item=>{
     const active=String(item.id)===activeId,when=item.updatedAt?new Date(item.updatedAt).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"}):"";
-    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">✦</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
+    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">'+lcIcon("sparkles",16)+'</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
   }).join("");
 }
 function aiRenderProjectChips(){
   const target=$("#aiAttachedProjects");if(!target)return;const ids=aiCurrentConversation("global").projectIds||[];
   if(!ids.length){target.hidden=true;target.innerHTML="";return;}target.hidden=false;
-  target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">▣ '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">×</button></span>';}).join("");
+  target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">'+lcIcon("folder",13)+' '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">×</button></span>';}).join("");
 }
 function aiRenderScope(scope){
   aiLoadAccountState();const conversation=aiCurrentConversation(scope),messages=$(scope==="project"?"#projectAiMessages":"#aiMessages"),welcome=$(scope==="project"?"#projectAiWelcomePanel":"#aiWelcomePanel");
@@ -7469,7 +7507,7 @@ function aiFormatBytes(size){const n=Number(size)||0;if(n<1024)return n+" B";if(
 function aiRenderPending(scope){
   const target=$(scope==="project"?"#projectAiAttachmentTray":"#aiAttachmentTray");if(!target)return;
   target.innerHTML=(aiPending[scope]||[]).map(item=>{
-    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">▤</span>';
+    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">'+lcIcon("file-text",17)+'</span>';
     return '<div class="ai-attachment-item">'+thumb+'<span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(aiFormatBytes(item.size))+'</small></span><button type="button" data-ai-remove-attachment="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-label="Remover anexo">×</button></div>';
   }).join("");
 }
