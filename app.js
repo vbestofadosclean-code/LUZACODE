@@ -6600,7 +6600,6 @@ function setProjectArea(area,options={}){
   if(area==="settings")projectWorkspacePopulateSettings();
   if(area==="database")void projectDatabaseLoadConnections();
   if(area==="deploy")void projectDeployLoad();
-  if(area==="deploy")void projectDeployLoad();
   const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
   if($("#projectWorkspaceState"))$("#projectWorkspaceState").textContent=area==="editor"?"Editor principal":area==="repository"?"Repositório privado":area==="database"?"Bases de dados":area==="deploy"?"Serviços de deploy":area==="ai"?"Assistente do projecto":"Preferências do projecto";
   window.scrollTo({top:0,behavior:"smooth"});
@@ -7248,6 +7247,7 @@ function projectDeployUpdateModeNotice(){
   }else{
     notice.textContent="";
     notice.hidden=true;
+    notice.classList.remove("is-error");
   }
 }
 
