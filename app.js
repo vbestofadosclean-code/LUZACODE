@@ -6599,6 +6599,8 @@ function setProjectArea(area,options={}){
   }
   if(area==="settings")projectWorkspacePopulateSettings();
   if(area==="database")void projectDatabaseLoadConnections();
+  if(area==="deploy")void projectDeployLoad();
+  if(area==="deploy")void projectDeployLoad();
   const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
   if($("#projectWorkspaceState"))$("#projectWorkspaceState").textContent=area==="editor"?"Editor principal":area==="repository"?"Repositório privado":area==="database"?"Bases de dados":area==="deploy"?"Serviços de deploy":area==="ai"?"Assistente do projecto":"Preferências do projecto";
   window.scrollTo({top:0,behavior:"smooth"});
@@ -7044,5 +7046,329 @@ document.addEventListener("click",event=>{
 $("#databaseConnectionForm")?.addEventListener("submit",projectDatabaseSaveConnection);
 document.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&!$("#databaseConnectionModal")?.hidden)projectDatabaseCloseModal();
+});
+
+
+
+// =========================================================
+// FASE 5 — Gestor de Deploy por projecto
+// Tokens externos enviados apenas à API segura e cifrados no servidor.
+// =========================================================
+const projectDeployProviderNames={
+  cloudflare:"Cloudflare Pages",netlify:"Netlify",vercel:"Vercel",render:"Render"
+};
+let projectDeployConnections=[];
+let projectDeployHistory=[];
+let projectDeployCurrentProvider="";
+let projectDeployModalReturnFocus=null;
+let projectDeployBusy=false;
+
+function projectDeployShowFeedback(message,isError){
+  const box=$("#deployConnectionFeedback");
+  if(!box)return;
+  box.textContent=String(message||"");
+  box.hidden=!message;
+  box.classList.toggle("is-error",!!isError);
+  box.classList.toggle("is-success",!isError&&!!message);
+}
+
+function projectDeployField(id,label,type,placeholder,help,required){
+  return '<div class="provider-form-field">'+
+    '<label for="'+escapeHtml(id)+'">'+escapeHtml(label)+(required?' <span aria-hidden="true">*</span>':'')+'</label>'+
+    '<input id="'+escapeHtml(id)+'" name="'+escapeHtml(id)+'" type="'+escapeHtml(type)+'" placeholder="'+escapeHtml(placeholder||'')+'" autocomplete="off" spellcheck="false" '+(required?'required':'')+'>'+
+    (help?'<small>'+escapeHtml(help)+'</small>':'')+
+  '</div>';
+}
+
+function projectDeployBuildFields(provider){
+  if(provider==="cloudflare"){
+    return projectDeployField("deployCloudflareToken","API Token do Cloudflare","password","Token com Pages Edit","Crie um token limitado à conta e ao acesso Cloudflare Pages. Não uses a Global API Key.",true)+
+      projectDeployField("deployCloudflareAccount","Account ID","text","32 caracteres hexadecimais","Encontra o Account ID no painel da conta Cloudflare.",true)+
+      projectDeployField("deployCloudflareProject","Nome do projecto Pages","text","meu-projecto-luza","Se o projecto Pages não existir, o LUZACODE tenta criá-lo com este nome.",true);
+  }
+  if(provider==="netlify"){
+    return projectDeployField("deployNetlifyToken","Personal access token","password","Token de acesso Netlify","Usa um token de acesso com permissão para consultar sites e criar deployments.",true)+
+      projectDeployField("deployNetlifySite","Nome do site","text","meu-projecto-luza","O LUZACODE procura um site com este nome e cria-o se ainda não existir.",true);
+  }
+  if(provider==="vercel"){
+    return projectDeployField("deployVercelToken","Access Token","password","Token de acesso Vercel","O token precisa de permissão para criar projectos e deployments na conta/equipa.",true)+
+      projectDeployField("deployVercelProject","Nome do projecto","text","meu-projecto-luza","O projecto será criado na Vercel se ainda não existir.",true)+
+      projectDeployField("deployVercelTeam","Team ID (opcional)","text","team_…","Preenche apenas quando pretenderes publicar numa equipa específica.",false);
+  }
+  if(provider==="render"){
+    return projectDeployField("deployRenderToken","API Key","password","API key Render","Usa uma chave com acesso ao serviço que pretendes publicar.",true)+
+      projectDeployField("deployRenderService","Service ID","text","srv-…","ID de um serviço Render já existente e ligado a um repositório Git.",true)+
+      '<div class="deploy-render-modal-note">O Render não recebe os ficheiros internos do editor através desta API. Esta ligação apenas dispara um novo deployment da origem Git que já está configurada no serviço Render.</div>';
+  }
+  return "";
+}
+
+function projectDeployOpenModal(provider){
+  if(!projectDeployProviderNames[provider])return;
+  const modal=$("#deployConnectionModal"),fields=$("#deployConnectionFields");
+  if(!modal||!fields)return;
+  projectDeployCurrentProvider=provider;
+  projectDeployModalReturnFocus=document.activeElement;
+  $("#deployConnectionTitle").textContent="Conectar "+projectDeployProviderNames[provider];
+  $("#deployConnectionDescription").textContent=provider==="render"
+    ?"Liga um serviço Render que já tenha uma origem Git configurada."
+    :"Introduza os dados de acesso para ligar "+projectDeployProviderNames[provider]+" a este projecto.";
+  fields.innerHTML=projectDeployBuildFields(provider);
+  projectDeployShowFeedback("",false);
+  $("#saveDeployConnection").disabled=false;
+  $("#saveDeployConnection").textContent="Testar e conectar";
+  modal.hidden=false;
+  document.body.classList.add("provider-modal-open");
+  const first=fields.querySelector("input");
+  if(first)first.focus();
+}
+
+function projectDeployCloseModal(){
+  const modal=$("#deployConnectionModal");
+  if(!modal)return;
+  modal.hidden=true;
+  $("#deployConnectionFields").innerHTML="";
+  projectDeployShowFeedback("",false);
+  document.body.classList.remove("provider-modal-open");
+  projectDeployCurrentProvider="";
+  if(projectDeployModalReturnFocus&&typeof projectDeployModalReturnFocus.focus==="function")projectDeployModalReturnFocus.focus();
+  projectDeployModalReturnFocus=null;
+}
+
+async function projectDeployRequest(method,body){
+  const user=firebaseAuth?.currentUser||currentUser;
+  if(!user||typeof user.getIdToken!=="function")throw new Error("Inicie sessão novamente no LUZACODE.");
+  const projectId=String(activeProjectWorkspaceId||"");
+  if(!projectId)throw new Error("Abra primeiro um projecto.");
+  const endpoint="https://luzacode-database-api.vbestofadosclean.workers.dev/api/deploy";
+  const send=async forceRefresh=>{
+    const token=await user.getIdToken(!!forceRefresh);
+    const options={method:method,headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}};
+    let url=endpoint+"?projectId="+encodeURIComponent(projectId);
+    if(method==="POST"){
+      options.headers["Content-Type"]="application/json";
+      options.body=JSON.stringify({...body,projectId:projectId});
+      url=endpoint;
+    }
+    return fetch(url,options);
+  };
+  let response=await send(false);
+  if(response.status===401)response=await send(true);
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Não foi possível contactar o serviço de Deploy.");
+  return data;
+}
+
+function projectDeployCollectCredentials(provider){
+  const value=id=>String($("#"+id)?.value||"").trim();
+  if(provider==="cloudflare")return {apiToken:value("deployCloudflareToken"),accountId:value("deployCloudflareAccount"),projectName:value("deployCloudflareProject")};
+  if(provider==="netlify")return {apiToken:value("deployNetlifyToken"),siteName:value("deployNetlifySite")};
+  if(provider==="vercel")return {apiToken:value("deployVercelToken"),projectName:value("deployVercelProject"),teamId:value("deployVercelTeam")};
+  if(provider==="render")return {apiToken:value("deployRenderToken"),serviceId:value("deployRenderService")};
+  throw new Error("Fornecedor desconhecido.");
+}
+
+function projectDeployStatusText(status){
+  const value=String(status||"").toLowerCase();
+  if(["ready","success","deployed","active","live"].includes(value))return "Publicado";
+  if(["error","failed","failure","canceled","cancelled"].includes(value))return "Falhou";
+  if(["queued","building","processing","uploading","preparing","created","pending"].includes(value))return "Em processamento";
+  if(value==="triggered")return "Disparado";
+  return status||"Enviado";
+}
+
+function projectDeployRender(){
+  const list=$("#deployConnectionsList"),history=$("#deployHistoryList"),select=$("#deployTargetProvider");
+  const connected=new Map(projectDeployConnections.map(item=>[item.provider,item]));
+  $$("[data-deploy-provider-state]").forEach(element=>{
+    const item=connected.get(element.dataset.deployProviderState);
+    element.textContent=item?(item.status==="connected"?"Ligado":"Verificar"):"Não ligado";
+    element.classList.toggle("is-connected",!!item&&item.status==="connected");
+    element.classList.toggle("is-warning",!!item&&item.status!=="connected");
+  });
+  $$("[data-deploy-provider]").forEach(button=>{
+    button.textContent=connected.has(button.dataset.deployProvider)?"Gerir ligação":"Conectar";
+  });
+  if(select){
+    const selected=select.value;
+    select.innerHTML=projectDeployConnections.length
+      ?projectDeployConnections.map(item=>'<option value="'+escapeHtml(item.provider)+'">'+escapeHtml(projectDeployProviderNames[item.provider]||item.provider)+' · '+escapeHtml(item.targetName||"ligado")+'</option>').join("")
+      :'<option value="">Conecte um serviço primeiro</option>';
+    if(projectDeployConnections.some(item=>item.provider===selected))select.value=selected;
+  }
+  const deployButton=$("#deployCurrentProject");
+  if(deployButton)deployButton.disabled=projectDeployBusy||!projectDeployConnections.length;
+  if(list){
+    if(!projectDeployConnections.length){
+      list.innerHTML='<div class="deploy-empty"><strong>Ainda não há serviços conectados.</strong><span>Escolhe um dos quatro fornecedores acima para começar.</span></div>';
+    }else{
+      list.innerHTML=projectDeployConnections.map(item=>{
+        const status=item.status==="connected"?"Ligado":"Precisa de atenção";
+        const detail=item.provider==="render"
+          ?"Serviço existente · deployment através da origem Git ligada"
+          :"Destino: "+(item.targetName||item.targetId||"configurado");
+        return '<article class="deploy-connection-item">'+
+          '<div class="deploy-connection-main"><div><strong>'+escapeHtml(item.displayName||projectDeployProviderNames[item.provider]||item.provider)+'</strong><small>'+escapeHtml(detail)+'</small></div>'+
+          '<span class="deploy-connection-status '+(item.status==="connected"?"is-connected":"is-warning")+'">'+escapeHtml(status)+'</span></div>'+
+          '<div class="deploy-connection-footer"><small>Último teste: '+escapeHtml(item.lastTestedAt?new Date(item.lastTestedAt).toLocaleString("pt-PT"):"Ainda não testado")+'</small><div>'+
+          '<button type="button" class="secondary" data-deploy-action="retest" data-deploy-provider-action="'+escapeHtml(item.provider)+'">Testar</button>'+
+          '<button type="button" class="danger" data-deploy-action="disconnect" data-deploy-provider-action="'+escapeHtml(item.provider)+'">Desligar</button>'+
+          '</div></div></article>';
+      }).join("");
+    }
+  }
+  if(history){
+    if(!projectDeployHistory.length){
+      history.innerHTML='<div class="deploy-empty">Ainda não existem publicações neste projecto.</div>';
+    }else{
+      history.innerHTML=projectDeployHistory.map(item=>{
+        const date=item.createdAt?new Date(item.createdAt).toLocaleString("pt-PT"):"";
+        const name=projectDeployProviderNames[item.provider]||item.provider;
+        const safeUrl=/^https?:\/\//i.test(String(item.url||""))?String(item.url):"";
+        const link=safeUrl?'<a href="'+escapeHtml(safeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir publicação</a>':"";
+        return '<article class="deploy-history-item"><div class="deploy-history-main"><div><strong>'+escapeHtml(name)+' · '+escapeHtml(item.targetName||"projecto")+'</strong><small>'+escapeHtml(item.environment==="production"?"Produção":"Pré-visualização")+' · '+escapeHtml(item.branchName||"main")+' · '+escapeHtml(date)+'</small></div>'+
+          '<span class="deploy-connection-status '+(["ready","success","deployed","active","live"].includes(String(item.status||"").toLowerCase())?"is-connected":"is-warning")+'">'+escapeHtml(projectDeployStatusText(item.status))+'</span></div>'+
+          '<p>'+escapeHtml(item.message||"Deployment submetido ao fornecedor.")+'</p><div class="deploy-history-link">'+link+(item.deploymentId?'<small>ID: '+escapeHtml(item.deploymentId)+'</small>':"")+'</div></article>';
+      }).join("");
+    }
+  }
+  projectDeployUpdateModeNotice();
+}
+
+function projectDeployUpdateModeNotice(){
+  const provider=$("#deployTargetProvider")?.value||"";
+  const environment=$("#deployEnvironment");
+  const notice=$("#deployProviderNotice");
+  if(!environment||!notice)return;
+  const render=provider==="render";
+  environment.disabled=render;
+  if(render){
+    notice.textContent="Render irá publicar a origem Git já configurada no serviço selecionado. Não irá enviar os ficheiros da branch actual do LUZACODE. A integração Git do repositório interno fica para uma fase futura.";
+    notice.hidden=false;
+  }else{
+    notice.textContent="";
+    notice.hidden=true;
+  }
+}
+
+async function projectDeployLoad(){
+  if(!activeProjectWorkspaceId)return;
+  const list=$("#deployConnectionsList"),history=$("#deployHistoryList"),refresh=$("#refreshDeployConnections");
+  if(list)list.innerHTML='<div class="deploy-empty">A carregar serviços conectados…</div>';
+  if(history)history.innerHTML='<div class="deploy-empty">A carregar histórico…</div>';
+  if(refresh)refresh.disabled=true;
+  try{
+    const data=await projectDeployRequest("GET");
+    projectDeployConnections=Array.isArray(data.connections)?data.connections:[];
+    projectDeployHistory=Array.isArray(data.history)?data.history:[];
+    projectDeployRender();
+  }catch(error){
+    projectDeployConnections=[];projectDeployHistory=[];
+    if(list)list.innerHTML='<div class="deploy-empty is-error">'+escapeHtml(error.message||"Não foi possível carregar serviços.")+'</div>';
+    if(history)history.innerHTML='<div class="deploy-empty">Histórico indisponível.</div>';
+    projectDeployRender();
+  }finally{if(refresh)refresh.disabled=false;}
+}
+
+async function projectDeploySaveConnection(event){
+  event.preventDefault();
+  const provider=projectDeployCurrentProvider;
+  if(!provider)return;
+  const button=$("#saveDeployConnection");
+  button.disabled=true;button.textContent="A testar serviço…";
+  projectDeployShowFeedback("A validar o token e o destino seleccionado. A credencial só será guardada se a validação for aceite.",false);
+  try{
+    const result=await projectDeployRequest("POST",{action:"connect",provider:provider,credentials:projectDeployCollectCredentials(provider)});
+    projectDeployConnections=Array.isArray(result.connections)?result.connections:[];
+    projectDeployRender();
+    toast(projectDeployProviderNames[provider]+" conectado a este projecto.");
+    projectDeployCloseModal();
+  }catch(error){
+    projectDeployShowFeedback(error.message||"Não foi possível conectar o serviço.",true);
+  }finally{button.disabled=false;button.textContent="Testar e conectar";}
+}
+
+async function projectDeployRunAction(action,provider){
+  if(!provider||!["retest","disconnect"].includes(action))return;
+  if(action==="disconnect"&&!confirm("Desligar "+projectDeployProviderNames[provider]+" deste projecto? O token cifrado será removido do LUZACODE."))return;
+  const buttons=$$('[data-deploy-provider-action="'+provider+'"]');
+  buttons.forEach(button=>button.disabled=true);
+  try{
+    const result=await projectDeployRequest("POST",{action:action,provider:provider});
+    projectDeployConnections=Array.isArray(result.connections)?result.connections:[];
+    projectDeployRender();
+    toast(action==="retest"?"Ligação "+projectDeployProviderNames[provider]+" testada.":projectDeployProviderNames[provider]+" desligado.");
+  }catch(error){
+    toast(error.message||"Não foi possível concluir a operação.");
+    await projectDeployLoad();
+  }finally{buttons.forEach(button=>button.disabled=false);}
+}
+
+function projectDeployCurrentFiles(){
+  if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail)throw new Error("O repositório deste projecto ainda não está pronto. Abra novamente o projecto e tente outra vez.");
+  const files=Array.isArray(activeRepositoryDetail.files)?activeRepositoryDetail.files:[];
+  if(!files.length)throw new Error("Este projecto não tem ficheiros na branch actual para publicar.");
+  const folders=Array.isArray(activeRepositoryDetail.folders)?activeRepositoryDetail.folders:[];
+  return files.map(file=>({
+    path:projectNodePath({folders:folders},file),
+    content:String(file.content??""),
+    binary:!!file.binary,
+    mimeType:file.mimeType||mimeForFile(file.name)
+  }));
+}
+
+async function projectDeployStart(){
+  if(projectDeployBusy)return;
+  const provider=$("#deployTargetProvider")?.value||"";
+  if(!provider)return toast("Conecte e seleccione um serviço de Deploy.");
+  const environment=provider==="render"?"production":($("#deployEnvironment")?.value||"preview");
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+  if(!project)return toast("Não foi possível identificar o projecto actual.");
+  if(provider==="render"&&!confirm("O Render irá publicar a origem Git já configurada no serviço ligado. Não irá receber os ficheiros da branch actual do LUZACODE. Continuar?"))return;
+  let files=[];
+  if(provider!=="render"){
+    try{files=projectDeployCurrentFiles();}catch(error){return toast(error.message);}
+    const totalChars=files.reduce((sum,file)=>sum+file.content.length,0);
+    if(totalChars>10500000)return toast("O projecto é demasiado grande para esta publicação. Reduza o tamanho dos ficheiros e tente novamente.");
+  }
+  const button=$("#deployCurrentProject");
+  projectDeployBusy=true;
+  if(button){button.disabled=true;button.textContent="A publicar…";}
+  projectDeployUpdateModeNotice();
+  try{
+    const result=await projectDeployRequest("POST",{
+      action:"deploy",provider:provider,environment:environment,
+      branchName:activeRepositoryDetail?.branchName||"main",
+      projectName:project.name||"Projecto LUZACODE",
+      files:provider==="render"?undefined:files
+    });
+    projectDeployHistory=Array.isArray(result.history)?result.history:[];
+    projectDeployRender();
+    const state=result.deployment?.status||"queued";
+    toast(projectDeployStatusText(state)+": "+projectDeployProviderNames[provider]+".");
+  }catch(error){
+    const notice=$("#deployProviderNotice");
+    if(notice){notice.textContent=error.message||"Não foi possível publicar o projecto.";notice.hidden=false;notice.classList.add("is-error");}
+    toast(error.message||"Não foi possível publicar o projecto.");
+  }finally{
+    projectDeployBusy=false;
+    if(button){button.disabled=!projectDeployConnections.length;button.textContent="Publicar projecto";}
+    projectDeployRender();
+  }
+}
+
+document.addEventListener("click",event=>{
+  const connect=event.target.closest("[data-deploy-provider]");
+  if(connect){projectDeployOpenModal(connect.dataset.deployProvider);return;}
+  const action=event.target.closest("[data-deploy-action]");
+  if(action){void projectDeployRunAction(action.dataset.deployAction,action.dataset.deployProviderAction);return;}
+  if(event.target.closest("#refreshDeployConnections")){void projectDeployLoad();return;}
+  if(event.target.closest("[data-close-deploy-modal]"))projectDeployCloseModal();
+});
+$("#deployConnectionForm")?.addEventListener("submit",projectDeploySaveConnection);
+$("#deployCurrentProject")?.addEventListener("click",()=>{void projectDeployStart();});
+$("#deployTargetProvider")?.addEventListener("change",projectDeployUpdateModeNotice);
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&!$("#deployConnectionModal")?.hidden)projectDeployCloseModal();
 });
 
