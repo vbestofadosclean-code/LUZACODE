@@ -79,7 +79,7 @@ O documento principal guarda os metadados do repositório (nome, slug, descriç�
 
 Cada branch guarda a sua própria árvore de trabalho. Cada commit guarda os metadados e snapshots próprios dos ficheiros e pastas dessa versão. O conteúdo não é duplicado num único documento de metadados.
 
-O navegador mantém uma cópia local por conta e por branch. Quando a nuvem não está disponível ou rejeita uma operação, a interface mantém a cópia local e identifica a sincronização como pendente. Não apresenta uma cópia local como se estivesse sincronizada.
+O navegador mantém uma cópia local por conta e por branch. As alterações de working tree e os commits que não conseguem chegar à nuvem ficam registados como pendentes por branch/commit. Numa gravação posterior com ligação disponível, o LUZACODE volta a tentar sincronizar as branches pendentes e os snapshots de commits guardados localmente. A interface mantém o estado local enquanto existir trabalho pendente e não apresenta uma cópia local como se estivesse sincronizada.
 
 ## 4. Segurança e visibilidade
 
