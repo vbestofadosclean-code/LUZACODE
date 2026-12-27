@@ -7552,7 +7552,7 @@ async function aiLoadProjectFiles(project,limit=80){
   const cached=repo?repoReadDetailLocal(repo.id,branch):null,files=cached?.files||project.files||[],folders=cached?.folders||project.folders||[];
   return {branch:branch,files:files.slice(0,limit).map(file=>({path:projectNodePath({folders},file),content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)})).filter(file=>aiSafeProjectFilePath(file.path)),truncated:files.length>limit};
 }
-async function aiBuildProjectContext(scope,permissions,conversation){
+async async function aiBuildProjectContext(scope,permissions,conversation){
   const selected=[];
   if(scope==="project"){
     const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
