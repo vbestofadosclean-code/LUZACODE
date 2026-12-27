@@ -5319,7 +5319,7 @@ function repoSlug(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
     .toLowerCase().trim().replace(/[^a-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60);
 }
-function repoBranchId(value){return repoSlug(value).replace(/\./g,"-")||"main";}
+function repoBranchId(value){return repoSlug(value)||"main";}
 function repoCacheBase(repoId,branchName){
   return "luzacode_repository_data_"+String(repoId)+"_"+repoBranchId(branchName||"main");
 }
@@ -5964,7 +5964,7 @@ async function repoSwitchBranch(name){
       repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
     }catch(error){repo.syncState="local";}
   }
-  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&$("#write")?.classList.contains("active")){
+  if(repositoryEditorLoaded&&activeRepositoryId===repo.id){
     editorProject=normalizeProject({id:null,name:repo.name,lang:"html",code:activeRepositoryDetail.files.find(file=>getFileExtension(file.name)==="html")?.content||"",files:activeRepositoryDetail.files,folders:activeRepositoryDetail.folders});
     activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
     window.openFileIds=activeFileId?[activeFileId]:[];
