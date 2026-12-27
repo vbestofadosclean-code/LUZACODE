@@ -6028,15 +6028,15 @@ async function repoCreateCommit(message){
   if(repo.syncState==="synced")toast("Commit guardado: "+cleanMessage);
   return true;
 }
-async function repoCreateBranch(){
+async function repoCreateBranch(nameOverride){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
-  if(!repo||!activeRepositoryDetail)return;
-  const name=prompt("Nome da nova branch (ex.: feature-login):","feature-nova");
-  if(name===null)return;
-  const trimmed=name.trim();
-  if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/.test(trimmed)){toast("Use letras, números, ponto, hífen ou underscore; sem espaços ou barras.");return;}
-  if(repo.branches.some(item=>item.name.toLowerCase()===trimmed.toLowerCase())){toast("Já existe uma branch com esse nome.");return;}
-  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&editorDirty)await saveActiveRepositoryWorktree();
+  if(!repo||!activeRepositoryDetail)return false;
+  const name=nameOverride!==undefined?nameOverride:prompt("Nome da nova branch (ex.: feature-login):","feature-nova");
+  if(name===null)return false;
+  const trimmed=String(name).trim();
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/.test(trimmed)){toast("Use letras, números, ponto, hífen ou underscore; sem espaços ou barras.");return false;}
+  if(repo.branches.some(item=>item.name.toLowerCase()===trimmed.toLowerCase())){toast("Já existe uma branch com esse nome.");return false;}
+  if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&editorDirty){const saved=await saveActiveRepositoryWorktree();if(!saved)return false;}
   const now=new Date().toISOString(),id=repoBranchId(trimmed);
   const branch={id,name:trimmed,headCommitId:(repo.branches.find(item=>item.name===activeRepositoryDetail.branchName)||{}).headCommitId||"",createdAt:now,updatedAt:now};
   repo.branches.push(branch);
@@ -6056,6 +6056,7 @@ async function repoCreateBranch(){
   activeRepositoryBranch=trimmed;activeRepositoryDetail=detail;
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
   toast("Branch "+trimmed+" criada.");
+  return true;
 }
 async function repoSwitchBranch(name){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
@@ -7389,7 +7390,7 @@ function luzaIcon(name,size=18,extraClass=""){
   const px=Math.max(12,Math.min(32,Number(size)||18));
   return '<svg class="luza-icon '+escapeHtml(extraClass)+'" width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><use href="#luza-icon-'+safe+'"></use></svg>';
 }
-const LUZACODE_AI_API="https://luzacode-ai-fase7-preview.vbestofadosclean.workers.dev";
+const LUZACODE_AI_API="https://luzacode-ai-fase8-preview.vbestofadosclean.workers.dev";
 const AI_CHAT_STORE="luzacode_ai_conversations_v1";
 const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
 let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[]},aiSending=false,aiPermissionEditingScope="global";
@@ -7649,7 +7650,8 @@ async function aiApplyCodeBlock(messageId,index){
       editorProject.files=repoCopy(activeRepositoryDetail.files);const updated=editorProject.files.find(file=>String(file.id)===String(target.id));
       if(updated)showFileInEditor(updated);updateLines();renderFileSystem();editorDirty=false;resetEditorHistory();
     }
-    await repoCreateCommit("Actualização sugerida pela IA");toast("Alteração aplicada ao ficheiro "+target.name+".");
+    if(aiGetPermissions("project").commits&&confirm("O ficheiro foi actualizado. Pretende criar também um commit desta alteração?"))await repoCreateCommit("Actualização sugerida pela IA");
+    toast("Alteração aplicada ao ficheiro "+target.name+".");
   }catch(error){toast(error.message||"Não foi possível guardar a alteração.");}
 }
 function aiOpenPermissions(scope){

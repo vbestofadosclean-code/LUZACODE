@@ -1716,3 +1716,55 @@ body.dark .ai-permissions-safety{background:#27234a}
   .ai-plugins-project-actions button{min-width:0;padding:8px 7px}
   .ai-plugin-action>button{width:100%}
 }
+
+/* FASE 8 — Importação no repositório e Centro de Plugins */
+.repository-files-toolbar{align-items:center;gap:12px}
+.repository-files-toolbar>div:last-child{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.repository-files-toolbar .repo-file-toolbar-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:104px;min-height:38px;padding:8px 11px;font-size:10px;white-space:nowrap}
+.repository-files-toolbar .repo-file-toolbar-btn[data-repo-action="commit"]{min-width:150px;flex:1.35;font-weight:800}
+.repository-files-toolbar .repo-file-toolbar-btn .luza-icon{width:15px;height:15px;flex:none}
+.ai-plugins-hub{width:min(900px,calc(100vw - 24px));max-height:min(92vh,920px)}
+.ai-plugins-project-select{display:grid;gap:7px;margin:15px 0;padding:13px;border:1px solid var(--border);border-radius:13px;background:var(--bg)}
+.ai-plugins-project-select label{font-size:11px;font-weight:800}
+.ai-plugins-project-select select{width:100%;min-height:40px;padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);font-size:12px}
+.ai-plugins-project-select small{color:var(--muted);font-size:10px;line-height:1.45}
+.ai-plugins-info{padding:12px 14px;margin:0 0 15px;border:1px solid var(--border);border-radius:12px;background:var(--soft)}
+.ai-plugins-info strong{font-size:12px}
+.ai-plugins-info p{margin:5px 0;color:var(--text);font-size:11px;line-height:1.5}
+.ai-plugins-info small{display:block;color:var(--muted);font-size:10px;line-height:1.5}
+.ai-plugins-provider-groups{display:grid;gap:18px}
+.ai-plugins-provider-groups>section{display:grid;gap:9px}
+.ai-plugins-group-heading{display:flex;align-items:end;justify-content:space-between;gap:10px}
+.ai-plugins-group-heading h3{margin:3px 0 0;font-size:15px}
+.ai-plugins-group-heading>span{color:var(--muted);font-size:10px}
+.ai-plugin-provider-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.ai-plugin-provider-card{display:grid;align-content:start;gap:8px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+.ai-plugin-provider-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ai-plugin-provider-mark{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--border);border-radius:9px;background:var(--bg);font-size:13px;font-weight:850}
+.ai-plugin-provider-card strong{font-size:11px}
+.ai-plugin-provider-card p{min-height:35px;margin:0;color:var(--muted);font-size:9px;line-height:1.45}
+.ai-plugin-provider-state{max-width:100%;padding:4px 6px;border:1px solid var(--border);border-radius:999px;color:var(--muted);font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-plugin-provider-state.is-connected{border-color:#91c7a7;color:#187044;background:rgba(31,143,83,.08)}
+.ai-plugin-provider-card button{width:100%;min-height:34px;padding:6px 8px;font-size:9px}
+.ai-plugin-provider-card button:disabled{opacity:.45;cursor:not-allowed}
+.ai-plugins-status{margin-top:12px;padding:9px 11px;border-radius:9px;background:var(--bg);color:var(--muted);font-size:10px;line-height:1.5}
+.ai-permissions-page{width:min(760px,calc(100vw - 24px));max-height:min(92vh,900px)}
+.ai-project-only{display:none}
+.ai-permissions-page[data-permission-scope="project"] .ai-global-only{display:none!important}
+.ai-permissions-page[data-permission-scope="project"] .ai-project-only{display:block}
+.ai-permissions-page[data-permission-scope="global"] .ai-project-only{display:none!important}
+.ai-permission-groups{gap:12px}
+.ai-permission-groups>section{padding-bottom:1px}
+@media(max-width:760px){
+ .repository-files-toolbar{align-items:stretch;flex-direction:column}
+ .repository-files-toolbar>div:last-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(110px,1.35fr);width:100%;gap:5px}
+ .repository-files-toolbar .repo-file-toolbar-btn{min-width:0;min-height:39px;padding:6px 3px;font-size:9px}
+ .repository-files-toolbar .repo-file-toolbar-btn[data-repo-action="commit"]{min-width:0}
+ .ai-plugin-provider-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ai-plugins-hub,.ai-permissions-page{padding:15px}
+ .ai-plugin-provider-card p{min-height:28px}
+}
+@media(max-width:360px){
+ .repository-files-toolbar>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .repository-files-toolbar .repo-file-toolbar-btn[data-repo-action="commit"]{grid-column:1/-1}
+}
