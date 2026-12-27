@@ -7325,6 +7325,7 @@ async function projectDeployStart(){
   const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
   if(!project)return toast("Não foi possível identificar o projecto actual.");
   if(provider==="render"&&!confirm("O Render irá publicar a origem Git já configurada no serviço ligado. Não irá receber os ficheiros da branch actual do LUZACODE. Continuar?"))return;
+  if(provider!=="render"&&environment==="production"&&!confirm("Vai publicar este projecto no ambiente de PRODUÇÃO do serviço seleccionado. O site público poderá ser actualizado. Confirmar publicação?"))return;
   let files=[];
   if(provider!=="render"){
     try{files=projectDeployCurrentFiles();}catch(error){return toast(error.message);}
