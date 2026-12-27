@@ -47,3 +47,8 @@ O Worker usa o modelo `@cf/google/gemma-4-26b-a4b-it` através de Cloudflare Wor
 - Worker: sintaxe validada com V8 e binding `AI` confirmado na configuração Cloudflare.
 - HTML: IDs duplicados inexistentes após a substituição das áreas.
 - Testes reais de chat autenticado, envio de imagens, teste visual Android e teste de aplicação de código ainda precisam de validação no preview com uma conta de teste.
+
+
+## Ajuste de interface e autorização
+
+A interface de conversa foi simplificada: o histórico e a criação de conversas, bem como as permissões, ficam no menu de três barras. A conversa ocupa a área principal e as mensagens não mostram avatares de perfil. No pedido de chat, a autenticação Firebase continua obrigatória, mas o Worker deixou de consultar directamente documentos do Firestore para validar IDs de projecto: a API não lê dados de projectos na base de dados; recebe apenas o contexto e os ficheiros que o utilizador autorizou a interface a enviar. Os IDs são tratados como referências de contexto, e as permissões continuam a ser filtradas no servidor.
