@@ -2672,11 +2672,11 @@ function renderFileTree(){
     folders.forEach(folder=>{
       const expanded=expandedFolderIds.has(String(folder.id));
       const folderId=escapeHtml(folder.id);
-      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${expanded?"⌄":"›"}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">↑</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">×</span></span></button>`;
+      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${expanded?luzaIcon("chevron-down",15):luzaIcon("chevron-right",15)}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("upload",14)}</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("pencil",14)}</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("trash-2",14)}</span></span></button>`;
       if(expanded) html+=renderLevel(folder.id,depth+1);
     });
     files.forEach(file=>{
-      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}">⧉</span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}">×</span></span></button>`;
+      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}">${luzaIcon("copy",14)}</span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}">${luzaIcon("pencil",14)}</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}">${luzaIcon("trash-2",14)}</span></span></button>`;
     });
     return html;
   };
@@ -4636,13 +4636,13 @@ function downloadBlob(content,name,type){
 
 function projectCard(p){
   return `<article class="project-card">
-    <div class="project-icon">&lt;/&gt;</div>
+    <div class="project-icon">${luzaIcon("code",24)}</div>
     <div class="project-info"><h3>${escapeHtml(p.name)}</h3><p>${p.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} • ${formatDate(p.updated)}</p></div>
     <div class="project-actions">
-      <button onclick="openProject('${p.id}')">Abrir</button>
-      <button onclick="downloadProject('${p.id}')">↓ Baixar</button>
-      <button onclick="toggleFavorite('${p.id}')">${p.favorite?"★":"☆"}</button>
-      <button class="danger" onclick="deleteProject('${p.id}')">Apagar</button>
+      <button type="button" onclick="openProject('${p.id}')" aria-label="Abrir projecto">${luzaIcon("external-link",15)} Abrir</button>
+      <button type="button" onclick="downloadProject('${p.id}')" aria-label="Baixar projecto">${luzaIcon("download",15)} Baixar</button>
+      <button type="button" onclick="toggleFavorite('${p.id}')" aria-label="${p.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}">${luzaIcon("star",15,p.favorite?"is-favorite":"")}</button>
+      <button type="button" class="danger" onclick="deleteProject('${p.id}')" aria-label="Apagar projecto">${luzaIcon("trash-2",15)} Apagar</button>
     </div>
   </article>`;
 }
@@ -5664,8 +5664,10 @@ function repoPath(detail,node){
 }
 function repoFileIcon(name){
   const ext=getFileExtension(name);
-  const icons={html:"◇",css:"#",js:"JS",mjs:"JS",ts:"TS",tsx:"TS",jsx:"JS",json:"{}",py:"PY",md:"M",svg:"◇",png:"▧",jpg:"▧",jpeg:"▧",webp:"▧"};
-  return icons[ext]||"·";
+  if(["png","jpg","jpeg","webp","gif","avif"].includes(ext))return luzaIcon("image",16);
+  if(ext==="json")return luzaIcon("file-json",16);
+  if(["html","htm","css","js","mjs","ts","tsx","jsx","py","svg","sql"].includes(ext))return luzaIcon("file-code",16);
+  return luzaIcon("file-text",16);
 }
 function repoFormatDate(value){
   const date=new Date(value||"");
