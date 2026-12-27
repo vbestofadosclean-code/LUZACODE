@@ -5879,7 +5879,8 @@ async function repoSaveWorkingTree(repoId,branchName,files,folders){
   if(currentUser?.uid&&firestoreDb){
     try{
       await repoSaveBranchCloud(repo,branchName,detail,currentUser.uid);
-      repoSetSyncStatus("Sincronizado com a conta","synced");
+      const synced=repo.syncState==="synced"&&!repoIsPending(repo.id,currentUser.uid);
+      repoSetSyncStatus(synced?"Sincronizado com a conta":"Cópia local · sincronização pendente",synced?"synced":"local");
       return true;
     }catch(error){
       console.warn("A versão local foi guardada, mas a sincronização do repositório falhou.",error);
@@ -6041,7 +6042,7 @@ async function repoCreateBranch(){
         id,name:trimmed,head_commit_id:branch.headCommitId,created_at:now,updated_at:now
       });
       await repoSaveBranchCloud(repo,trimmed,detail,currentUser.uid);
-      repo.syncState="synced";
+      repoRefreshRemoteState(repo,currentUser.uid);
     }else repo.syncState="local";
   }catch(error){console.warn("A branch foi criada localmente; a sincronização ficou pendente.",error);repo.syncState="local";}
   activeRepositoryBranch=trimmed;activeRepositoryDetail=detail;
@@ -6062,7 +6063,7 @@ async function repoSwitchBranch(name){
   if(currentUser?.uid&&firestoreDb){
     try{
       await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
-      repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
+      repoRefreshRemoteState(repo,currentUser.uid);
     }catch(error){repo.syncState="local";}
   }
   if(repositoryEditorLoaded&&activeRepositoryId===repo.id){
