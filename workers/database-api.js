@@ -1066,15 +1066,19 @@ async function deployToCloudflare(env,credentials,files,environment,projectName)
   const checkData=await check.json().catch(()=>null);
   if(!check.ok||checkData?.success===false)throw new Error("O Cloudflare não conseguiu verificar os ficheiros a enviar.");
   const missing=new Set(Array.isArray(checkData?.result)?checkData.result:[]);
-  for(const item of uploadItems){
-    if(!missing.has(item.hash))continue;
+  if(uploadItems.length>100)throw new Error("Cloudflare Pages está limitado a 100 ficheiros por publicação nesta versão.");
+  const missingItems=uploadItems.filter(item=>missing.has(item.hash));
+  for(let offset=0;offset<missingItems.length;offset+=20){
+    const batch=missingItems.slice(offset,offset+20).map(item=>({
+      key:item.hash,value:deployBytesToBase64(item.bytes),base64:true,
+      metadata:{contentType:item.mimeType}
+    }));
     const upload=await fetch("https://api.cloudflare.com/client/v4/pages/assets/upload",{
       method:"POST",headers:{Authorization:"Bearer "+uploadJwt,"Content-Type":"application/json",Accept:"application/json"},
-      body:JSON.stringify([{key:item.hash,value:deployBytesToBase64(item.bytes),base64:true,metadata:{contentType:item.mimeType}}]),
-      signal:AbortSignal.timeout(25000)
+      body:JSON.stringify(batch),signal:AbortSignal.timeout(25000)
     });
     const uploadData=await upload.json().catch(()=>null);
-    if(!upload.ok||uploadData?.success===false)throw new Error("O Cloudflare não conseguiu enviar um dos ficheiros do projecto.");
+    if(!upload.ok||uploadData?.success===false)throw new Error("O Cloudflare não conseguiu enviar um lote de ficheiros do projecto.");
   }
   const registered=await fetch("https://api.cloudflare.com/client/v4/pages/assets/upsert-hashes",{
     method:"POST",headers:{Authorization:"Bearer "+uploadJwt,"Content-Type":"application/json",Accept:"application/json"},
@@ -1106,6 +1110,7 @@ async function ensureNetlifySite(credentials){
 }
 
 async function deployToNetlify(credentials,files,environment){
+  if(files.length>40)throw new Error("O Netlify está limitado a 40 ficheiros por publicação nesta versão. Divida o projecto em partes menores.");
   const site=await ensureNetlifySite(credentials);
   const digests={};
   const byDigest=new Map();
@@ -1150,38 +1155,27 @@ async function ensureVercelProject(credentials){
 }
 
 async function deployToVercel(credentials,files,environment){
+  if(files.length>500)throw new Error("A Vercel está limitada a 500 ficheiros por publicação nesta versão.");
   await ensureVercelProject(credentials);
   const query=credentials.teamId?"?teamId="+encodeURIComponent(credentials.teamId):"";
-  const refs=[];
-  for(const file of files){
-    const digest=await sha1Deploy(file.bytes);
-    const uploaded=await fetch("https://api.vercel.com/v2/files"+query,{
-      method:"POST",
-      headers:{
-        Authorization:"Bearer "+credentials.apiToken,
-        "Content-Type":"application/octet-stream",
-        "Content-Length":String(file.bytes.length),
-        "x-vercel-digest":digest,
-        "x-now-digest":digest,
-        "x-now-size":String(file.bytes.length)
-      },
-      body:file.bytes,signal:AbortSignal.timeout(25000)
-    });
-    if(!uploaded.ok)throw new Error("A Vercel não conseguiu receber o ficheiro "+file.path+".");
-    refs.push({file:file.path,sha:digest,size:file.bytes.length});
-  }
+  const inlineFiles=files.map(file=>({
+    file:file.path,
+    data:deployBytesToBase64(file.bytes),
+    encoding:"base64"
+  }));
   const created=await deployFetch("https://api.vercel.com/v13/deployments"+query,credentials.apiToken,{
     method:"POST",json:{
       name:credentials.projectName,
       project:credentials.projectName,
       target:environment==="production"?"production":undefined,
-      files:refs,
+      files:inlineFiles,
       projectSettings:{framework:null,buildCommand:null,devCommand:null,installCommand:null,outputDirectory:"."}
     },timeout:45000
   });
   const result=created.data||{};
+  if(!result.id)throw new Error("A Vercel não devolveu um ID de deployment.");
   const deploymentUrl=result.url?(String(result.url).startsWith("http")?String(result.url):"https://"+String(result.url)):"";
-  return {deploymentId:String(result.id||""),url:deploymentUrl,status:String(result.readyState||"QUEUED"),message:environment==="production"?"Deployment Vercel criado para produção.":"Deployment Vercel criado como preview."};
+  return {deploymentId:String(result.id),url:deploymentUrl,status:String(result.readyState||"QUEUED"),message:environment==="production"?"Deployment Vercel criado para produção.":"Deployment Vercel criado como preview."};
 }
 
 async function deployToRender(credentials){
