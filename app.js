@@ -7520,7 +7520,7 @@ function aiBuildProjectContext(scope,permissions,conversation){
 function aiMakePayload(scope,conversation,prompt,pendingAttachments){
   const permissions=aiGetPermissions(scope),contextProjects=aiBuildProjectContext(scope,permissions,conversation);
   const attachments=(pendingAttachments||[]).map(item=>({name:item.name,mime:item.mime,type:item.type,content:item.content||"",dataUrl:item.dataUrl||""}));
-  const recent=(conversation.messages||[]).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
+  const recent=(conversation.messages||[]).filter(item=>!item.pending).slice(0,-1).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
   return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
 }
 async function aiSendMessage(scope){
@@ -7588,7 +7588,7 @@ function aiOpenPermissions(scope){
   $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
   const perms=aiGetPermissions(scope);
   Object.entries({projectList:"aiPermissionProjectList",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=["runCode","database","deploy"].includes(key);}
+    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=["runCode","database","deploy"].includes(key)||(scope==="project"&&key==="projectList")||(scope==="global"&&key==="editFiles");}
   });
   $("#aiPermissionsModal").hidden=false;
 }
