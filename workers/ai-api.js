@@ -53,14 +53,8 @@ async function verifyFirebaseToken(request){
   if(!valid)throw new Error("A sessão da conta não é válida.");
   return {uid:claims.sub,token:token};
 }
-async function verifyProjectOwnership(uid,projectId,token){
+function validateProjectReference(projectId){
   if(!projectId||projectId.length>160||/[\/?#]/.test(projectId))throw new Error("O projecto seleccionado não é válido.");
-  const url="https://firestore.googleapis.com/v1/projects/"+FIREBASE_PROJECT_ID+"/databases/(default)/documents/users/"+
-    encodeURIComponent(uid)+"/projects/"+encodeURIComponent(projectId);
-  const response=await fetch(url,{headers:{"Authorization":"Bearer "+token,"accept":"application/json"},signal:AbortSignal.timeout(9000)});
-  if(response.status===404)throw new Error("Este projecto ainda não está sincronizado com a sua conta.");
-  if(response.status===401||response.status===403)throw new Error("O Firebase não autorizou o acesso a este projecto.");
-  if(!response.ok)throw new Error("Não foi possível confirmar a propriedade do projecto.");
   return true;
 }
 function safeText(value,max){
@@ -166,11 +160,13 @@ async function handleChat(request,env,cors){
   let projectId="";
   if(scope==="project"){
     projectId=safeText(body.projectId,160);
-    await verifyProjectOwnership(auth.uid,projectId,auth.token);
+    validateProjectReference(projectId);
   }
+  // O Worker recebe apenas o contexto que o utilizador autorizou no navegador; não lê documentos Firestore.
+  // A autenticação Firebase continua obrigatória. Os IDs são apenas referências de contexto e não dão acesso a dados de terceiros.
   const projects=cleanProjects(body.projects,scope,projectId,permissions);
   const uniqueIds=[...new Set((scope==="project"?[projectId]:projects.map(item=>item.id)).filter(Boolean))].slice(0,15);
-  for(const id of uniqueIds)await verifyProjectOwnership(auth.uid,id,auth.token);
+  for(const id of uniqueIds)validateProjectReference(id);
   const safeProjects=projects.filter(item=>uniqueIds.includes(item.id));
   if(scope==="project"&&!safeProjects.some(item=>item.id===projectId)){
     safeProjects.unshift({id:projectId,name:safeText(body.currentProjectName,100),description:"",branch:"",files:[]});
