@@ -6598,6 +6598,7 @@ function setProjectArea(area,options={}){
     repoSetSyncStatus(activeRepositoryDetail?.branchName?"Branch "+activeRepositoryDetail.branchName:"Repositório pronto",activeRepositoryDetail?"synced":"local");
   }
   if(area==="settings")projectWorkspacePopulateSettings();
+  if(area==="database")void projectDatabaseLoadConnections();
   const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
   if($("#projectWorkspaceState"))$("#projectWorkspaceState").textContent=area==="editor"?"Editor principal":area==="repository"?"Repositório privado":area==="database"?"Bases de dados":area==="deploy"?"Serviços de deploy":area==="ai"?"Assistente do projecto":"Preferências do projecto";
   window.scrollTo({top:0,behavior:"smooth"});
@@ -6786,6 +6787,7 @@ function showProjectProviderNotice(provider,type){
 document.addEventListener("click",event=>{
   const button=event.target.closest("[data-provider-connect]");
   if(button){
+    if(button.dataset.databaseProvider)return;
     showProjectProviderNotice(button.dataset.providerConnect,button.dataset.providerType||"");
     return;
   }
@@ -6793,3 +6795,254 @@ document.addEventListener("click",event=>{
     const notice=$("#projectProviderNotice");if(notice)notice.hidden=true;
   }
 });
+
+
+// =========================================================
+// FASE 4 — Gestor de ligações de bases de dados
+// As credenciais são enviadas apenas à API segura do servidor.
+// Não são guardadas em localStorage nem devolvidas pela API.
+// =========================================================
+const projectDatabaseProviderNames={
+  supabase:"Supabase",firebase:"Firebase",neon:"Neon",mongodb:"MongoDB"
+};
+let projectDatabaseConnections=[];
+let projectDatabaseCurrentProvider="";
+let projectDatabaseModalReturnFocus=null;
+
+function projectDatabaseShowFeedback(message,isError){
+  const box=$("#databaseConnectionFeedback");
+  if(!box)return;
+  box.textContent=String(message||"");
+  box.hidden=!message;
+  box.classList.toggle("is-error",!!isError);
+  box.classList.toggle("is-success",!isError&&!!message);
+}
+
+function projectDatabaseFormField(id,label,type,placeholder,help,required){
+  return '<div class="provider-form-field">'+
+    '<label for="'+escapeHtml(id)+'">'+escapeHtml(label)+(required?' <span aria-hidden="true">*</span>':'')+'</label>'+
+    '<input id="'+escapeHtml(id)+'" name="'+escapeHtml(id)+'" type="'+escapeHtml(type)+'" placeholder="'+escapeHtml(placeholder||'')+'" autocomplete="off" spellcheck="false" '+(required?'required':'')+'>'+
+    (help?'<small>'+escapeHtml(help)+'</small>':'')+
+  '</div>';
+}
+
+function projectDatabaseBuildFields(provider){
+  if(provider==="supabase"){
+    return projectDatabaseFormField("supabaseUrl","URL do projecto","url","https://o-teu-projecto.supabase.co","Encontra este endereço nas definições do projecto Supabase.",true)+
+      projectDatabaseFormField("supabaseKey","Chave publishable ou anon","password","sb_publishable_…","Não uses sb_secret_ nem service_role. A chave pública trabalha em conjunto com as políticas RLS.",true);
+  }
+  if(provider==="firebase"){
+    return projectDatabaseFormField("firebaseProjectId","Project ID","text","meu-projecto-firebase","ID do projecto na configuração da aplicação Web.",true)+
+      projectDatabaseFormField("firebaseApiKey","API Key Web","password","AIza…","A API key Web do Firebase é pública por desenho. A segurança depende das regras e da autenticação.",true)+
+      projectDatabaseFormField("firebaseAuthDomain","Auth Domain","text","meu-projecto.firebaseapp.com","Campo authDomain da configuração Web.",false)+
+      projectDatabaseFormField("firebaseAppId","App ID","text","1:123456789:web:…","Campo appId da configuração Web.",false)+
+      projectDatabaseFormField("firebaseMessagingSenderId","Messaging Sender ID","text","123456789","Opcional — campo messagingSenderId.",false)+
+      projectDatabaseFormField("firebaseStorageBucket","Storage Bucket","text","meu-projecto.firebasestorage.app","Opcional — campo storageBucket.",false);
+  }
+  if(provider==="neon"){
+    return projectDatabaseFormField("neonConnectionString","Connection string PostgreSQL do Neon","password","postgresql://utilizador:palavra-passe@ep-…neon.tech/nome_db?sslmode=require","Usa uma role de base de dados com permissões limitadas. O valor será cifrado no servidor.",true);
+  }
+  if(provider==="mongodb"){
+    return projectDatabaseFormField("mongoConnectionString","Connection string MongoDB Atlas","password","mongodb+srv://utilizador:palavra-passe@cluster…mongodb.net/nome_db","Usa um utilizador de base de dados com permissões limitadas e TLS activo. O valor será cifrado no servidor.",true);
+  }
+  return "";
+}
+
+function projectDatabaseOpenModal(provider){
+  if(!projectDatabaseProviderNames[provider])return;
+  const modal=$("#databaseConnectionModal");
+  const title=$("#databaseConnectionTitle");
+  const description=$("#databaseConnectionDescription");
+  const fields=$("#databaseConnectionFields");
+  const submit=$("#saveDatabaseConnection");
+  if(!modal||!fields)return;
+  projectDatabaseCurrentProvider=provider;
+  projectDatabaseModalReturnFocus=document.activeElement;
+  title.textContent="Conectar "+projectDatabaseProviderNames[provider];
+  description.textContent=provider==="firebase"
+    ?"Introduza a configuração Web pública do Firebase que pretende usar neste projecto."
+    :"Introduza os dados de ligação do "+projectDatabaseProviderNames[provider]+".";
+  fields.innerHTML=projectDatabaseBuildFields(provider);
+  projectDatabaseShowFeedback("",false);
+  submit.disabled=false;
+  submit.textContent="Testar e conectar";
+  modal.hidden=false;
+  document.body.classList.add("provider-modal-open");
+  const first=fields.querySelector("input");
+  if(first)first.focus();
+}
+
+function projectDatabaseCloseModal(){
+  const modal=$("#databaseConnectionModal");
+  if(!modal)return;
+  modal.hidden=true;
+  document.body.classList.remove("provider-modal-open");
+  projectDatabaseCurrentProvider="";
+  if(projectDatabaseModalReturnFocus&&typeof projectDatabaseModalReturnFocus.focus==="function")projectDatabaseModalReturnFocus.focus();
+  projectDatabaseModalReturnFocus=null;
+}
+
+async function projectDatabaseRequest(method,body){
+  const user=firebaseAuth?.currentUser||currentUser;
+  if(!user||typeof user.getIdToken!=="function")throw new Error("Inicie sessão novamente no LUZACODE.");
+  const projectId=String(activeProjectWorkspaceId||"");
+  if(!projectId)throw new Error("Abra primeiro um projecto.");
+  const send=async forceRefresh=>{
+    const token=await user.getIdToken(!!forceRefresh);
+    const options={method:method,headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}};
+    let url="/api/database?projectId="+encodeURIComponent(projectId);
+    if(method==="POST"){
+      options.headers["Content-Type"]="application/json";
+      options.body=JSON.stringify({...body,projectId:projectId});
+      url="/api/database";
+    }
+    return fetch(url,options);
+  };
+  let response=await send(false);
+  if(response.status===401)response=await send(true);
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Não foi possível contactar o serviço de bases de dados.");
+  return data;
+}
+
+function projectDatabaseStateLabel(connection){
+  if(connection.status==="needs_attention")return "Precisa de atenção";
+  if(connection.verificationLevel==="configuration")return "Configuração verificada";
+  return "Ligação verificada";
+}
+
+function projectDatabaseRenderConnections(){
+  const list=$("#databaseConnectionsList");
+  if(!list)return;
+  const byProvider=new Map(projectDatabaseConnections.map(item=>[item.provider,item]));
+  $$("[data-database-provider-state]").forEach(element=>{
+    const connection=byProvider.get(element.dataset.databaseProviderState);
+    element.textContent=connection?(connection.status==="connected"?"Ligado":"Verificar"):"Não ligado";
+    element.classList.toggle("is-connected",!!connection&&connection.status==="connected");
+    element.classList.toggle("is-warning",!!connection&&connection.status!=="connected");
+  });
+  $$("[data-database-provider]").forEach(button=>{
+    const connection=byProvider.get(button.dataset.databaseProvider);
+    button.textContent=connection?"Gerir ligação":"Conectar";
+  });
+  if(!projectDatabaseConnections.length){
+    list.innerHTML='<div class="database-connections-empty"><strong>Ainda não há bases de dados ligadas.</strong><span>Escolha um dos quatro serviços acima e carregue em Conectar.</span></div>';
+    return;
+  }
+  list.innerHTML=projectDatabaseConnections.map(connection=>{
+    const name=projectDatabaseProviderNames[connection.provider]||connection.provider;
+    const detail=connection.provider==="firebase"
+      ?"Regras do Firestore verificadas durante a utilização da aplicação."
+      :(connection.databaseName?connection.databaseName+" · ":"")+connection.endpointHost;
+    const verification=connection.verificationLevel==="configuration"
+      ?"Configuração aceite; acesso ao Firestore depende das regras do Firebase."
+      :"Autenticação ao serviço confirmada.";
+    const when=connection.lastTestedAt?new Date(connection.lastTestedAt).toLocaleString("pt-PT"):"Ainda não testada";
+    return '<article class="database-connection-item">'+
+      '<div class="database-connection-main"><div><strong>'+escapeHtml(name)+'</strong><small>'+escapeHtml(detail)+'</small></div>'+
+      '<span class="database-connection-status '+(connection.status==="connected"?"is-connected":"is-warning")+'">'+escapeHtml(projectDatabaseStateLabel(connection))+'</span></div>'+
+      '<p>'+escapeHtml(verification)+'</p>'+
+      '<div class="database-connection-footer"><small>Último teste: '+escapeHtml(when)+'</small><div>'+
+      '<button type="button" class="secondary" data-database-action="retest" data-database-provider-action="'+escapeHtml(connection.provider)+'">Testar</button>'+
+      '<button type="button" class="danger" data-database-action="disconnect" data-database-provider-action="'+escapeHtml(connection.provider)+'">Desligar</button>'+
+      '</div></div></article>';
+  }).join("");
+}
+
+async function projectDatabaseLoadConnections(){
+  const list=$("#databaseConnectionsList");
+  if(!list||!activeProjectWorkspaceId)return;
+  list.innerHTML='<div class="database-connections-empty">A carregar ligações deste projecto…</div>';
+  const refresh=$("#refreshDatabaseConnections");
+  if(refresh)refresh.disabled=true;
+  try{
+    const data=await projectDatabaseRequest("GET");
+    projectDatabaseConnections=Array.isArray(data.connections)?data.connections:[];
+    projectDatabaseRenderConnections();
+  }catch(error){
+    projectDatabaseConnections=[];
+    list.innerHTML='<div class="database-connections-empty is-error">'+escapeHtml(error.message||"Não foi possível carregar as ligações.")+'</div>';
+  }finally{
+    if(refresh)refresh.disabled=false;
+  }
+}
+
+function projectDatabaseCollectCredentials(provider){
+  const value=id=>String($("#"+id)?.value||"").trim();
+  if(provider==="supabase")return {url:value("supabaseUrl"),publishableKey:value("supabaseKey")};
+  if(provider==="firebase")return {
+    projectId:value("firebaseProjectId"),apiKey:value("firebaseApiKey"),
+    authDomain:value("firebaseAuthDomain"),appId:value("firebaseAppId"),
+    messagingSenderId:value("firebaseMessagingSenderId"),storageBucket:value("firebaseStorageBucket")
+  };
+  if(provider==="neon")return {connectionString:value("neonConnectionString")};
+  if(provider==="mongodb")return {connectionString:value("mongoConnectionString")};
+  throw new Error("Fornecedor desconhecido.");
+}
+
+async function projectDatabaseSaveConnection(event){
+  event.preventDefault();
+  const provider=projectDatabaseCurrentProvider;
+  if(!provider)return;
+  const button=$("#saveDatabaseConnection");
+  button.disabled=true;
+  button.textContent="A testar ligação…";
+  projectDatabaseShowFeedback("A verificar a ligação com o fornecedor. As credenciais não ficam guardadas se o teste falhar.",false);
+  try{
+    const credentials=projectDatabaseCollectCredentials(provider);
+    const result=await projectDatabaseRequest("POST",{action:"connect",provider:provider,credentials:credentials});
+    projectDatabaseConnections=Array.isArray(result.connections)?result.connections:[];
+    projectDatabaseRenderConnections();
+    projectDatabaseShowFeedback(result.connection?.message||"Ligação configurada com sucesso.",false);
+    toast(projectDatabaseProviderNames[provider]+" ligado ao projecto.");
+    projectDatabaseCloseModal();
+  }catch(error){
+    projectDatabaseShowFeedback(error.message||"Não foi possível ligar a base de dados.",true);
+  }finally{
+    button.disabled=false;
+    button.textContent="Testar e conectar";
+  }
+}
+
+async function projectDatabaseRunAction(action,provider){
+  if(!provider||!["retest","disconnect"].includes(action))return;
+  if(action==="disconnect"&&!confirm("Desligar "+projectDatabaseProviderNames[provider]+" deste projecto? A configuração cifrada será removida do LUZACODE."))return;
+  const buttons=$$('[data-database-provider-action="'+provider+'"]');
+  buttons.forEach(button=>button.disabled=true);
+  try{
+    const result=await projectDatabaseRequest("POST",{action:action==="retest"?"retest":"disconnect",provider:provider});
+    projectDatabaseConnections=Array.isArray(result.connections)?result.connections:[];
+    projectDatabaseRenderConnections();
+    if(action==="retest")toast(projectDatabaseProviderNames[provider]+" — teste concluído.");
+    else toast(projectDatabaseProviderNames[provider]+" desligado deste projecto.");
+  }catch(error){
+    toast(error.message||"Não foi possível concluir a operação.");
+    await projectDatabaseLoadConnections();
+  }finally{
+    buttons.forEach(button=>button.disabled=false);
+  }
+}
+
+document.addEventListener("click",event=>{
+  const connectButton=event.target.closest("[data-database-provider]");
+  if(connectButton){
+    projectDatabaseOpenModal(connectButton.dataset.databaseProvider);
+    return;
+  }
+  const actionButton=event.target.closest("[data-database-action]");
+  if(actionButton){
+    void projectDatabaseRunAction(actionButton.dataset.databaseAction,actionButton.dataset.databaseProviderAction);
+    return;
+  }
+  if(event.target.closest("#refreshDatabaseConnections")){
+    void projectDatabaseLoadConnections();
+    return;
+  }
+  if(event.target.closest("[data-close-database-modal]"))projectDatabaseCloseModal();
+});
+
+$("#databaseConnectionForm")?.addEventListener("submit",projectDatabaseSaveConnection);
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&!$("#databaseConnectionModal")?.hidden)projectDatabaseCloseModal();
+});
+
