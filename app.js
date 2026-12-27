@@ -7457,7 +7457,7 @@ function aiRenderMessageContent(message,scope){
       const done=action.status==="completed",failed=action.status==="failed";
       const state=done?"Pré-visualização solicitada":failed?"Não foi possível publicar":"A aguardar confirmação";
       const provider=({cloudflare:"Cloudflare Pages",netlify:"Netlify",vercel:"Vercel"})[action.provider]||action.provider;
-      const detail=done?(action.url?'<a href="'+escapeHtml(action.url)+'" target="_blank" rel="noopener">Abrir pré-visualização</a>':"Pedido recebido pelo fornecedor."):failed?escapeHtml(action.error||"Verifique a ligação do fornecedor."):"A publicação será feita apenas em ambiente de pré-visualização.";
+      const safeUrl=/^https?:\/\//i.test(String(action.url||""))?String(action.url):"";const detail=done?(safeUrl?'<a href="'+escapeHtml(safeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir pré-visualização</a>':"Pedido recebido pelo fornecedor."):failed?escapeHtml(action.error||"Verifique a ligação do fornecedor."):"A publicação será feita apenas em ambiente de pré-visualização.";
       return '<article class="ai-plugin-action '+(done?"is-complete":failed?"is-error":"")+'"><div class="ai-plugin-action-head">'+luzaIcon("cloud-upload",18)+'<div><strong>'+escapeHtml(provider)+' · '+escapeHtml(projectName)+'</strong><small>'+state+'</small></div></div><p>'+detail+'</p>'+(done||failed?'':'<button type="button" data-ai-execute-plugin="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Confirmar pré-visualização</button>')+'</article>';
     }).join("")+'</div>';
   }
