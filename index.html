@@ -224,10 +224,37 @@ console.log(saudar());</pre>
     <section id="projectDatabaseArea" class="project-module" data-project-module="database" hidden>
       <div class="project-module-heading"><span class="eyebrow">DADOS E BACKEND</span><h1>Base de dados</h1><p>Escolha o serviço que pretende ligar ao seu projecto.</p></div>
       <div class="provider-grid">
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark supabase-mark">S</span><span class="provider-state">Disponível</span></div><h3>Supabase</h3><p>PostgreSQL, autenticação, armazenamento e APIs.</p><button type="button" class="secondary" data-provider-connect="supabase" data-provider-type="database">Conectar</button></article>
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark firebase-mark">F</span><span class="provider-state">Disponível</span></div><h3>Firebase</h3><p>Autenticação, Firestore e serviços da plataforma Google.</p><button type="button" class="secondary" data-provider-connect="firebase" data-provider-type="database">Conectar</button></article>
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark neon-mark">N</span><span class="provider-state">Disponível</span></div><h3>Neon</h3><p>Base de dados PostgreSQL gerida na nuvem.</p><button type="button" class="secondary" data-provider-connect="neon" data-provider-type="database">Conectar</button></article>
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark mongodb-mark">M</span><span class="provider-state">Disponível</span></div><h3>MongoDB</h3><p>Base de dados documental para dados flexíveis.</p><button type="button" class="secondary" data-provider-connect="mongodb" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark supabase-mark">S</span><span class="provider-state" data-database-provider-state="supabase">Não ligado</span></div><h3>Supabase</h3><p>PostgreSQL, autenticação, armazenamento e APIs.</p><button type="button" class="secondary" data-database-provider="supabase" data-provider-connect="supabase" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark firebase-mark">F</span><span class="provider-state" data-database-provider-state="firebase">Não ligado</span></div><h3>Firebase</h3><p>Autenticação, Firestore e serviços da plataforma Google.</p><button type="button" class="secondary" data-database-provider="firebase" data-provider-connect="firebase" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark neon-mark">N</span><span class="provider-state" data-database-provider-state="neon">Não ligado</span></div><h3>Neon</h3><p>Base de dados PostgreSQL gerida na nuvem.</p><button type="button" class="secondary" data-database-provider="neon" data-provider-connect="neon" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark mongodb-mark">M</span><span class="provider-state" data-database-provider-state="mongodb">Não ligado</span></div><h3>MongoDB</h3><p>Base de dados documental para dados flexíveis.</p><button type="button" class="secondary" data-database-provider="mongodb" data-provider-connect="mongodb" data-provider-type="database">Conectar</button></article>
+      </div>
+      <section class="database-connections-panel" aria-labelledby="databaseConnectionsTitle">
+        <div class="database-connections-heading">
+          <div><span class="eyebrow">GESTÃO DE LIGAÇÕES</span><h2 id="databaseConnectionsTitle">Ligações deste projecto</h2><p>As credenciais são cifradas no servidor e nunca são devolvidas ao navegador.</p></div>
+          <button class="secondary" type="button" id="refreshDatabaseConnections">Actualizar</button>
+        </div>
+        <div id="databaseConnectionsList" class="database-connections-list" aria-live="polite">
+          <div class="database-connections-empty">As ligações deste projecto serão apresentadas aqui.</div>
+        </div>
+      </section>
+      <div id="databaseConnectionModal" class="provider-modal" hidden>
+        <button class="provider-modal-backdrop" type="button" data-close-database-modal aria-label="Fechar janela de ligação"></button>
+        <section class="provider-modal-card" role="dialog" aria-modal="true" aria-labelledby="databaseConnectionTitle">
+          <div class="provider-modal-heading">
+            <div><span class="eyebrow">NOVA LIGAÇÃO</span><h2 id="databaseConnectionTitle">Conectar base de dados</h2><p id="databaseConnectionDescription">Introduza os dados de ligação do serviço.</p></div>
+            <button class="provider-modal-close" type="button" data-close-database-modal aria-label="Fechar">×</button>
+          </div>
+          <form id="databaseConnectionForm" novalidate>
+            <div id="databaseConnectionFields" class="provider-modal-fields"></div>
+            <div id="databaseConnectionFeedback" class="provider-modal-feedback" role="status" hidden></div>
+            <div class="provider-modal-actions">
+              <button class="secondary" type="button" data-close-database-modal>Cancelar</button>
+              <button class="primary" type="submit" id="saveDatabaseConnection">Testar e conectar</button>
+            </div>
+          </form>
+          <p class="provider-modal-security-note">Nunca introduza chaves service_role, palavras-passe de administrador da plataforma ou credenciais internas do LUZACODE. Use credenciais próprias do projecto que pretende ligar.</p>
+        </section>
       </div>
     </section>
     <div id="projectEditorHost" class="project-editor-host" hidden></div>
