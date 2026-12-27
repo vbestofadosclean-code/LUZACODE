@@ -5707,7 +5707,7 @@ function renderRepositoryList(){
     const active=String(repo.id)===String(activeRepositoryId);
     const status=repo.syncState==="synced"?"Sincronizado":"Cópia local";
     return '<button class="repository-list-item '+(active?"active":"")+'" type="button" data-repository-id="'+escapeHtml(repo.id)+'" aria-current="'+(active?"true":"false")+'">'+
-      '<span class="repository-avatar">luzaIcon("git-branch",18)</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>⑂ '+(repo.branches?.length||1)+'</span><span>◷ '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
+      '<span class="repository-avatar">'+luzaIcon("git-branch",18)+'</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>'+luzaIcon("git-branch",12)+' '+(repo.branches?.length||1)+'</span><span>'+luzaIcon("git-commit",12)+' '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
       '<span class="repository-list-star" aria-hidden="true">'+luzaIcon("star",16,repo.favorite?"is-favorite":"")+'</span></button>';
   }).join("");
 }
@@ -5736,7 +5736,7 @@ function renderRepositorySettings(repo){
   return '<form id="repositorySettingsForm" class="repository-settings-form"><div class="repository-settings-heading"><strong>Definições do repositório</strong><small>Altere o nome e a descrição. O identificador do repositório mantém-se.</small></div>'+
     '<label for="repositoryEditName">Nome</label><input id="repositoryEditName" maxlength="60" required value="'+escapeHtml(repo.name)+'">'+
     '<label for="repositoryEditDescription">Descrição</label><textarea id="repositoryEditDescription" rows="3" maxlength="240">'+escapeHtml(repo.description||"")+'</textarea>'+
-    '<div class="repository-visibility-note"><span>▣</span><span><strong>Repositório privado</strong><small>O acesso público e a colaboração serão activados apenas depois de configurar e auditar as regras de segurança.</small></span></div>'+
+    '<div class="repository-visibility-note"><span>'+luzaIcon("lock",16)+'</span><span><strong>Repositório privado</strong><small>O acesso público e a colaboração serão activados apenas depois de configurar e auditar as regras de segurança.</small></span></div>'+
     '<div class="repository-settings-actions"><button class="primary" type="submit">Guardar definições</button><button class="secondary" type="button" data-repo-action="archive">'+(repo.archived?"Desarquivar":"Arquivar repositório")+'</button></div></form>';
 }
 function renderRepositoryDetail(){
@@ -5745,7 +5745,7 @@ function renderRepositoryDetail(){
   if(!target)return;
   if(!repo||!activeRepositoryDetail){
     if(layout)layout.classList.remove("has-active-repo");
-    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon">luzaIcon("git-branch",26)</div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository>＋ Criar repositório</button></div>';
+    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon">'+luzaIcon("git-branch",26)+'</div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository>'+luzaIcon("plus",14)+' Criar repositório</button></div>';
     return;
   }
   if(layout)layout.classList.add("has-active-repo");
@@ -5761,13 +5761,14 @@ function renderRepositoryDetail(){
   const currentBranch=(repo.branches||[]).find(item=>item.name===detail.branchName);
   const headId=currentBranch?.headCommitId||"";
   target.innerHTML=
-    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button">luzaIcon("arrow-left",15) Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar">luzaIcon("git-branch",19)</span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge">luzaIcon("lock",13) Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="Marcar favorito">'+(repo.favorite?"★":"☆")+'</button></div>'+
+    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button">'+luzaIcon("arrow-left",15)+' Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar">'+luzaIcon("git-branch",19)+'</span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge">'+luzaIcon("lock",13)+' Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="Marcar favorito">'+luzaIcon("star",16,repo.favorite?"is-favorite":"")+'</button></div>'+
     '<p class="repository-description">'+escapeHtml(repo.description||"Sem descrição.")+'</p>'+
-    '<div class="repository-detail-actions"><label class="repository-branch-picker"><span>luzaIcon("git-branch",15)</span><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch">luzaIcon("git-branch",14) Branch</button><button class="secondary" type="button" data-repo-action="open-editor">Abrir no editor</button><button class="secondary" type="button" data-repo-action="download">luzaIcon("download",14) ZIP</button><button class="primary" type="button" data-repo-action="commit">luzaIcon("git-commit",14) Commit</button></div>'+
+    '<div class="repository-detail-actions"><label class="repository-branch-picker"><span>'+luzaIcon("git-branch",15)+'</span><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch">'+luzaIcon("git-branch",14)+' Branch</button><button class="secondary" type="button" data-repo-action="open-editor">'+luzaIcon("code",14)+' Abrir no editor</button><button class="secondary" type="button" data-repo-action="download">'+luzaIcon("download",14)+' ZIP</button><button class="primary" type="button" data-repo-action="commit">'+luzaIcon("git-commit",14)+' Commit</button></div>'+
     '<div class="repository-stat-grid"><div><strong>'+(repo.branches?.length||1)+'</strong><span>Branches</span></div><div><strong>'+(repo.commitCount||0)+'</strong><span>Commits</span></div><div><strong>'+(detail.files?.length||0)+'</strong><span>Ficheiros</span></div><div><strong>'+escapeHtml(headId?headId.slice(-7):"—")+'</strong><span>Versão actual</span></div></div>'+
     '<div class="repository-detail-tabs">'+tabButton("files","Código","file-code")+tabButton("history","Histórico","history")+tabButton("settings","Definições","settings")+'</div>'+
     '<div class="repository-detail-content">'+content+'</div>';
 }
+
 function setRepositoryWorkspaceView(view){
   if(!["projects","repositories"].includes(view))return;
   repositoryWorkspaceView=view;
