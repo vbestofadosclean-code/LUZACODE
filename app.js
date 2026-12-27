@@ -7508,7 +7508,12 @@ async function aiHandleAction(button){
     if(!permissions.runCode){toast("Concede primeiro a permissão de execução a esta IA.");return;}
     if(!projectWorkspaceRepositoryReady){toast("O repositório deste projecto ainda não está pronto.");return;}
     if(!confirm("A IA pediu para executar este projecto na pré-visualização isolada do LUZACODE. O código será executado no iframe sandbox. Continuar?"))return;
-    setProjectArea("editor");
+    if(editorDirty){
+      if(!confirm("Existem alterações por guardar. Guardar antes de executar a pré-visualização?"))return;
+      const saved=await saveProject();
+      if(!saved&&editorDirty){toast("Não foi possível guardar o projecto. A execução foi cancelada.");return;}
+    }
+    setProjectArea("editor",{skipSave:true});
     if(projectWorkspaceArea!=="editor")return;
     runCode();
     toast("Pré-visualização executada a pedido do utilizador.");
@@ -7521,7 +7526,12 @@ async function aiHandleAction(button){
       toast("O pedido de Deploy não é válido.");return;
     }
     if(provider==="render"&&environment!=="production"){toast("O Render só aceita publicações para produção.");return;}
-    setProjectArea("deploy",{skipDeployLoad:true});
+    if(editorDirty){
+      if(!confirm("Existem alterações por guardar. Guardar antes de preparar o Deploy?"))return;
+      const saved=await saveProject();
+      if(!saved&&editorDirty){toast("Não foi possível guardar o projecto. O Deploy foi cancelado.");return;}
+    }
+    setProjectArea("deploy",{skipDeployLoad:true,skipSave:true});
     if(projectWorkspaceArea!=="deploy")return;
     await projectDeployLoad();
     const connected=projectDeployConnections.find(item=>item.provider===provider&&item.status==="connected");
