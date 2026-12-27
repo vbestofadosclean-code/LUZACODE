@@ -6907,7 +6907,7 @@ async function projectDatabaseRequest(method,body){
 
 function projectDatabaseStateLabel(connection){
   if(connection.status==="needs_attention")return "Precisa de atenção";
-  if(connection.verificationLevel==="configuration")return "Configuração verificada";
+  if(connection.verificationLevel==="configuration")return "Configuração aceite";
   return "Ligação verificada";
 }
 
@@ -6935,7 +6935,7 @@ function projectDatabaseRenderConnections(){
       ?"Regras do Firestore verificadas durante a utilização da aplicação."
       :(connection.databaseName?connection.databaseName+" · ":"")+connection.endpointHost;
     const verification=connection.verificationLevel==="configuration"
-      ?"Configuração aceite; acesso ao Firestore depende das regras do Firebase."
+      ?"Configuração aceite; confirmar a correspondência entre Project ID e chave, além das regras Firestore."
       :"Autenticação ao serviço confirmada.";
     const when=connection.lastTestedAt?new Date(connection.lastTestedAt).toLocaleString("pt-PT"):"Ainda não testada";
     return '<article class="database-connection-item">'+
