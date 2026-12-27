@@ -7649,6 +7649,7 @@ function aiOpenPermissions(scope){
   $("#aiPermissionsScopeLabel").textContent=scope==="project"?"Projecto · "+(project?.name||"Projecto actual"):"Modo geral";
   $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
   const perms=aiGetPermissions(scope);
+  $("#aiPermissionsModal .ai-global-only").forEach(row=>{row.hidden=scope==="project";});
   Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
     const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles");}
   });
