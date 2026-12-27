@@ -1710,3 +1710,6 @@ body.dark .ai-permissions-safety{background:#27234a}
 .ai-action-card button:disabled{opacity:.55;cursor:not-allowed}
 .ai-action-card button:hover{filter:brightness(1.07)}
 .ai-action-note{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--muted);font-size:11px;line-height:1.5}
+
+.difficulty-guide .difficulty-dot{width:12px;height:12px;vertical-align:-.08em;margin-right:4px}
+.difficulty-dot.easy-dot{color:#21833b}.difficulty-dot.medium-dot{color:#9a6a00}.difficulty-dot.hard-dot{color:#b42323}
