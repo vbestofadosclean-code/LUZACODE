@@ -5351,6 +5351,14 @@ function repoNormalizeMeta(value){
 function repoIndexLocal(){
   writeAccountJSON("luzacode_repositories_v1",luzacodeRepositories);
 }
+function repoMarkDetailDirty(){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return;
+  repo.updatedAt=new Date().toISOString();repo.syncState="local";
+  repoPending(repo.id,true,currentUser?.uid);
+  repoIndexLocal();
+  repoSetSyncStatus("Alterações locais por guardar","local");
+}
 function repoSaveDetailLocal(repoId,branchName,detail){
   if(!repoId||!detail)return;
   const safe={
@@ -5938,6 +5946,7 @@ async function repoSwitchBranch(name){
     await saveActiveRepositoryWorktree();
   }
   activeRepositoryBranch=name;repo.currentBranch=name;
+  repoPending(repo.id,true,currentUser?.uid);
   activeRepositoryDetail=await repoLoadDetail(repo.id,name);
   repoSaveDetailLocal(repo.id,name,activeRepositoryDetail);
   if(activeRepositoryId===repo.id&&$("#write")?.classList.contains("active")){
@@ -6010,6 +6019,7 @@ async function repoCreateFile(){
   else if(ext==="md")file.content="# Novo documento\n";
   activeRepositoryDetail.files.push(file);
   repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+  repoMarkDetailDirty();
   renderRepositoryDetail();toast("Ficheiro criado. Faça commit para guardar esta versão.");
 }
 async function repoCreateFolder(){
@@ -6021,6 +6031,7 @@ async function repoCreateFolder(){
   if(activeRepositoryDetail.folders.some(folder=>folder.name.toLowerCase()===name.toLowerCase()&&!folder.parentId)){toast("Já existe uma pasta com esse nome.");return;}
   activeRepositoryDetail.folders.push({id:createNodeId("rfolder"),name,parentId:null,order:Date.now()});
   repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+  repoMarkDetailDirty();
   renderRepositoryDetail();toast("Pasta criada. Faça commit para guardar esta versão.");
 }
 async function repoFileAction(action,id){
@@ -6039,11 +6050,13 @@ async function repoFileAction(action,id){
     if(!cleaned)return toast("Nome inválido.");
     file.name=cleaned;
     repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+    repoMarkDetailDirty();
     renderRepositoryDetail();
   }else if(action==="delete"){
     if(!confirm("Apagar "+file.name+" desta branch? O histórico dos commits anteriores será mantido."))return;
     activeRepositoryDetail.files=activeRepositoryDetail.files.filter(item=>String(item.id)!==String(id));
     repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+    repoMarkDetailDirty();
     renderRepositoryDetail();
   }
   toast("Alteração preparada. Crie um commit para guardar a nova versão.");
@@ -6057,6 +6070,7 @@ async function repoFolderAction(action,id){
   const cleaned=cleanNodeName(name);if(!cleaned)return toast("Nome inválido.");
   folder.name=cleaned;
   repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+  repoMarkDetailDirty();
   renderRepositoryDetail();toast("Pasta renomeada. Crie um commit para guardar a alteração.");
 }
 async function repoSaveSettings(event){
