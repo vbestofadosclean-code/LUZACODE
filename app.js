@@ -5392,7 +5392,10 @@ function repoPending(repoId,pending=true,uid=currentUser?.uid){
   if(uid)updateProjectIdList("luzacode_pending_repositories",repoId,pending,uid);
 }
 function repoIsPending(repoId,uid=currentUser?.uid){
-  return uid&&readProjectIdList("luzacode_pending_repositories",uid).includes(String(repoId));
+  if(!uid)return false;
+  return readProjectIdList("luzacode_pending_repositories",uid).includes(String(repoId))
+    ||readProjectIdList(repoPendingBranchesBase(repoId),uid).length>0
+    ||readProjectIdList(repoPendingCommitsBase(repoId),uid).length>0;
 }
 function repoFirestoreRef(uid,repoId){
   if(!uid||!firestoreDb)throw new Error("A conta não está ligada ao Firestore.");
@@ -5565,10 +5568,9 @@ async function repoLoadIndexFromCloud(uid=currentUser?.uid){
     if(currentUser?.uid!==uid)return false;
     const cloud=new Map();
     snap.forEach(doc=>cloud.set(String(doc.id),repoFromCloud(doc)));
-    const pending=new Set(readProjectIdList("luzacode_pending_repositories",uid));
     for(const local of cached){
       const id=String(local.id),remote=cloud.get(id);
-      if(pending.has(id)||!remote){cloud.set(id,local);continue;}
+      if(repoIsPending(id,uid)||!remote){cloud.set(id,local);continue;}
       if(Date.parse(local.updatedAt||"")>Date.parse(remote.updatedAt||""))cloud.set(id,local);
     }
     luzacodeRepositories=[...cloud.values()].sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
