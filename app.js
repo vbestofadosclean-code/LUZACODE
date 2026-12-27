@@ -2691,6 +2691,7 @@ function lcIcon(name,size=16,extraClass=""){
     close:'<path d="m6 6 12 12M18 6 6 18"/>',
     send:'<path d="m22 2-7 20-4-9-9-4 20-7z"/><path d="M22 2 11 13"/>',
     "arrow-left":'<path d="m12 19-7-7 7-7M5 12h14"/>',
+    "arrow-right":'<path d="M5 12h14m-7-7 7 7-7 7"/>',
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9m-8 4h2"/>'
   };
@@ -4536,12 +4537,12 @@ function openDownloadDialog(id){
   const modal=document.createElement("div");
   modal.className="modal download-modal";
   modal.innerHTML=`<div class="modal-box download-box" role="dialog" aria-modal="true" aria-labelledby="downloadTitle">\
-    <button class="modal-close" type="button" aria-label="Fechar">×</button>\
+    <button class="modal-close" type="button" aria-label="Fechar">'+lcIcon("close",14)+'</button>\
     <span class="eyebrow">EXPORTAR PROJETO</span><h2 id="downloadTitle">Escolher ficheiros para baixar</h2>\
     <p class="download-description">Projeto: <strong>${escapeHtml(project.name)}</strong>. Seleccione os ficheiros que pretende exportar.</p>\
     <div class="download-select-all"><label><input type="checkbox" id="downloadSelectAll" checked> Seleccionar todos</label><span>${files.length} ficheiro(s)</span></div>\
     <div class="download-file-list">${files.map(file=>{const path=projectNodePath(project,file);const kb=file.binary?Math.max(1,Math.round(file.content.length*.75/1024)):Math.max(1,Math.round(new Blob([file.content]).size/1024));return `<label class="download-file-option"><input type="checkbox" class="download-file-check" value="${escapeHtml(file.id)}" checked><span class="download-file-icon">${getFileIcon(file)}</span><span class="download-file-meta"><strong>${escapeHtml(path)}</strong><small>${file.binary?"Ficheiro binário":"Ficheiro de texto"} · ${kb} KB</small></span></label>`;}).join("")}</div>\
-    <div class="download-actions"><button type="button" class="secondary" id="downloadSelectedBtn">↓ Baixar</button><button type="button" class="primary" id="downloadZipBtn">'+lcIcon("archive",14)+' Baixar ZIP</button></div>\
+    <div class="download-actions"><button type="button" class="secondary" id="downloadSelectedBtn">'+lcIcon("download",14)+' Baixar</button><button type="button" class="primary" id="downloadZipBtn">'+lcIcon("archive",14)+' Baixar ZIP</button></div>\
     <p class="download-note">O ZIP mantém a estrutura das pastas. Ao baixar ficheiros separados, o navegador pode pedir permissão para vários downloads.</p>\
   </div>`;
   document.body.appendChild(modal);
@@ -4572,7 +4573,7 @@ function openDownloadDialog(id){
       const safe=(project.name||"projeto").replace(/[^\p{L}\p{N}_ -]+/gu,"").trim().replace(/\s+/g,"-")||"projeto";
       downloadBlob(zip,`${safe}.zip`,"application/zip");
       toast(`ZIP com ${chosen.length} ficheiro(s) preparado.`);close();
-    }catch(err){console.error("Falha ao criar ZIP:",err);toast(err?.message?`ZIP não criado: ${err.message}`:"Não foi possível criar o ZIP. Tente baixar os ficheiros separados.");btn.disabled=false;btn.textContent="▣ Baixar ZIP";}
+    }catch(err){console.error("Falha ao criar ZIP:",err);toast(err?.message?`ZIP não criado: ${err.message}`:"Não foi possível criar o ZIP. Tente baixar os ficheiros separados.");btn.disabled=false;btn.innerHTML=lcIcon("archive",14)+' Baixar ZIP';}
   };
 }
 function mimeForFile(name){
@@ -4691,7 +4692,7 @@ function renderProjects(){
   const html=projects.length?projects.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projetos.</strong><span>Clique em “+ Criar projeto” para começar.</span></div>`;
   $("#projectsGrid").innerHTML=html; $("#editProjects").innerHTML=html;
   const fav=projects.filter(p=>p.favorite);
-  $("#favoritesGrid").innerHTML=fav.length?fav.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projeto com ★ para encontrá-lo aqui.</span></div>`;
+  $("#favoritesGrid").innerHTML=fav.length?fav.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto com '+lcIcon("star",13)+' para encontrá-lo aqui.</span></div>`;
 }
 function formatDate(d){return new Date(d).toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit",year:"numeric"});}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;",'\'':"&#039;"}[c]));}
@@ -4708,7 +4709,7 @@ function renderManual(){
   if(!g){$("#manualContent").innerHTML="";return;}
   if(g.id==="python") {
     const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">'+lcIcon("expand",14)+' <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p></div>`;
-    const legacy=intro+g.items.map((it,i)=>`<article class="topic-card" data-manual-search-id="${g.id}-${i}"><div><span class="topic-number">${i+1}</span><div><h3>${it[0]}</h3><p><strong>O que é?</strong> ${it[1]}</p></div></div><pre>${escapeHtml(it[2])}</pre><div class="why"><strong>Para que serve?</strong> ${it[3]}</div><button onclick="useExample(${JSON.stringify(it[2]).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("");
+    const legacy=intro+g.items.map((it,i)=>`<article class="topic-card" data-manual-search-id="${g.id}-${i}"><div><span class="topic-number">${i+1}</span><div><h3>${it[0]}</h3><p><strong>O que é?</strong> ${it[1]}</p></div></div><pre>${escapeHtml(it[2])}</pre><div class="why"><strong>Para que serve?</strong> ${it[3]}</div><button onclick="useExample(${JSON.stringify(it[2]).replace(/</g,"&lt;")},'${g.id}')">Usar no editor '+lcIcon("arrow-right",13)+'</button></article>`).join("");
     $("#manualContent").innerHTML=legacy;
     return;
   }
@@ -4719,7 +4720,7 @@ function renderManual(){
     sections[sections.length-1].items.push({it,index:i});
   });
   const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">'+lcIcon("expand",14)+' <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p><div class="manual-summary"><span>${g.items.length} temas</span><span>4 níveis</span><span>Explicação + exemplo + resultado</span></div></div>`;
-  const cards=sections.map(section=>`<section class="manual-section"><div class="manual-section-head"><span>NÍVEL ${section.level}</span><h3>${section.name.replace(/^Nível [1-4] — /,'')}</h3><small>${section.items.length} temas</small></div>${section.items.map(({it,index})=>`<article class="topic-card" data-manual-search-id="${g.id}-${index}"><div class="topic-head"><span class="topic-number">${index+1}</span><div><h3>${escapeHtml(it.title)}</h3><div class="topic-level">${section.name}</div></div></div><div class="manual-block"><strong>O que é?</strong><p>${escapeHtml(it.what)}</p></div><div class="manual-block"><strong>Para que serve?</strong><p>${escapeHtml(it.serve)}</p></div><div class="manual-block"><strong>Como escrever?</strong><p>${escapeHtml(it.how)}</p></div><div class="manual-example-label">Exemplo</div><pre>${escapeHtml(it.example)}</pre><div class="why"><strong>Por que usar?</strong> ${escapeHtml(it.why)}</div><div class="manual-result"><strong>Resultado:</strong> ${escapeHtml(it.result)}</div><button class="manual-use-example" onclick="useExample(${JSON.stringify(it.example).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("")}</section>`).join("");
+  const cards=sections.map(section=>`<section class="manual-section"><div class="manual-section-head"><span>NÍVEL ${section.level}</span><h3>${section.name.replace(/^Nível [1-4] — /,'')}</h3><small>${section.items.length} temas</small></div>${section.items.map(({it,index})=>`<article class="topic-card" data-manual-search-id="${g.id}-${index}"><div class="topic-head"><span class="topic-number">${index+1}</span><div><h3>${escapeHtml(it.title)}</h3><div class="topic-level">${section.name}</div></div></div><div class="manual-block"><strong>O que é?</strong><p>${escapeHtml(it.what)}</p></div><div class="manual-block"><strong>Para que serve?</strong><p>${escapeHtml(it.serve)}</p></div><div class="manual-block"><strong>Como escrever?</strong><p>${escapeHtml(it.how)}</p></div><div class="manual-example-label">Exemplo</div><pre>${escapeHtml(it.example)}</pre><div class="why"><strong>Por que usar?</strong> ${escapeHtml(it.why)}</div><div class="manual-result"><strong>Resultado:</strong> ${escapeHtml(it.result)}</div><button class="manual-use-example" onclick="useExample(${JSON.stringify(it.example).replace(/</g,"&lt;")},'${g.id}')">Usar no editor '+lcIcon("arrow-right",13)+'</button></article>`).join("")}</section>`).join("");
   $("#manualContent").innerHTML=intro+cards;
   const sectionNav=$("#manualContent .manual-intro");
   if(sectionNav) sectionNav.scrollIntoView({block:"start",behavior:"smooth"});
@@ -4766,7 +4767,7 @@ function toggleManualExpanded(){
   const expanded=page.classList.toggle("manual-expanded");
   document.body.classList.toggle("manual-open",expanded);
   const btn=$("#manualExpandBtn");
-  if(btn){btn.title=expanded?"Sair da expansão":"Expandir manual";btn.innerHTML=expanded?'← <span>Voltar</span>':lcIcon("expand",14)+' <span>Expandir</span>';}
+  if(btn){btn.title=expanded?"Sair da expansão":"Expandir manual";btn.innerHTML=expanded?lcIcon("arrow-left",14)+' <span>Voltar</span>':lcIcon("expand",14)+' <span>Expandir</span>';}
   if(expanded) window.scrollTo({top:0,behavior:"smooth"});
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#manual")?.classList.contains("manual-expanded")) toggleManualExpanded();});
@@ -4801,7 +4802,7 @@ function renderCourses(){
   $("#coursesGrid").innerHTML=courses.map(c=>{
     const done=Math.min(18,courseProgress[c.id]||0), level=courseLevel(done);
     const inLevel=Math.max(0,done-level.start), pct=done>=18?100:Math.round(inLevel/6*100);
-    return `<article class="learning-card course-card" data-course-id="${escapeHtml(c.id)}"><div class="learning-top"><span class="level ${level.className}">${level.name}</span><span>18 exercícios</span></div><h3>${c.title}</h3><p>${c.desc}</p><div class="course-level-note">${done>=18?"Curso concluído":"Nível atual: "+level.name}</div><div class="progress"><i style="width:${pct}%"></i></div><small>${done>=18?"18/18 exercícios concluídos":`${inLevel}/6 neste nível • ${done}/18 no total`}</small><button class="primary" onclick="openCourse('${c.id}')">${done?"Continuar curso":"Começar curso"} →</button></article>`;
+    return `<article class="learning-card course-card" data-course-id="${escapeHtml(c.id)}"><div class="learning-top"><span class="level ${level.className}">${level.name}</span><span>18 exercícios</span></div><h3>${c.title}</h3><p>${c.desc}</p><div class="course-level-note">${done>=18?"Curso concluído":"Nível atual: "+level.name}</div><div class="progress"><i style="width:${pct}%"></i></div><small>${done>=18?"18/18 exercícios concluídos":`${inLevel}/6 neste nível • ${done}/18 no total`}</small><button class="primary" onclick="openCourse('${c.id}')">${done?"Continuar curso":"Começar curso"} ${lcIcon("arrow-right",13)}</button></article>`;
   }).join("");
   renderAchievements();
 }
@@ -4811,7 +4812,7 @@ function openCourse(id){
   const next=done<18?done:0;
   const exercise=done<18?courseExercises[id][done]:null;
   const modal=document.createElement("div"); modal.className="modal course-modal";
-  modal.innerHTML=`<div class="modal-box course-box"><button class="modal-close" onclick="this.closest('.modal').remove()">×</button><span class="eyebrow">${level.name.toUpperCase()}</span><h2>${info.title}</h2><p>${info.desc}</p><div class="lesson-guide"><h3>Aprenda antes de praticar</h3><p><strong>O que é?</strong> ${info.topics[done%6][1]}</p><p><strong>Para que serve?</strong> ${id==='html'?"Para estruturar o conteúdo.":id==='css'?"Para definir a aparência e o layout.":"Para criar lógica e interatividade."}</p><p><strong>Como escrever?</strong> Veja o exemplo e observe a relação entre os elementos e os comandos.</p><pre>${escapeHtml(info.topics[done%6][2])}</pre><p><strong>Resultado:</strong> o código deve produzir exatamente a estrutura ou comportamento que o exercício pede.</p></div>${exercise?`<div class="exercise-box"><span class="level ${level.className}">${exercise[0]}</span><h3>Exercício ${done+1} de 18</h3><p>${exercise[1]}</p><ol><li>Leia o objetivo com atenção.</li><li>Abra o editor e escreva o código sozinho.</li><li>Execute e corrija os erros.</li><li>Quando terminar, volte aqui e marque como concluído.</li></ol><button class="primary" onclick="completeCourseStep('${id}',${next+1});this.closest('.modal').remove()">'+lcIcon("check",14)+' Marcar exercício como concluído</button></div>`:`<div class="completed-course"><strong>'+lcIcon("trophy",20)+' Parabéns!</strong><p>Você concluiu os 18 exercícios de ${info.title}.</p></div>`}</div>`;
+  modal.innerHTML=`<div class="modal-box course-box"><button class="modal-close" onclick="this.closest('.modal').remove()">'+lcIcon("close",14)+'</button><span class="eyebrow">${level.name.toUpperCase()}</span><h2>${info.title}</h2><p>${info.desc}</p><div class="lesson-guide"><h3>Aprenda antes de praticar</h3><p><strong>O que é?</strong> ${info.topics[done%6][1]}</p><p><strong>Para que serve?</strong> ${id==='html'?"Para estruturar o conteúdo.":id==='css'?"Para definir a aparência e o layout.":"Para criar lógica e interatividade."}</p><p><strong>Como escrever?</strong> Veja o exemplo e observe a relação entre os elementos e os comandos.</p><pre>${escapeHtml(info.topics[done%6][2])}</pre><p><strong>Resultado:</strong> o código deve produzir exatamente a estrutura ou comportamento que o exercício pede.</p></div>${exercise?`<div class="exercise-box"><span class="level ${level.className}">${exercise[0]}</span><h3>Exercício ${done+1} de 18</h3><p>${exercise[1]}</p><ol><li>Leia o objetivo com atenção.</li><li>Abra o editor e escreva o código sozinho.</li><li>Execute e corrija os erros.</li><li>Quando terminar, volte aqui e marque como concluído.</li></ol><button class="primary" onclick="completeCourseStep('${id}',${next+1});this.closest('.modal').remove()">'+lcIcon("check",14)+' Marcar exercício como concluído</button></div>`:`<div class="completed-course"><strong>'+lcIcon("trophy",20)+' Parabéns!</strong><p>Você concluiu os 18 exercícios de ${info.title}.</p></div>`}</div>`;
   document.body.appendChild(modal);
 }
 function completeCourseStep(id,next){
@@ -4834,12 +4835,12 @@ function renderAchievements(){
 function renderChallenges(){
   const order=["Fácil","Médio","Difícil"];
   const grouped=order.map(level=>({level,items:challenges.filter(c=>c.level===level)}));
-  $("#challengesGrid").innerHTML=grouped.map(g=>`<div class="challenge-group"><div class="challenge-group-title"><h2>${g.level}</h2><span>${g.items.length} desafios</span></div><div class="learning-grid">${g.items.map(c=>`<article class="learning-card challenge-card" data-challenge-id="${c.id}"><div class="learning-top"><span class="level ${c.className}">${c.level}</span><span>${c.lang}</span></div><h3>${c.title}</h3><p>${c.goal}</p><details class="challenge-details"><summary>Ver instruções</summary><ol>${c.steps.map(x=>`<li>${x}</li>`).join("")}</ol><div class="tip"><strong>Dica:</strong> ${c.tip}</div></details><button class="primary" onclick="startChallenge(${c.id})">${completedChallenges.includes(c.id)?"Refazer desafio":"Começar desafio"} →</button></article>`).join("")}</div></div>`).join("");
+  $("#challengesGrid").innerHTML=grouped.map(g=>`<div class="challenge-group"><div class="challenge-group-title"><h2>${g.level}</h2><span>${g.items.length} desafios</span></div><div class="learning-grid">${g.items.map(c=>`<article class="learning-card challenge-card" data-challenge-id="${c.id}"><div class="learning-top"><span class="level ${c.className}">${c.level}</span><span>${c.lang}</span></div><h3>${c.title}</h3><p>${c.goal}</p><details class="challenge-details"><summary>Ver instruções</summary><ol>${c.steps.map(x=>`<li>${x}</li>`).join("")}</ol><div class="tip"><strong>Dica:</strong> ${c.tip}</div></details><button class="primary" onclick="startChallenge(${c.id})">${completedChallenges.includes(c.id)?"Refazer desafio":"Começar desafio"} ${lcIcon("arrow-right",13)}</button></article>`).join("")}</div></div>`).join("");
   renderDailyChallenge();
 }
 function renderDailyChallenge(){
   const day=Math.floor(Date.now()/86400000), c=challenges[day%challenges.length], done=completedChallenges.includes(c.id);
-  $("#dailyChallenge").innerHTML=`<div><span class="eyebrow">DESAFIO DO DIA</span><h2>${c.title}</h2><p>${c.goal}</p></div><button class="primary" onclick="startChallenge(${c.id})">${done?"Refazer":"Começar"} →</button>`;
+  $("#dailyChallenge").innerHTML=`<div><span class="eyebrow">DESAFIO DO DIA</span><h2>${c.title}</h2><p>${c.goal}</p></div><button class="primary" onclick="startChallenge(${c.id})">${done?"Refazer":"Começar"} ${lcIcon("arrow-right",13)}</button>`;
 }
 
 function startChallenge(id){
@@ -5244,7 +5245,7 @@ renderProjects=function(){
   const allHtml=projects.length?newest.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projectos.</strong><span>Crie um projecto para começar.</span></div>`;
   if($("#editProjects"))$("#editProjects").innerHTML=allHtml;
   const favorites=newest.filter(project=>project.favorite);
-  if($("#favoritesGrid"))$("#favoritesGrid").innerHTML=favorites.length?favorites.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto com ☆ para o encontrar rapidamente.</span></div>`;
+  if($("#favoritesGrid"))$("#favoritesGrid").innerHTML=favorites.length?favorites.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto com '+lcIcon("star",13)+' para o encontrar rapidamente.</span></div>`;
 };
 $("#projectsSearch")?.addEventListener("input",()=>renderProjects());
 $("#projectsFilter")?.addEventListener("change",()=>renderProjects());
@@ -6823,7 +6824,7 @@ function showProjectProviderNotice(provider,type){
   const phase=type==="database"?"Fase 4 — Sistema de bases de dados":"Fase 5 — Sistema de Deploy";
   notice.innerHTML='<strong>'+escapeHtml(label)+' — ligação ainda não configurada</strong><br>'+
     'A opção de conexão está preparada nesta área. A ligação real será activada na '+phase+', com autenticação e armazenamento seguro no servidor. Não introduza chaves privadas ou tokens nesta pré-visualização.'+
-    '<button type="button" class="project-provider-notice-close" data-close-provider-notice aria-label="Fechar aviso">×</button>';
+    '<button type="button" class="project-provider-notice-close" data-close-provider-notice aria-label="Fechar aviso">'+lcIcon("close",14)+'</button>';
   notice.hidden=false;
 }
 document.addEventListener("click",event=>{
@@ -7547,7 +7548,7 @@ function aiRenderHistory(scope){
 function aiRenderProjectChips(){
   const target=$("#aiAttachedProjects");if(!target)return;const ids=aiCurrentConversation("global").projectIds||[];
   if(!ids.length){target.hidden=true;target.innerHTML="";return;}target.hidden=false;
-  target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">'+lcIcon("folder",13)+' '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">×</button></span>';}).join("");
+  target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">'+lcIcon("folder",13)+' '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">'+lcIcon("close",14)+'</button></span>';}).join("");
 }
 function aiRenderScope(scope){
   aiLoadAccountState();const conversation=aiCurrentConversation(scope),messages=$(scope==="project"?"#projectAiMessages":"#aiMessages"),welcome=$(scope==="project"?"#projectAiWelcomePanel":"#aiWelcomePanel");
@@ -7564,7 +7565,7 @@ function aiRenderPending(scope){
   const target=$(scope==="project"?"#projectAiAttachmentTray":"#aiAttachmentTray");if(!target)return;
   target.innerHTML=(aiPending[scope]||[]).map(item=>{
     const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">'+lcIcon("file-text",17)+'</span>';
-    return '<div class="ai-attachment-item">'+thumb+'<span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(aiFormatBytes(item.size))+'</small></span><button type="button" data-ai-remove-attachment="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-label="Remover anexo">×</button></div>';
+    return '<div class="ai-attachment-item">'+thumb+'<span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(aiFormatBytes(item.size))+'</small></span><button type="button" data-ai-remove-attachment="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-label="Remover anexo">'+lcIcon("close",14)+'</button></div>';
   }).join("");
 }
 function aiUpdateComposer(scope){
