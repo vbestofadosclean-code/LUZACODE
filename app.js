@@ -4796,7 +4796,7 @@ function renderAchievements(){
   const items=[
     ["Primeiro passo",total>=1,"Conclua o primeiro exercício."],["6 exercícios",total>=6,"Conclua 6 exercícios."],["Primeiro nível",Object.values(courseProgress).some(v=>v>=6),"Chegue ao nível Intermédio em qualquer curso."],["Avançado",Object.values(courseProgress).some(v=>v>=12),"Chegue ao nível Avançado em qualquer curso."],["Curso concluído",finished>=1,"Conclua um curso inteiro."],["Mestre LUZACODE",finished===3,"Conclua os 3 cursos da V1."]
   ];
-  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon">${a[1]?"🏆":"🔒"}</div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
+  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon"><i data-lucide="${a[1]?"trophy":"lock"}" aria-hidden="true">${a[1]?"🏆":"🔒"}</i></div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
 }
 
 function renderChallenges(){
@@ -5193,9 +5193,9 @@ projectCard=function(project){
     </div>
     <div class="project-actions">
       <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon"><i data-lucide="external-link" aria-hidden="true">↗</i></span><span class="project-action-label">Abrir</span></button>
-      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">↓</span><span class="project-action-label">Baixar</span></button>
-      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${project.favorite?"★":"☆"}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
-      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">×</span><span class="project-action-label">Apagar</span></button>
+      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon"><i data-lucide="download" aria-hidden="true">↓</i></span><span class="project-action-label">Baixar</span></button>
+      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon"><i data-lucide="star" aria-hidden="true">${project.favorite?"★":"☆"}</i></span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
+      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon"><i data-lucide="trash-2" aria-hidden="true">×</i></span><span class="project-action-label">Apagar</span></button>
     </div>
   </article>`;
 };
@@ -5673,8 +5673,17 @@ function repoPath(detail,node){
 }
 function repoFileIcon(name){
   const ext=getFileExtension(name);
-  const icons={html:"◇",css:"#",js:"JS",mjs:"JS",ts:"TS",tsx:"TS",jsx:"JS",json:"{}",py:"PY",md:"M",svg:"◇",png:"▧",jpg:"▧",jpeg:"▧",webp:"▧"};
-  return icons[ext]||"·";
+  const icons={
+    html:["code","</>"],htm:["code","</>"],css:["palette","#"],
+    js:["file-code","JS"],mjs:["file-code","JS"],cjs:["file-code","JS"],jsx:["file-code","JS"],
+    ts:["file-code","TS"],tsx:["file-code","TS"],json:["braces","{}"],py:["file-code","PY"],
+    md:["file-text","M"],markdown:["file-text","M"],txt:["file-text","T"],csv:["table","CSV"],
+    sql:["database","SQL"],svg:["image","SVG"],png:["image","IMG"],jpg:["image","IMG"],jpeg:["image","IMG"],
+    webp:["image","IMG"],gif:["image","IMG"],mp3:["music","♫"],wav:["music","♫"],
+    mp4:["video","▶"],webm:["video","▶"],pdf:["file-text","PDF"]
+  };
+  const item=icons[ext]||["file","•"];
+  return '<i data-lucide="'+item[0]+'" aria-hidden="true">'+item[1]+'</i>';
 }
 function repoFormatDate(value){
   const date=new Date(value||"");
@@ -5714,19 +5723,19 @@ function renderRepositoryList(){
     const active=String(repo.id)===String(activeRepositoryId);
     const status=repo.syncState==="synced"?"Sincronizado":"Cópia local";
     return '<button class="repository-list-item '+(active?"active":"")+'" type="button" data-repository-id="'+escapeHtml(repo.id)+'" aria-current="'+(active?"true":"false")+'">'+
-      '<span class="repository-avatar">⌘</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>⑂ '+(repo.branches?.length||1)+'</span><span>◷ '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
-      '<span class="repository-list-star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</span></button>';
+      '<span class="repository-avatar"><i data-lucide="git-branch" aria-hidden="true">⌘</i></span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span><i data-lucide="git-branch" aria-hidden="true">⑂</i> '+(repo.branches?.length||1)+'</span><span><i data-lucide="history" aria-hidden="true">◷</i> '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
+      '<span class="repository-list-star" aria-hidden="true"><i data-lucide="star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</i></span></button>';
   }).join("");
 }
 function repoRenderFiles(detail){
   const folders=(detail.folders||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
   const files=(detail.files||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
-  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon">▰</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta">✎</button><button type="button" data-repo-file-action="delete-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Apagar pasta">×</button></span></div>').join("");
+  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon"><i data-lucide="folder" aria-hidden="true">▰</i></span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta"><i data-lucide="pencil" aria-hidden="true">✎</i></button><button type="button" data-repo-file-action="delete-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Apagar pasta"><i data-lucide="trash-2" aria-hidden="true">×</i></button></span></div>').join("");
   const fileRows=files.map(file=>{
     const size=file.binary?Math.max(1,Math.round(String(file.content||"").length*.75/1024)):Math.max(1,Math.round(new Blob([String(file.content||"")]).size/1024));
-    return '<div class="repository-file-row"><span class="repository-file-icon">'+escapeHtml(repoFileIcon(file.name))+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro">↗</button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro">✎</button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro">×</button></span></div>';
+    return '<div class="repository-file-row"><span class="repository-file-icon">'+repoFileIcon(file.name)+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro"><i data-lucide="external-link" aria-hidden="true">↗</i></button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro"><i data-lucide="pencil" aria-hidden="true">✎</i></button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro"><i data-lucide="trash-2" aria-hidden="true">×</i></button></span></div>';
   }).join("");
-  return '<div class="repository-files-toolbar"><div><strong>Ficheiros</strong><small>'+(files.length)+' ficheiro(s) · '+folders.length+' pasta(s)</small></div><div><button class="secondary" type="button" data-repo-action="new-folder">＋ Pasta</button><button class="secondary" type="button" data-repo-action="new-file">＋ Ficheiro</button></div></div>'+
+  return '<div class="repository-files-toolbar"><div><strong>Ficheiros</strong><small>'+(files.length)+' ficheiro(s) · '+folders.length+' pasta(s)</small></div><div><button class="secondary" type="button" data-repo-action="new-folder"><i data-lucide="folder-plus" aria-hidden="true">＋</i> Pasta</button><button class="secondary" type="button" data-repo-action="new-file"><i data-lucide="file-plus" aria-hidden="true">＋</i> Ficheiro</button></div></div>'+
     '<div class="repository-file-table"><div class="repository-file-table-head"><span>Nome</span><span>Tamanho / Tipo</span><span>Acções</span></div>'+
     (folderRows+fileRows||'<div class="repository-list-empty"><strong>Este branch ainda não tem ficheiros.</strong><span>Adicione um ficheiro ou abra o editor para começar.</span></div>')+'</div>';
 }
@@ -5750,7 +5759,7 @@ function renderRepositoryDetail(){
   if(!target)return;
   if(!repo||!activeRepositoryDetail){
     if(layout)layout.classList.remove("has-active-repo");
-    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon">⌘</div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository>＋ Criar repositório</button></div>';
+    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon"><i data-lucide="git-branch" aria-hidden="true">⌘</i></div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository><i data-lucide="plus" aria-hidden="true">＋</i> Criar repositório</button></div>';
     return;
   }
   if(layout)layout.classList.add("has-active-repo");
@@ -5758,7 +5767,7 @@ function renderRepositoryDetail(){
   const branchOptions=(detail.branches||repo.branches||[]).map(branch=>
     '<option value="'+escapeHtml(branch.name)+'" '+(branch.name===detail.branchName?"selected":"")+'>'+escapeHtml(branch.name)+'</option>'
   ).join("");
-  const tabButton=(id,label,icon)=>'<button class="repository-detail-tab '+(repositoryActiveTab===id?"active":"")+'" data-repository-detail-tab="'+id+'" type="button" aria-pressed="'+(repositoryActiveTab===id?"true":"false")+'"><span>'+icon+'</span>'+label+'</button>';
+  const tabButton=(id,label,icon)=>'<button class="repository-detail-tab '+(repositoryActiveTab===id?"active":"")+'" data-repository-detail-tab="'+id+'" type="button" aria-pressed="'+(repositoryActiveTab===id?"true":"false")+'"><i data-lucide="'+icon+'" aria-hidden="true">▤</i>'+label+'</button>';
   let content="";
   if(repositoryActiveTab==="files")content=repoRenderFiles(detail);
   else if(repositoryActiveTab==="history")content=renderRepositoryHistory(repo,detail);
@@ -5766,11 +5775,11 @@ function renderRepositoryDetail(){
   const currentBranch=(repo.branches||[]).find(item=>item.name===detail.branchName);
   const headId=currentBranch?.headCommitId||"";
   target.innerHTML=
-    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button">← Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar">⌘</span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge">▣ Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="Marcar favorito">'+(repo.favorite?"★":"☆")+'</button></div>'+
+    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button"><i data-lucide="arrow-left" aria-hidden="true">←</i> Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar"><i data-lucide="git-branch" aria-hidden="true">⌘</i></span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge"><i data-lucide="lock" aria-hidden="true">▣</i> Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="'+(repo.favorite?"Remover dos favoritos":"Marcar favorito")+'"><i data-lucide="star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</i></button></div>'+
     '<p class="repository-description">'+escapeHtml(repo.description||"Sem descrição.")+'</p>'+
-    '<div class="repository-detail-actions"><label class="repository-branch-picker"><span>⑂</span><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch">＋ Branch</button><button class="secondary" type="button" data-repo-action="open-editor">Abrir no editor</button><button class="secondary" type="button" data-repo-action="download">↓ ZIP</button><button class="primary" type="button" data-repo-action="commit">✓ Commit</button></div>'+
+    '<div class="repository-detail-actions"><label class="repository-branch-picker"><i data-lucide="git-branch" aria-hidden="true">⑂</i><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch"><i data-lucide="git-branch-plus" aria-hidden="true">＋</i> Branch</button><button class="secondary" type="button" data-repo-action="open-editor"><i data-lucide="code" aria-hidden="true">&lt;/&gt;</i> Abrir no editor</button><button class="secondary" type="button" data-repo-action="download"><i data-lucide="download" aria-hidden="true">↓</i> ZIP</button><button class="primary" type="button" data-repo-action="commit"><i data-lucide="git-commit" aria-hidden="true">✓</i> Commit</button></div>'+
     '<div class="repository-stat-grid"><div><strong>'+(repo.branches?.length||1)+'</strong><span>Branches</span></div><div><strong>'+(repo.commitCount||0)+'</strong><span>Commits</span></div><div><strong>'+(detail.files?.length||0)+'</strong><span>Ficheiros</span></div><div><strong>'+escapeHtml(headId?headId.slice(-7):"—")+'</strong><span>Versão actual</span></div></div>'+
-    '<div class="repository-detail-tabs">'+tabButton("files","Código","▤")+tabButton("history","Histórico","◷")+tabButton("settings","Definições","⚙")+'</div>'+
+    '<div class="repository-detail-tabs">'+tabButton("files","Código","code") +tabButton("history","Histórico","history")+tabButton("settings","Definições","settings")+'</div>'+
     '<div class="repository-detail-content">'+content+'</div>';
 }
 function setRepositoryWorkspaceView(view){
