@@ -1688,3 +1688,14 @@ body.dark .ai-permissions-safety{background:#27234a}
 .ai-action-suggestion>span{color:var(--muted);font-size:11px;line-height:1.5}
 .ai-action-suggestion button{display:inline-flex;align-items:center;gap:7px;flex:none;padding:8px 11px;border:1px solid var(--primary);border-radius:9px;background:var(--soft);color:var(--primary);font-size:11px;font-weight:800;cursor:pointer}
 @media(max-width:540px){.ai-action-suggestion{align-items:flex-start;flex-direction:column}.ai-action-suggestion button{width:100%;justify-content:center}}
+
+/* SVG inline da interface estática — alinha com a família de ícones do editor */
+.ui-icon{display:inline-block;vertical-align:-.2em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.profile-menu-icon .ui-icon{width:17px;height:17px}
+.feature-icon .ui-icon{width:22px;height:22px}
+.ai-chat-avatar .ui-icon{width:20px;height:20px}
+.ai-welcome-orb .ui-icon{width:26px;height:26px}
+.ai-plus-btn .ui-icon,.ai-send-btn .ui-icon{width:16px;height:16px}
+.ai-menu-new-chat .ui-icon,.ai-menu-permissions .ui-icon{width:16px;height:16px}
+.ai-attach-menu .ui-icon{width:17px;height:17px}
+.theme-setting-icon .ui-icon{width:18px;height:18px}
