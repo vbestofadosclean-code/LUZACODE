@@ -4669,7 +4669,7 @@ function renderManual(){
   if(!g){$("#manualContent").innerHTML="";return;}
   if(g.id==="python") {
     const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">${luzaIcon("maximize",15)} <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p></div>`;
-    const legacy=intro+g.items.map((it,i)=>`<article class="topic-card" data-manual-search-id="${g.id}-${i}"><div><span class="topic-number">${i+1}</span><div><h3>${it[0]}</h3><p><strong>O que é?</strong> ${it[1]}</p></div></div><pre>${escapeHtml(it[2])}</pre><div class="why"><strong>Para que serve?</strong> ${it[3]}</div><button onclick="useExample(${JSON.stringify(it[2]).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("");
+    const legacy=intro+g.items.map((it,i)=>`<article class="topic-card" data-manual-search-id="${g.id}-${i}"><div><span class="topic-number">${i+1}</span><div><h3>${it[0]}</h3><p><strong>O que é?</strong> ${it[1]}</p></div></div><pre>${escapeHtml(it[2])}</pre><div class="why"><strong>Para que serve?</strong> ${it[3]}</div><button onclick="useExample(${JSON.stringify(it[2]).replace(/</g,"&lt;")},'${g.id}')">Usar no editor ${luzaIcon("arrow-right",14)}</button></article>`).join("");
     $("#manualContent").innerHTML=legacy;
     return;
   }
@@ -7612,7 +7612,7 @@ async function aiSendMessage(scope){
     const index=conversation.messages.findIndex(item=>item.id===pendingId);if(index>=0)conversation.messages.splice(index,1);
     const failure={id:createNodeId("ai_message"),role:"assistant",content:"Não consegui concluir esta resposta. "+String(error.message||"Verifique a ligação e tente novamente."),createdAt:new Date().toISOString(),isError:true};
     conversation.messages.push(failure);conversation.updatedAt=failure.createdAt;
-  }finally{aiSending=false;aiSaveState();aiRenderScope(scope);aiUpdateComposer(scope);if(send)send.textContent="↑";}
+  }finally{aiSending=false;aiSaveState();aiRenderScope(scope);aiUpdateComposer(scope);if(send)send.innerHTML=luzaIcon("send",16);}
 }
 function aiOpenConversation(scope,id){const item=aiConversations.find(chat=>String(chat.id)===String(id)&&chat.scopeKey===aiScopeKey(scope));if(!item)return;aiActiveByScope[aiScopeKey(scope)]=item.id;aiSaveState();aiSetMenuOpen(scope,false);aiRenderScope(scope);}
 function aiDeletePending(scope,id){aiPending[scope]=(aiPending[scope]||[]).filter(item=>item.id!==id);aiRenderPending(scope);aiUpdateComposer(scope);}
