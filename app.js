@@ -2730,7 +2730,7 @@ function renderFileTabs(){
   const tabs=$("#fileTabs");
   if(!tabs||!editorProject) return;
   const open=(editorProject.files||[]).filter(file=>(window.openFileIds||[]).includes(String(file.id)));
-  tabs.innerHTML=open.map(file=>`<button class="file-tab ${String(activeFileId)===String(file.id)?"active":""}" data-tab-id="${escapeHtml(file.id)}" role="tab" type="button"><span class="tab-icon">${getFileIcon(file)}</span><span class="tab-name">${escapeHtml(file.name)}</span>${editorDirty&&String(activeFileId)===String(file.id)?'<span class="dirty">●</span>':""}</button>`).join("");
+  tabs.innerHTML=open.map(file=>`<button class="file-tab ${String(activeFileId)===String(file.id)?"active":""}" data-tab-id="${escapeHtml(file.id)}" role="tab" type="button"><span class="tab-icon">${getFileIcon(file)}</span><span class="tab-name">${escapeHtml(file.name)}</span>${editorDirty&&String(activeFileId)===String(file.id)?'<span class="dirty" aria-label="Alterações não guardadas"></span>':""}</button>`).join("");
 }
 
 function renderFileSystem(){
