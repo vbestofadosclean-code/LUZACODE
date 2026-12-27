@@ -229,7 +229,7 @@ async function handlePluginExecute(request,cors){
   if(!authorizedIds.includes(projectId))return json({error:"Projecto não autorizado nesta conversa."},403,cors);
   if(!PLUGIN_PREVIEW_PROVIDERS.includes(provider))return json({error:"Fornecedor não disponível para este plugin."},400,cors);
   if(!Array.isArray(body.files)||!body.files.length)return json({error:"O projecto não tem ficheiros para publicar."},400,cors);
-  const maxFiles=2000;
+  const maxFiles=400;
   if(body.files.length>maxFiles)return json({error:"Limite de ficheiros do fornecedor excedido."},413,cors);
   const seen=new Set();let estimatedBytes=0;
   for(const file of body.files){
