@@ -48,3 +48,10 @@ Versão V1 do LUZACODE para aprender, escrever, testar e guardar projetos.
 - `localStorage` e `sessionStorage` usados dentro da pré-visualização são implementados como armazenamento em ponte e isolados por conta/projecto. Isto não emula IndexedDB nem todas as APIs de armazenamento do navegador. O limite actual é 240 KiB por conjunto; quando o armazenamento durável falhar ou o limite for ultrapassado, o editor mostra um aviso e os dados só ficam na memória até fechar/recarregar.
 - Publicação estática: fazer upload da raiz extraída do ZIP, ou ligar o repositório Git, garantindo que `index.html`, `app.js`, `style.css`, `firebase-config.js`, `netlify.toml` e `_headers` estão no directório publicado. `netlify.toml` usa `publish = "."` e não precisa de comando de build.
 - Antes do lançamento público, verificar no Firebase Authentication os domínios autorizados, testar criação de conta/entrada/saída e confirmar as regras do Firestore/Storage que isolam os dados por UID. Essas regras são configuradas no Firebase Console e não podem ser validadas apenas por este ZIP.
+
+
+## Fase 7 — Permissões da IA e iconografia
+
+A branch `fase-7/ai-permissoes-icones` acrescenta permissões de projecto para a IA, consulta limitada de metadados de integrações e cartões de acção para pré-visualização/Deploy com confirmação explícita. Também unifica a iconografia da interface com SVG Lucide, incluindo elementos dinâmicos.
+
+A decisão de adoptar Supabase como futura base principal fica registada, mas a migração **não** faz parte desta fase: Firebase Auth e Firestore continuam activos. A Fase 7 permanece em revisão na branch própria, sem merge para `main` nem alterações à produção. Consulte [docs/FASE-7-PERMISSOES-IA-E-ICONOGRAFIA.md](docs/FASE-7-PERMISSOES-IA-E-ICONOGRAFIA.md) para os limites, protecções e testes pendentes.

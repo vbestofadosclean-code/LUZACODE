@@ -2657,8 +2657,17 @@ function isNameTaken(name,parentId,type,ignoreId=null){
 
 function getFileIcon(file){
   const ext=getFileExtension(file.name);
-  const icons={html:"◈",css:"#",js:"JS",mjs:"JS",cjs:"JS",jsx:"JS",ts:"TS",tsx:"TS",json:"{}",py:"PY",md:"M"};
-  return icons[ext]||"•";
+  const icons={
+    html:["code","</>"],htm:["code","</>"],css:["palette","#"],
+    js:["file-code","JS"],mjs:["file-code","JS"],cjs:["file-code","JS"],jsx:["file-code","JS"],
+    ts:["file-code","TS"],tsx:["file-code","TS"],json:["braces","{}"],py:["file-code","PY"],
+    md:["file-text","M"],markdown:["file-text","M"],txt:["file-text","T"],csv:["table","CSV"],
+    sql:["database","SQL"],svg:["image","SVG"],png:["image","IMG"],jpg:["image","IMG"],jpeg:["image","IMG"],
+    webp:["image","IMG"],gif:["image","IMG"],mp3:["audio-lines","♫"],wav:["audio-lines","♫"],
+    mp4:["video","▶"],webm:["video","▶"],pdf:["file-text","PDF"]
+  };
+  const item=icons[ext]||["file","•"];
+  return '<i data-lucide="'+item[0]+'" aria-hidden="true">'+item[1]+'</i>';
 }
 
 function renderFileTree(){
@@ -2672,11 +2681,11 @@ function renderFileTree(){
     folders.forEach(folder=>{
       const expanded=expandedFolderIds.has(String(folder.id));
       const folderId=escapeHtml(folder.id);
-      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${expanded?"⌄":"›"}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">↑</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">×</span></span></button>`;
+      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon"><i data-lucide="${expanded?"folder-open":"folder"}" aria-hidden="true">▰</i></span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}"><i data-lucide="upload" aria-hidden="true">↑</i></span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}"><i data-lucide="pencil" aria-hidden="true">✎</i></span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}"><i data-lucide="trash-2" aria-hidden="true">×</i></span></span></button>`;
       if(expanded) html+=renderLevel(folder.id,depth+1);
     });
     files.forEach(file=>{
-      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}">⧉</span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}">✎</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}">×</span></span></button>`;
+      html+=`<button class="file-node ${String(activeFileId)===String(file.id)?"active":""} ${fileClipboard?.mode==="cut"&&String(fileClipboard.id)===String(file.id)?"cut-pending":""}" style="padding-left:${9+depth*17}px" data-node-type="file" data-node-id="${escapeHtml(file.id)}" type="button" draggable="true" title="Arraste para uma pasta ou use Ctrl+X e Ctrl+V"><span class="file-icon">${getFileIcon(file)}</span><span class="file-name">${escapeHtml(file.name)}${editorDirty&&String(activeFileId)===String(file.id)?" •":""}</span><span class="node-actions"><span role="button" tabindex="0" title="Duplicar" data-node-action="duplicate" data-node-type="file" data-node-id="${escapeHtml(file.id)}"><i data-lucide="copy" aria-hidden="true">⧉</i></span><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="file" data-node-id="${escapeHtml(file.id)}"><i data-lucide="pencil" aria-hidden="true">✎</i></span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="file" data-node-id="${escapeHtml(file.id)}"><i data-lucide="trash-2" aria-hidden="true">×</i></span></span></button>`;
     });
     return html;
   };
@@ -4787,7 +4796,7 @@ function renderAchievements(){
   const items=[
     ["Primeiro passo",total>=1,"Conclua o primeiro exercício."],["6 exercícios",total>=6,"Conclua 6 exercícios."],["Primeiro nível",Object.values(courseProgress).some(v=>v>=6),"Chegue ao nível Intermédio em qualquer curso."],["Avançado",Object.values(courseProgress).some(v=>v>=12),"Chegue ao nível Avançado em qualquer curso."],["Curso concluído",finished>=1,"Conclua um curso inteiro."],["Mestre LUZACODE",finished===3,"Conclua os 3 cursos da V1."]
   ];
-  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon">${a[1]?"🏆":"🔒"}</div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
+  $("#achievementsGrid").innerHTML=items.map(a=>`<article class="achievement ${a[1]?"unlocked":"locked"}"><div class="achievement-icon"><i data-lucide="${a[1]?"trophy":"lock"}" aria-hidden="true">${a[1]?"🏆":"🔒"}</i></div><div><h3>${a[0]}</h3><p>${a[2]}</p></div></article>`).join("");
 }
 
 function renderChallenges(){
@@ -5183,10 +5192,10 @@ projectCard=function(project){
       <p>${project.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} · ${fileCount} ficheiros · ${formatDate(project.updated)}</p>
     </div>
     <div class="project-actions">
-      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">↗</span><span class="project-action-label">Abrir</span></button>
-      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">↓</span><span class="project-action-label">Baixar</span></button>
-      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${project.favorite?"★":"☆"}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
-      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">×</span><span class="project-action-label">Apagar</span></button>
+      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon"><i data-lucide="external-link" aria-hidden="true">↗</i></span><span class="project-action-label">Abrir</span></button>
+      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon"><i data-lucide="download" aria-hidden="true">↓</i></span><span class="project-action-label">Baixar</span></button>
+      <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon"><i data-lucide="star" aria-hidden="true">${project.favorite?"★":"☆"}</i></span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
+      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon"><i data-lucide="trash-2" aria-hidden="true">×</i></span><span class="project-action-label">Apagar</span></button>
     </div>
   </article>`;
 };
@@ -5664,8 +5673,17 @@ function repoPath(detail,node){
 }
 function repoFileIcon(name){
   const ext=getFileExtension(name);
-  const icons={html:"◇",css:"#",js:"JS",mjs:"JS",ts:"TS",tsx:"TS",jsx:"JS",json:"{}",py:"PY",md:"M",svg:"◇",png:"▧",jpg:"▧",jpeg:"▧",webp:"▧"};
-  return icons[ext]||"·";
+  const icons={
+    html:["code","</>"],htm:["code","</>"],css:["palette","#"],
+    js:["file-code","JS"],mjs:["file-code","JS"],cjs:["file-code","JS"],jsx:["file-code","JS"],
+    ts:["file-code","TS"],tsx:["file-code","TS"],json:["braces","{}"],py:["file-code","PY"],
+    md:["file-text","M"],markdown:["file-text","M"],txt:["file-text","T"],csv:["table","CSV"],
+    sql:["database","SQL"],svg:["image","SVG"],png:["image","IMG"],jpg:["image","IMG"],jpeg:["image","IMG"],
+    webp:["image","IMG"],gif:["image","IMG"],mp3:["music","♫"],wav:["music","♫"],
+    mp4:["video","▶"],webm:["video","▶"],pdf:["file-text","PDF"]
+  };
+  const item=icons[ext]||["file","•"];
+  return '<i data-lucide="'+item[0]+'" aria-hidden="true">'+item[1]+'</i>';
 }
 function repoFormatDate(value){
   const date=new Date(value||"");
@@ -5705,20 +5723,20 @@ function renderRepositoryList(){
     const active=String(repo.id)===String(activeRepositoryId);
     const status=repo.syncState==="synced"?"Sincronizado":"Cópia local";
     return '<button class="repository-list-item '+(active?"active":"")+'" type="button" data-repository-id="'+escapeHtml(repo.id)+'" aria-current="'+(active?"true":"false")+'">'+
-      '<span class="repository-avatar">⌘</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>⑂ '+(repo.branches?.length||1)+'</span><span>◷ '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
-      '<span class="repository-list-star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</span></button>';
+      '<span class="repository-avatar"><i data-lucide="git-branch" aria-hidden="true">⌘</i></span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span><i data-lucide="git-branch" aria-hidden="true">⑂</i> '+(repo.branches?.length||1)+'</span><span><i data-lucide="history" aria-hidden="true">◷</i> '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
+      '<span class="repository-list-star" aria-hidden="true"><i data-lucide="star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</i></span></button>';
   }).join("");
 }
 function repoRenderFiles(detail){
   const folders=(detail.folders||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
   const files=(detail.files||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
-  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon">▰</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta">✎</button><button type="button" data-repo-file-action="delete-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Apagar pasta">×</button></span></div>').join("");
+  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon"><i data-lucide="folder" aria-hidden="true">▰</i></span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta"><i data-lucide="pencil" aria-hidden="true">✎</i></button><button type="button" data-repo-file-action="delete-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Apagar pasta"><i data-lucide="trash-2" aria-hidden="true">×</i></button></span></div>').join("");
   const fileRows=files.map(file=>{
     const size=file.binary?Math.max(1,Math.round(String(file.content||"").length*.75/1024)):Math.max(1,Math.round(new Blob([String(file.content||"")]).size/1024));
-    return '<div class="repository-file-row"><span class="repository-file-icon">'+escapeHtml(repoFileIcon(file.name))+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro">↗</button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro">✎</button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro">×</button></span></div>';
+    return '<div class="repository-file-row"><span class="repository-file-icon">'+repoFileIcon(file.name)+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro"><i data-lucide="external-link" aria-hidden="true">↗</i></button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro"><i data-lucide="pencil" aria-hidden="true">✎</i></button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro"><i data-lucide="trash-2" aria-hidden="true">×</i></button></span></div>';
   }).join("");
-  return '<div class="repository-files-toolbar"><div><strong>Ficheiros</strong><small>'+(files.length)+' ficheiro(s) · '+folders.length+' pasta(s)</small></div><div><button class="secondary" type="button" data-repo-action="new-folder">＋ Pasta</button><button class="secondary" type="button" data-repo-action="new-file">＋ Ficheiro</button></div></div>'+
-    '<div class="repository-file-table"><div class="repository-file-table-head"><span>Nome</span><span>Tamanho / Tipo</span><span>Acções</span></div>'+
+  return '<div class="repository-files-toolbar"><div><strong>Ficheiros</strong><small>'+(files.length)+' ficheiro(s) · '+folders.length+' pasta(s)</small></div><div><button class="secondary" type="button" data-repo-action="new-folder"><i data-lucide="folder-plus" aria-hidden="true">＋</i> Pasta</button><button class="secondary" type="button" data-repo-action="new-file"><i data-lucide="file-plus" aria-hidden="true">＋</i> Ficheiro</button></div></div>'+
+    '<div class="repository-file-table"><div class="repository-file-table-head"><span aria-hidden="true"></span><span>Nome</span><span>Tamanho / Tipo</span><span>Acções</span></div>'+
     (folderRows+fileRows||'<div class="repository-list-empty"><strong>Este branch ainda não tem ficheiros.</strong><span>Adicione um ficheiro ou abra o editor para começar.</span></div>')+'</div>';
 }
 function renderRepositoryHistory(repo,detail){
@@ -5741,7 +5759,7 @@ function renderRepositoryDetail(){
   if(!target)return;
   if(!repo||!activeRepositoryDetail){
     if(layout)layout.classList.remove("has-active-repo");
-    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon">⌘</div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository>＋ Criar repositório</button></div>';
+    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon"><i data-lucide="git-branch" aria-hidden="true">⌘</i></div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository><i data-lucide="plus" aria-hidden="true">＋</i> Criar repositório</button></div>';
     return;
   }
   if(layout)layout.classList.add("has-active-repo");
@@ -5749,7 +5767,7 @@ function renderRepositoryDetail(){
   const branchOptions=(detail.branches||repo.branches||[]).map(branch=>
     '<option value="'+escapeHtml(branch.name)+'" '+(branch.name===detail.branchName?"selected":"")+'>'+escapeHtml(branch.name)+'</option>'
   ).join("");
-  const tabButton=(id,label,icon)=>'<button class="repository-detail-tab '+(repositoryActiveTab===id?"active":"")+'" data-repository-detail-tab="'+id+'" type="button" aria-pressed="'+(repositoryActiveTab===id?"true":"false")+'"><span>'+icon+'</span>'+label+'</button>';
+  const tabButton=(id,label,icon)=>'<button class="repository-detail-tab '+(repositoryActiveTab===id?"active":"")+'" data-repository-detail-tab="'+id+'" type="button" aria-pressed="'+(repositoryActiveTab===id?"true":"false")+'"><i data-lucide="'+icon+'" aria-hidden="true">▤</i>'+label+'</button>';
   let content="";
   if(repositoryActiveTab==="files")content=repoRenderFiles(detail);
   else if(repositoryActiveTab==="history")content=renderRepositoryHistory(repo,detail);
@@ -5757,11 +5775,11 @@ function renderRepositoryDetail(){
   const currentBranch=(repo.branches||[]).find(item=>item.name===detail.branchName);
   const headId=currentBranch?.headCommitId||"";
   target.innerHTML=
-    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button">← Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar">⌘</span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge">▣ Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="Marcar favorito">'+(repo.favorite?"★":"☆")+'</button></div>'+
+    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button"><i data-lucide="arrow-left" aria-hidden="true">←</i> Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar"><i data-lucide="git-branch" aria-hidden="true">⌘</i></span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge"><i data-lucide="lock" aria-hidden="true">▣</i> Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="'+(repo.favorite?"Remover dos favoritos":"Marcar favorito")+'"><i data-lucide="star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</i></button></div>'+
     '<p class="repository-description">'+escapeHtml(repo.description||"Sem descrição.")+'</p>'+
-    '<div class="repository-detail-actions"><label class="repository-branch-picker"><span>⑂</span><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch">＋ Branch</button><button class="secondary" type="button" data-repo-action="open-editor">Abrir no editor</button><button class="secondary" type="button" data-repo-action="download">↓ ZIP</button><button class="primary" type="button" data-repo-action="commit">✓ Commit</button></div>'+
+    '<div class="repository-detail-actions"><label class="repository-branch-picker"><i data-lucide="git-branch" aria-hidden="true">⑂</i><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch"><i data-lucide="git-branch-plus" aria-hidden="true">＋</i> Branch</button><button class="secondary" type="button" data-repo-action="open-editor"><i data-lucide="code" aria-hidden="true">&lt;/&gt;</i> Abrir no editor</button><button class="secondary" type="button" data-repo-action="download"><i data-lucide="download" aria-hidden="true">↓</i> ZIP</button><button class="primary" type="button" data-repo-action="commit"><i data-lucide="git-commit" aria-hidden="true">✓</i> Commit</button></div>'+
     '<div class="repository-stat-grid"><div><strong>'+(repo.branches?.length||1)+'</strong><span>Branches</span></div><div><strong>'+(repo.commitCount||0)+'</strong><span>Commits</span></div><div><strong>'+(detail.files?.length||0)+'</strong><span>Ficheiros</span></div><div><strong>'+escapeHtml(headId?headId.slice(-7):"—")+'</strong><span>Versão actual</span></div></div>'+
-    '<div class="repository-detail-tabs">'+tabButton("files","Código","▤")+tabButton("history","Histórico","◷")+tabButton("settings","Definições","⚙")+'</div>'+
+    '<div class="repository-detail-tabs">'+tabButton("files","Código","code") +tabButton("history","Histórico","history")+tabButton("settings","Definições","settings")+'</div>'+
     '<div class="repository-detail-content">'+content+'</div>';
 }
 function setRepositoryWorkspaceView(view){
@@ -7423,21 +7441,45 @@ function aiNewConversation(scope){
 }
 function aiFormatText(value){let safe=escapeHtml(String(value||""));safe=safe.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");return safe.replace(/\n/g,"<br>");}
 function aiRenderMessageContent(message,scope){
-  const text=String(message?.content||""),blocks=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
+  const text=String(message?.content||""),blocks=[],actions=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
   let html="",last=0,match;
   while((match=re.exec(text))){
     html+=aiFormatText(text.slice(last,match.index));
-    const code=match[2].replace(/\s+$/,""),index=blocks.length;blocks.push(code);
-    const label=String(match[1]||"Código").trim();
-    const canApply=scope==="project"&&aiGetPermissions("project").editFiles&&!!activeRepositoryDetail&&projectWorkspaceRepositoryReady;
-    html+='<div class="ai-code-card"><div class="ai-code-head"><span>'+escapeHtml(label||"Código")+'</span><button type="button" class="ai-copy-code" data-ai-copy-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Copiar</button></div><pre><code>'+escapeHtml(code)+'</code></pre>';
-    if(canApply)html+='<button type="button" class="ai-apply-code" data-ai-apply-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Aplicar no ficheiro aberto</button>';
-    html+='</div>';last=re.lastIndex;
+    const label=String(match[1]||"").trim().toLowerCase(),content=String(match[2]||"").replace(/\s+$/,"");
+    if(label==="luza-action"){
+      let action=null;
+      try{action=JSON.parse(content);}catch(_){}
+      const perms=scope==="project"?aiGetPermissions("project"):{};
+      const allowed=scope==="project"&&action&&(
+        (action.type==="run_preview"&&perms.runCode===true)||
+        (action.type==="deploy"&&perms.deploy===true&&["cloudflare","netlify","vercel","render"].includes(action.provider)&&
+          (action.provider==="render"?action.environment==="production":["preview","production"].includes(action.environment)))
+      );
+      if(allowed){
+        const index=actions.length;actions.push(action);
+        const isDeploy=action.type==="deploy";
+        const title=isDeploy?"Pedido de publicação":"Pedido para executar a pré-visualização";
+        const buttonText=isDeploy?"Rever e publicar":"Rever e executar";
+        const reason=escapeHtml(String(action.reason||"Acção solicitada pela IA").slice(0,240));
+        html+='<section class="ai-action-card"><div class="ai-action-card-head"><i data-lucide="'+(isDeploy?"cloud-upload":"play-circle")+'" aria-hidden="true">'+(isDeploy?"↥":"▶")+'</i><strong>'+title+'</strong><span>À sua confirmação</span></div><p>'+reason+'</p><button type="button" class="ai-action-confirm" data-ai-run-action="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">'+buttonText+'</button><small>Nada será executado ou publicado sem a sua confirmação.</small></section>';
+      }else{
+        html+='<div class="ai-action-unavailable"><i data-lucide="lock" aria-hidden="true">⌑</i> A IA apresentou um pedido de acção, mas a permissão correspondente não está activa ou o pedido não é válido.</div>';
+      }
+    }else{
+      const index=blocks.length;blocks.push(content);
+      const labelText=String(match[1]||"Código").trim();
+      const canApply=scope==="project"&&aiGetPermissions("project").editFiles&&!!activeRepositoryDetail&&projectWorkspaceRepositoryReady;
+      html+='<div class="ai-code-card"><div class="ai-code-head"><span>'+escapeHtml(labelText||"Código")+'</span><button type="button" class="ai-copy-code" data-ai-copy-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'"><i data-lucide="copy" aria-hidden="true">⧉</i> Copiar</button></div><pre><code>'+escapeHtml(content)+'</code></pre>';
+      if(canApply)html+='<button type="button" class="ai-apply-code" data-ai-apply-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'"><i data-lucide="file-check" aria-hidden="true">✓</i> Aplicar no ficheiro aberto</button>';
+      html+='</div>';
+    }
+    last=re.lastIndex;
   }
   html+=aiFormatText(text.slice(last));
-  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>📎 '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
+  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span><i data-lucide="paperclip" aria-hidden="true">📎</i> '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
   return html;
 }
+
 function aiRenderHistory(scope){
   const target=$(scope==="project"?"#projectAiHistoryList":"#aiHistoryList");if(!target)return;
   const key=aiScopeKey(scope),search=scope==="global"?String($("#aiHistorySearch")?.value||"").toLowerCase().trim():"";
@@ -7446,7 +7488,7 @@ function aiRenderHistory(scope){
   if(!items.length){target.innerHTML='<div class="ai-history-empty">As suas conversas vão aparecer aqui.</div>';return;}
   target.innerHTML=items.map(item=>{
     const active=String(item.id)===activeId,when=item.updatedAt?new Date(item.updatedAt).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"}):"";
-    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">✦</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
+    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol"><i data-lucide="message-square" aria-hidden="true">✦</i></span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
   }).join("");
 }
 function aiRenderProjectChips(){
@@ -7468,7 +7510,7 @@ function aiFormatBytes(size){const n=Number(size)||0;if(n<1024)return n+" B";if(
 function aiRenderPending(scope){
   const target=$(scope==="project"?"#projectAiAttachmentTray":"#aiAttachmentTray");if(!target)return;
   target.innerHTML=(aiPending[scope]||[]).map(item=>{
-    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">▤</span>';
+    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon"><i data-lucide="file-text" aria-hidden="true">▤</i></span>';
     return '<div class="ai-attachment-item">'+thumb+'<span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(aiFormatBytes(item.size))+'</small></span><button type="button" data-ai-remove-attachment="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-label="Remover anexo">×</button></div>';
   }).join("");
 }
@@ -7568,19 +7610,30 @@ function aiHandleAttach(scope,kind){
   const input=$("#"+(scope==="project"?(kind==="photo"?"projectAiPhotoInput":"projectAiFileInput"):(kind==="photo"?"globalAiPhotoInput":"globalAiFileInput")));input?.click();
 }
 function aiCopyCode(scope,messageId,index){
-  const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)];
-  if(blocks[Number(index)]){const value=blocks[Number(index)][2].replace(/\s+$/,"");if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast("Código copiado."),()=>toast("Não foi possível copiar o código."));else toast("A cópia automática não está disponível.");}
+  const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId));
+  const blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)]
+    .filter(match=>String(match[1]||"").trim().toLowerCase()!=="luza-action");
+  if(blocks[Number(index)]){
+    const value=blocks[Number(index)][2].replace(/\s+$/,"");
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast("Código copiado."),()=>toast("Não foi possível copiar o código."));
+    else toast("A cópia automática não está disponível.");
+  }
 }
 async function aiApplyCodeBlock(messageId,index){
   if(!aiGetPermissions("project").editFiles){toast("A permissão para alterar ficheiros não está activa.");return;}
   if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail){toast("O repositório do projecto ainda não está pronto.");return;}
-  const message=aiCurrentConversation("project").messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)],block=blocks[Number(index)];
-  if(!block)return;const header=String(block[1]||"").trim(),code=String(block[2]||"").replace(/\s+$/,""),repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));if(!repo)return;
+  const message=aiCurrentConversation("project").messages.find(item=>String(item.id)===String(messageId));
+  const blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)]
+    .filter(match=>String(match[1]||"").trim().toLowerCase()!=="luza-action");
+  const block=blocks[Number(index)];
+  if(!block)return;
+  const header=String(block[1]||"").trim(),code=String(block[2]||"").replace(/\s+$/,""),repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return;
   let target=null;const hinted=header.split(/\s+/).slice(1).join(" ");
   if(hinted)target=(activeRepositoryDetail.files||[]).find(file=>projectNodePath(editorProject||{},file)===hinted||String(file.name)===hinted);
   if(!target)target=(activeRepositoryDetail.files||[]).find(file=>String(file.id)===String(activeFileId));
   if(!target){toast("Abra no editor o ficheiro que pretende actualizar e volte a tentar.");return;}
-  if(!confirm("Substituir todo o conteúdo de \""+target.name+"\" pelo código sugerido? A alteração será guardada no repositório."))return;
+  if(!confirm('Substituir todo o conteúdo de "'+target.name+'" pelo código sugerido? A alteração será guardada no repositório.'))return;
   target.content=code;
   try{
     await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName||activeRepositoryBranch,activeRepositoryDetail.files,activeRepositoryDetail.folders);
@@ -7591,28 +7644,113 @@ async function aiApplyCodeBlock(messageId,index){
     await repoCreateCommit("Actualização sugerida pela IA");toast("Alteração aplicada ao ficheiro "+target.name+".");
   }catch(error){toast(error.message||"Não foi possível guardar a alteração.");}
 }
+async function aiRunRequestedAction(scope,messageId,index){
+  if(scope!=="project"||!activeProjectWorkspaceId){toast("Abra um projecto para utilizar esta acção.");return;}
+  const permissions=aiGetPermissions("project"),conversation=aiCurrentConversation("project");
+  if(String(conversation.projectId||"")!==String(activeProjectWorkspaceId)){toast("A conversa já não corresponde ao projecto aberto.");return;}
+  const message=conversation.messages.find(item=>String(item.id)===String(messageId));
+  if(!message||message.role!=="assistant")return;
+  const actions=[...String(message.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)]
+    .filter(match=>String(match[1]||"").trim().toLowerCase()==="luza-action");
+  const block=actions[Number(index)];
+  if(!block)return;
+  let action;try{action=JSON.parse(block[2]);}catch(_){toast("O pedido da IA não é válido.");return;}
+  const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+  if(!project){toast("Não foi possível identificar o projecto actual.");return;}
+  if(action.type==="run_preview"){
+    if(!permissions.runCode){toast("Conceda primeiro a permissão de pré-visualização à IA.");return;}
+    if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail){toast("O repositório deste projecto ainda não está pronto.");return;}
+    const reason=String(action.reason||"A IA pediu para executar a pré-visualização.").slice(0,240);
+    if(!confirm(reason+"\n\nO projecto será executado apenas na pré-visualização isolada do LUZACODE. Continuar?"))return;
+    setProjectArea("editor",{skipSave:true});
+    try{runCode();toast("Pré-visualização executada a seu pedido.");}
+    catch(error){toast(error.message||"Não foi possível executar a pré-visualização.");}
+    return;
+  }
+  if(action.type!=="deploy"||!permissions.deploy){toast("Este pedido de publicação não está autorizado.");return;}
+  const provider=String(action.provider||"");
+  if(!["cloudflare","netlify","vercel","render"].includes(provider)){toast("O fornecedor pedido não é suportado.");return;}
+  const environment=provider==="render"?"production":String(action.environment||"preview");
+  if(!["preview","production"].includes(environment)){toast("O ambiente de publicação não é válido.");return;}
+  if(projectDeployBusy){toast("Já existe uma publicação em curso.");return;}
+  let files=[];
+  try{
+    const current=await projectDeployRequest("GET");
+    const connections=Array.isArray(current.connections)?current.connections:[];
+    const connection=connections.find(item=>item.provider===provider&&item.status==="connected");
+    if(!connection)throw new Error("O serviço "+(projectDeployProviderNames[provider]||provider)+" não está ligado ou precisa de atenção.");
+    if(provider!=="render"){
+      files=projectDeployCurrentFiles();
+      const totalChars=files.reduce((sum,file)=>sum+file.content.length,0);
+      if(totalChars>10500000)throw new Error("O projecto é demasiado grande para esta publicação.");
+    }
+    const reason=String(action.reason||"A IA pediu para publicar este projecto.").slice(0,240);
+    const target=connection.targetName||connection.displayName||projectDeployProviderNames[provider]||provider;
+    const productionWarning=environment==="production"
+      ?"\n\nATENÇÃO: esta publicação irá actualizar o ambiente de PRODUÇÃO, que pode estar público."
+      :"\n\nEsta publicação será enviada para PRÉ-VISUALIZAÇÃO.";
+    const renderWarning=provider==="render"?"\nO Render publicará a origem Git que já está ligada ao serviço; não receberá os ficheiros internos desta branch do LUZACODE.":"";
+    if(!confirm(reason+"\n\nFornecedor: "+providerDeployLabel(provider)+"\nDestino: "+target+productionWarning+renderWarning+"\n\nAutoriza esta publicação?"))return;
+    if(environment==="production"&&!confirm("CONFIRMAÇÃO ADICIONAL: confirma que queres publicar no ambiente de PRODUÇÃO deste serviço?"))return;
+    projectDeployBusy=true;
+    const result=await projectDeployRequest("POST",{
+      action:"deploy",provider:provider,environment:environment,
+      branchName:activeRepositoryDetail?.branchName||"main",
+      projectName:project.name||"Projecto LUZACODE",
+      files:provider==="render"?undefined:files
+    });
+    projectDeployConnections=Array.isArray(result.connections)?result.connections:connections;
+    projectDeployHistory=Array.isArray(result.history)?result.history:[];
+    projectDeployRender();
+    toast(projectDeployStatusText(result.deployment?.status||"queued")+": "+(projectDeployProviderNames[provider]||provider)+".");
+  }catch(error){toast(error.message||"Não foi possível concluir a publicação.");}
+  finally{projectDeployBusy=false;projectDeployRender();}
+}
+function providerDeployLabel(provider){return ({cloudflare:"Cloudflare Pages",netlify:"Netlify",vercel:"Vercel",render:"Render"})[provider]||provider;}
+
 function aiOpenPermissions(scope){
   aiSetMenuOpen(scope,false);aiLoadAccountState();aiPermissionEditingScope=scope;
   const project=scope==="project"?projects.find(item=>String(item.id)===String(activeProjectWorkspaceId)):null;
   $("#aiPermissionsScopeLabel").textContent=scope==="project"?"Projecto · "+(project?.name||"Projecto actual"):"Modo geral";
-  $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
+  $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto. As acções continuam sujeitas à sua confirmação.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos. Acções de projecto só podem ser autorizadas dentro de cada projecto.";
   const perms=aiGetPermissions(scope);
   Object.entries({projectList:"aiPermissionProjectList",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=["runCode","database","deploy"].includes(key)||(scope==="project"&&key==="projectList")||(scope==="global"&&key==="editFiles");}
+    const input=$("#"+id);
+    if(input){
+      input.checked=!!perms[key];
+      input.disabled=(scope==="project"&&key==="projectList")||
+        (scope==="global"&&["editFiles","runCode","database","deploy"].includes(key));
+    }
   });
   $("#aiPermissionsModal").hidden=false;
 }
 function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope;
   if(scope==="project"){
-    const id=String(activeProjectWorkspaceId||"");if(reset)delete aiPermissionStore.projects[id];
-    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,database:false,deploy:false,runCode:false};
+    const id=String(activeProjectWorkspaceId||"");
+    if(reset)delete aiPermissionStore.projects[id];
+    else aiPermissionStore.projects[id]={
+      readFiles:!!$("#aiPermissionReadFiles")?.checked,
+      attachments:!!$("#aiPermissionAttachments")?.checked,
+      editFiles:!!$("#aiPermissionEditFiles")?.checked,
+      projectList:false,
+      runCode:!!$("#aiPermissionRunCode")?.checked,
+      database:!!$("#aiPermissionDatabase")?.checked,
+      deploy:!!$("#aiPermissionDeploy")?.checked
+    };
   }else{
     if(reset)aiPermissionStore.global=null;
-    else aiPermissionStore.global={projectList:!!$("#aiPermissionProjectList")?.checked,readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,database:false,deploy:false,runCode:false};
+    else aiPermissionStore.global={
+      projectList:!!$("#aiPermissionProjectList")?.checked,
+      readFiles:!!$("#aiPermissionReadFiles")?.checked,
+      attachments:!!$("#aiPermissionAttachments")?.checked,
+      editFiles:false,runCode:false,database:false,deploy:false
+    };
   }
-  aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
+  aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);
+  toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
 }
+
 function aiWireScope(scope){
   const textarea=$("#"+(scope==="project"?"projectAiComposer":"aiComposer")),send=$("#"+(scope==="project"?"projectAiSendBtn":"aiSendBtn"));
   textarea?.addEventListener("input",()=>aiUpdateComposer(scope));
@@ -7626,7 +7764,8 @@ function aiWireScope(scope){
   const messages=$("#"+(scope==="project"?"projectAiMessages":"aiMessages"));
   messages?.addEventListener("click",event=>{
     const copy=event.target.closest("[data-ai-copy-code]");if(copy){aiCopyCode(scope,copy.dataset.aiMessageId,copy.dataset.aiCopyCode);return;}
-    const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project")void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);
+    const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project"){void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);return;}
+    const action=event.target.closest("[data-ai-run-action]");if(action&&scope==="project"){void aiRunRequestedAction(scope,action.dataset.aiMessageId,action.dataset.aiRunAction);return;}
   });
   $("#"+(scope==="project"?"projectAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-prompt]");if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}});
   document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
@@ -7675,3 +7814,22 @@ projectDeployRender=function(){
   const history=$("[data-deploy-history-panel]");if(history)history.hidden=!connected||projectDeployHistory.length===0;
 };
 
+
+
+// Iconografia partilhada do LUZACODE. O pacote é fixado no HTML; o fallback textual
+// continua disponível se a rede/CDN não estiver acessível.
+function luzacodeRefreshIcons(){
+  if(!window.lucide||typeof window.lucide.createIcons!=="function")return;
+  try{window.lucide.createIcons({attrs:{class:"luzacode-icon","stroke-width":1.9}});}catch(_){}
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",luzacodeRefreshIcons,{once:true});
+else luzacodeRefreshIcons();
+if(typeof MutationObserver!=="undefined"&&document.body){
+  const luzacodeIconObserver=new MutationObserver(records=>{
+    const needsRefresh=records.some(record=>Array.from(record.addedNodes||[]).some(node=>
+      node.nodeType===1&&(node.matches?.("[data-lucide]")||node.querySelector?.("[data-lucide]"))
+    ));
+    if(needsRefresh)luzacodeRefreshIcons();
+  });
+  luzacodeIconObserver.observe(document.body,{childList:true,subtree:true});
+}
