@@ -7589,9 +7589,7 @@ async function aiSendMessage(scope){
     const token=await currentUser.getIdToken(),payload=aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
     const response=await fetch(LUZACODE_AI_API+"/api/chat",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
-    const permissions=aiGetPermissions(scope);
-    const deployRequested=scope==="project"&&permissions.deploy&&/\b(deploy|publica(?:r|ção|cao)|colocar no ar)\b/i.test(prompt);
-    const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||"",showDeployLink:deployRequested};
+    const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||""};
     if(index>=0)conversation.messages[index]=assistant;else conversation.messages.push(assistant);conversation.updatedAt=assistant.createdAt;
   }catch(error){
     const index=conversation.messages.findIndex(item=>item.id===pendingId);if(index>=0)conversation.messages.splice(index,1);
