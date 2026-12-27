@@ -6495,7 +6495,7 @@ async function ensureRepositoryForProject(projectValue){
   repo.fileCount=activeRepositoryDetail.files.length;
 
   // Um repositório novo recebe a versão inicial do projecto e o seu primeiro commit.
-  if(created||(!cloudMetaExists&&(Number(repo.commitCount)||0)===0)){
+  if(!cloudMetaExists){
     repoSaveDetailLocal(repo.id,activeRepositoryBranch,activeRepositoryDetail);
     if(currentUser?.uid&&firestoreDb){
       try{await repoSaveBranchCloud(repo,activeRepositoryBranch,activeRepositoryDetail,currentUser.uid);}
@@ -6734,12 +6734,6 @@ repoOpenInEditor=async function(){
   if(projectWorkspaceOpen){setProjectArea("editor");projectWorkspaceSyncEditorFromBranch();return;}
   return projectWorkspaceOriginalRepoOpenInEditor.apply(this,arguments);
 };
-// O botão "Abrir no editor" do detalhe passa a respeitar a navegação do projecto.
-const projectWorkspaceRepositoryClick=$("#repositoryDetail");
-projectWorkspaceRepositoryClick?.addEventListener("click",event=>{
-  const action=event.target.closest('[data-repo-action="open-editor"]');
-  if(action&&projectWorkspaceOpen){event.preventDefault();setProjectArea("editor");projectWorkspaceSyncEditorFromBranch();}
-});
 
 $("#projectSettingsForm")?.addEventListener("submit",async event=>{
   event.preventDefault();
