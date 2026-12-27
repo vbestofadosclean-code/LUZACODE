@@ -5391,6 +5391,17 @@ function repoReadDetailLocal(repoId,branchName,uid=repoAccountId()){
 function repoPending(repoId,pending=true,uid=currentUser?.uid){
   if(uid)updateProjectIdList("luzacode_pending_repositories",repoId,pending,uid);
 }
+function repoRefreshRemoteState(repo,uid=currentUser?.uid){
+  if(!repo)return false;
+  if(!uid||!firestoreDb){repo.syncState="local";repoIndexLocal();return false;}
+  repoPending(repo.id,false,uid);
+  const pending=readProjectIdList(repoPendingBranchesBase(repo.id),uid).length>0
+    ||readProjectIdList(repoPendingCommitsBase(repo.id),uid).length>0;
+  repoPending(repo.id,pending,uid);
+  repo.syncState=pending?"local":"synced";
+  repoIndexLocal();
+  return !pending;
+}
 function repoIsPending(repoId,uid=currentUser?.uid){
   if(!uid)return false;
   return readProjectIdList("luzacode_pending_repositories",uid).includes(String(repoId))
@@ -5987,7 +5998,7 @@ async function repoCreateCommit(message){
       repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;
       await repoRef.set(repoMetaPayload(repo),{merge:true});
       if(currentUser?.uid)updateProjectIdList(repoPendingCommitsBase(repo.id),id,false,currentUser.uid);
-      repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
+      repoRefreshRemoteState(repo,currentUser.uid);
     }else{
       branch.headCommitId=id;branch.updatedAt=now;
       repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;repo.syncState="local";
@@ -6153,6 +6164,11 @@ async function repoFileAction(action,id){
     if(name===null)return;
     const cleaned=cleanNodeName(name);
     if(!cleaned)return toast("Nome inválido.");
+    if(activeRepositoryDetail.files.some(item=>String(item.id)!==String(file.id)
+      &&String(item.parentId||"")===String(file.parentId||"")
+      &&String(item.name).toLocaleLowerCase("pt")===cleaned.toLocaleLowerCase("pt"))){
+      toast("Já existe um ficheiro com esse nome nesta pasta.");return;
+    }
     file.name=cleaned;
     repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
     repoMarkDetailDirty();
@@ -6184,6 +6200,11 @@ async function repoFolderAction(action,id){
   const name=prompt("Novo nome da pasta:",folder.name);
   if(name===null)return;
   const cleaned=cleanNodeName(name);if(!cleaned)return toast("Nome inválido.");
+  if(activeRepositoryDetail.folders.some(item=>String(item.id)!==String(folder.id)
+    &&String(item.parentId||"")===String(folder.parentId||"")
+    &&String(item.name).toLocaleLowerCase("pt")===cleaned.toLocaleLowerCase("pt"))){
+    toast("Já existe uma pasta com esse nome nesta localização.");return;
+  }
   folder.name=cleaned;
   repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
   repoMarkDetailDirty();
@@ -6198,7 +6219,7 @@ async function repoSaveSettings(event){
   if(luzacodeRepositories.some(item=>item.id!==repo.id&&item.slug.toLowerCase()===slug.toLowerCase())){toast("Já existe outro repositório com esse nome.");return;}
   repo.name=name;repo.slug=slug;repo.description=$("#repositoryEditDescription").value.trim();repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
-  try{if(currentUser?.uid&&firestoreDb){await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";}}
+  try{if(currentUser?.uid&&firestoreDb){await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});repoRefreshRemoteState(repo,currentUser.uid);}}
   catch(error){repo.syncState="local";toast("Definições guardadas localmente; sincronização pendente.");}
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();toast("Definições do repositório actualizadas.");
 }
@@ -6209,7 +6230,7 @@ async function repoArchiveToggle(){
   repo.archived=!repo.archived;repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
   if(currentUser?.uid&&firestoreDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
-    .then(()=>{repo.syncState="synced";repoPending(repo.id,false,currentUser.uid);repoIndexLocal();renderRepositoryList();})
+    .then(()=>{repoRefreshRemoteState(repo,currentUser.uid);renderRepositoryList();})
     .catch(error=>{console.warn(error);repo.syncState="local";repoIndexLocal();});
   repoIndexLocal();
   activeRepositoryId=null;activeRepositoryDetail=null;renderRepositoryList();renderRepositoryDetail();
@@ -6221,7 +6242,7 @@ function repoStarToggle(){
   repo.favorite=!repo.favorite;repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
   if(currentUser?.uid&&firestoreDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
-    .then(()=>{repo.syncState="synced";repoPending(repo.id,false,currentUser.uid);repoIndexLocal();})
+    .then(()=>{repoRefreshRemoteState(repo,currentUser.uid);})
     .catch(()=>{repo.syncState="local";repoIndexLocal();});
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
 }
