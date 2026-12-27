@@ -4533,7 +4533,7 @@ function openDownloadDialog(id){
       const safe=(project.name||"projeto").replace(/[^\p{L}\p{N}_ -]+/gu,"").trim().replace(/\s+/g,"-")||"projeto";
       downloadBlob(zip,`${safe}.zip`,"application/zip");
       toast(`ZIP com ${chosen.length} ficheiro(s) preparado.`);close();
-    }catch(err){console.error("Falha ao criar ZIP:",err);toast(err?.message?`ZIP não criado: ${err.message}`:"Não foi possível criar o ZIP. Tente baixar os ficheiros separados.");btn.disabled=false;btn.textContent="▣ Baixar ZIP";}
+    }catch(err){console.error("Falha ao criar ZIP:",err);toast(err?.message?`ZIP não criado: ${err.message}`:"Não foi possível criar o ZIP. Tente baixar os ficheiros separados.");btn.disabled=false;btn.innerHTML=luzaIcon("file-zip",15)+" Baixar ZIP";}
   };
 }
 function mimeForFile(name){
@@ -4652,7 +4652,7 @@ function renderProjects(){
   const html=projects.length?projects.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projetos.</strong><span>Clique em “+ Criar projeto” para começar.</span></div>`;
   $("#projectsGrid").innerHTML=html; $("#editProjects").innerHTML=html;
   const fav=projects.filter(p=>p.favorite);
-  $("#favoritesGrid").innerHTML=fav.length?fav.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projeto com ★ para encontrá-lo aqui.</span></div>`;
+  $("#favoritesGrid").innerHTML=fav.length?fav.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto como favorito para o encontrar aqui.</span></div>`;
 }
 function formatDate(d){return new Date(d).toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit",year:"numeric"});}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;",'\'':"&#039;"}[c]));}
@@ -4679,8 +4679,8 @@ function renderManual(){
     if(!sections.length || sections[sections.length-1].level!==it.level) sections.push({level:it.level,name:levelName,items:[]});
     sections[sections.length-1].items.push({it,index:i});
   });
-  const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">⛶ <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p><div class="manual-summary"><span>${g.items.length} temas</span><span>4 níveis</span><span>Explicação + exemplo + resultado</span></div></div>`;
-  const cards=sections.map(section=>`<section class="manual-section"><div class="manual-section-head"><span>NÍVEL ${section.level}</span><h3>${section.name.replace(/^Nível [1-4] — /,'')}</h3><small>${section.items.length} temas</small></div>${section.items.map(({it,index})=>`<article class="topic-card" data-manual-search-id="${g.id}-${index}"><div class="topic-head"><span class="topic-number">${index+1}</span><div><h3>${escapeHtml(it.title)}</h3><div class="topic-level">${section.name}</div></div></div><div class="manual-block"><strong>O que é?</strong><p>${escapeHtml(it.what)}</p></div><div class="manual-block"><strong>Para que serve?</strong><p>${escapeHtml(it.serve)}</p></div><div class="manual-block"><strong>Como escrever?</strong><p>${escapeHtml(it.how)}</p></div><div class="manual-example-label">Exemplo</div><pre>${escapeHtml(it.example)}</pre><div class="why"><strong>Por que usar?</strong> ${escapeHtml(it.why)}</div><div class="manual-result"><strong>Resultado:</strong> ${escapeHtml(it.result)}</div><button class="manual-use-example" onclick="useExample(${JSON.stringify(it.example).replace(/</g,"&lt;")},'${g.id}')">Usar no editor →</button></article>`).join("")}</section>`).join("");
+  const intro=`<div class="manual-intro"><div class="manual-intro-top"><button class="manual-expand-btn" id="manualExpandBtn" onclick="toggleManualExpanded()" title="Expandir manual">${luzaIcon("maximize",15)} <span>Expandir</span></button></div><span class="language-badge">${g.name}</span><h2>${g.name}</h2><p>${g.intro}</p><div class="manual-summary"><span>${g.items.length} temas</span><span>4 níveis</span><span>Explicação + exemplo + resultado</span></div></div>`;
+  const cards=sections.map(section=>`<section class="manual-section"><div class="manual-section-head"><span>NÍVEL ${section.level}</span><h3>${section.name.replace(/^Nível [1-4] — /,'')}</h3><small>${section.items.length} temas</small></div>${section.items.map(({it,index})=>`<article class="topic-card" data-manual-search-id="${g.id}-${index}"><div class="topic-head"><span class="topic-number">${index+1}</span><div><h3>${escapeHtml(it.title)}</h3><div class="topic-level">${section.name}</div></div></div><div class="manual-block"><strong>O que é?</strong><p>${escapeHtml(it.what)}</p></div><div class="manual-block"><strong>Para que serve?</strong><p>${escapeHtml(it.serve)}</p></div><div class="manual-block"><strong>Como escrever?</strong><p>${escapeHtml(it.how)}</p></div><div class="manual-example-label">Exemplo</div><pre>${escapeHtml(it.example)}</pre><div class="why"><strong>Por que usar?</strong> ${escapeHtml(it.why)}</div><div class="manual-result"><strong>Resultado:</strong> ${escapeHtml(it.result)}</div><button class="manual-use-example" onclick="useExample(${JSON.stringify(it.example).replace(/</g,"&lt;")},'${g.id}')">Usar no editor ${luzaIcon("arrow-right",14)}</button></article>`).join("")}</section>`).join("");
   $("#manualContent").innerHTML=intro+cards;
   const sectionNav=$("#manualContent .manual-intro");
   if(sectionNav) sectionNav.scrollIntoView({block:"start",behavior:"smooth"});
@@ -5205,7 +5205,7 @@ renderProjects=function(){
   const allHtml=projects.length?newest.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projectos.</strong><span>Crie um projecto para começar.</span></div>`;
   if($("#editProjects"))$("#editProjects").innerHTML=allHtml;
   const favorites=newest.filter(project=>project.favorite);
-  if($("#favoritesGrid"))$("#favoritesGrid").innerHTML=favorites.length?favorites.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto com ☆ para o encontrar rapidamente.</span></div>`;
+  if($("#favoritesGrid"))$("#favoritesGrid").innerHTML=favorites.length?favorites.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto como favorito para o encontrar rapidamente.</span></div>`;
 };
 $("#projectsSearch")?.addEventListener("input",()=>renderProjects());
 $("#projectsFilter")?.addEventListener("change",()=>renderProjects());
