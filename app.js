@@ -7373,3 +7373,290 @@ document.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&!$("#deployConnectionModal")?.hidden)projectDeployCloseModal();
 });
 
+
+/* =========================================================
+   FASE 6 — LUZACODE AI: chat geral e chat por projecto.
+   ========================================================= */
+const LUZACODE_AI_API="https://luzacode-ai-preview.vbestofadosclean.workers.dev";
+const AI_CHAT_STORE="luzacode_ai_conversations_v1";
+const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
+let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[]},aiSending=false,aiPermissionEditingScope="global";
+function aiDefaultPermissions(){return {projectList:true,readFiles:false,attachments:true,editFiles:false,runCode:false,database:false,deploy:false};}
+function aiScopeKey(scope){return scope==="project"?"project:"+String(activeProjectWorkspaceId||"none"):"global";}
+function aiLoadAccountState(){
+  const uid=String(activeAccountId()||"");
+  if(!uid){aiConversations=[];aiPermissionStore={global:null,projects:{}};aiLoadedAccount="";return false;}
+  if(aiLoadedAccount===uid)return true;
+  aiConversations=readAccountJSON(AI_CHAT_STORE,uid,[]);if(!Array.isArray(aiConversations))aiConversations=[];
+  aiPermissionStore=readAccountJSON(AI_PERMISSION_STORE,uid,{global:null,projects:{}});
+  if(!aiPermissionStore||typeof aiPermissionStore!=="object")aiPermissionStore={global:null,projects:{}};
+  if(!aiPermissionStore.projects||typeof aiPermissionStore.projects!=="object")aiPermissionStore.projects={};
+  aiActiveByScope=readAccountJSON("luzacode_ai_active_v1",uid,{})||{};aiLoadedAccount=uid;return true;
+}
+function aiSaveState(){if(!activeAccountId())return false;writeAccountJSON(AI_CHAT_STORE,aiConversations);writeAccountJSON(AI_PERMISSION_STORE,aiPermissionStore);writeAccountJSON("luzacode_ai_active_v1",aiActiveByScope);return true;}
+function aiGetPermissions(scope){
+  aiLoadAccountState();const defaults=aiDefaultPermissions();
+  if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false};
+  return {...defaults,...(aiPermissionStore.global||{})};
+}
+function aiEnsureConversation(scope){
+  const key=aiScopeKey(scope),id=String(aiActiveByScope[key]||"");
+  let item=aiConversations.find(chat=>String(chat.id)===id&&chat.scopeKey===key);
+  if(!item){item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[]};aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();}
+  return item;
+}
+function aiCurrentConversation(scope){return aiEnsureConversation(scope);}
+function aiPlainTitle(value){const text=String(value||"Nova conversa").replace(/\s+/g," ").trim();return text.length>44?text.slice(0,41)+"…":text||"Nova conversa";}
+function aiNewConversation(scope){
+  aiLoadAccountState();const key=aiScopeKey(scope);
+  const item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[]};
+  aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();aiRenderScope(scope);aiRenderPending(scope);
+}
+function aiFormatText(value){let safe=escapeHtml(String(value||""));safe=safe.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");return safe.replace(/\n/g,"<br>");}
+function aiRenderMessageContent(message,scope){
+  const text=String(message?.content||""),blocks=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
+  let html="",last=0,match;
+  while((match=re.exec(text))){
+    html+=aiFormatText(text.slice(last,match.index));
+    const code=match[2].replace(/\s+$/,""),index=blocks.length;blocks.push(code);
+    const label=String(match[1]||"Código").trim();
+    const canApply=scope==="project"&&aiGetPermissions("project").editFiles&&!!activeRepositoryDetail&&projectWorkspaceRepositoryReady;
+    html+='<div class="ai-code-card"><div class="ai-code-head"><span>'+escapeHtml(label||"Código")+'</span><button type="button" class="ai-copy-code" data-ai-copy-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Copiar</button></div><pre><code>'+escapeHtml(code)+'</code></pre>';
+    if(canApply)html+='<button type="button" class="ai-apply-code" data-ai-apply-code="'+index+'" data-ai-message-id="'+escapeHtml(message.id||"")+'">Aplicar no ficheiro aberto</button>';
+    html+='</div>';last=re.lastIndex;
+  }
+  html+=aiFormatText(text.slice(last));
+  if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>📎 '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
+  return html;
+}
+function aiRenderHistory(scope){
+  const target=$(scope==="project"?"#projectAiHistoryList":"#aiHistoryList");if(!target)return;
+  const key=aiScopeKey(scope),search=scope==="global"?String($("#aiHistorySearch")?.value||"").toLowerCase().trim():"";
+  const items=aiConversations.filter(chat=>chat.scopeKey===key&&(!search||String(chat.title||"").toLowerCase().includes(search))).sort((a,b)=>Date.parse(b.updatedAt||"")-Date.parse(a.updatedAt||""));
+  const activeId=String(aiActiveByScope[key]||"");
+  if(!items.length){target.innerHTML='<div class="ai-history-empty">As suas conversas vão aparecer aqui.</div>';return;}
+  target.innerHTML=items.map(item=>{
+    const active=String(item.id)===activeId,when=item.updatedAt?new Date(item.updatedAt).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"}):"";
+    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">✦</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
+  }).join("");
+}
+function aiRenderProjectChips(){
+  const target=$("#aiAttachedProjects");if(!target)return;const ids=aiCurrentConversation("global").projectIds||[];
+  if(!ids.length){target.hidden=true;target.innerHTML="";return;}target.hidden=false;
+  target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">▣ '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">×</button></span>';}).join("");
+}
+function aiRenderScope(scope){
+  aiLoadAccountState();const conversation=aiCurrentConversation(scope),messages=$(scope==="project"?"#projectAiMessages":"#aiMessages"),welcome=$(scope==="project"?"#projectAiWelcomePanel":"#aiWelcomePanel");
+  if(!messages||!welcome)return;
+  const hasMessages=Array.isArray(conversation.messages)&&conversation.messages.length>0;messages.hidden=!hasMessages;welcome.hidden=hasMessages;
+  messages.innerHTML=hasMessages?conversation.messages.map(message=>{
+    const isUser=message.role==="user";
+    return '<article class="ai-message-row '+(isUser?"is-user":"is-assistant")+'" data-ai-message-row="'+escapeHtml(message.id||"")+'"><span class="ai-message-avatar">'+(isUser?"U":"✦")+'</span><div class="ai-message-content"><div class="ai-message-meta"><strong>'+(isUser?"Você":"LUZACODE AI")+'</strong><small>'+escapeHtml(message.createdAt?new Date(message.createdAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}):"")+'</small></div><div class="ai-message-bubble">'+(isUser?aiFormatText(message.content):aiRenderMessageContent(message,scope))+'</div></div></article>';
+  }).join(""):"";
+  if(hasMessages)messages.scrollTop=messages.scrollHeight;aiRenderHistory(scope);aiRenderProjectChips();aiUpdateComposer(scope);
+}
+function aiFormatBytes(size){const n=Number(size)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(1)+" MB";}
+function aiRenderPending(scope){
+  const target=$(scope==="project"?"#projectAiAttachmentTray":"#aiAttachmentTray");if(!target)return;
+  target.innerHTML=(aiPending[scope]||[]).map(item=>{
+    const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">▤</span>';
+    return '<div class="ai-attachment-item">'+thumb+'<span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(aiFormatBytes(item.size))+'</small></span><button type="button" data-ai-remove-attachment="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-label="Remover anexo">×</button></div>';
+  }).join("");
+}
+function aiUpdateComposer(scope){
+  const textarea=$(scope==="project"?"#projectAiComposer":"#aiComposer"),button=$(scope==="project"?"#projectAiSendBtn":"#aiSendBtn");
+  if(textarea&&button)button.disabled=aiSending||(!textarea.value.trim()&&!(aiPending[scope]||[]).length);
+}
+function aiOpenScope(scope){
+  if(!aiLoadAccountState())return;
+  if(scope==="project"){
+    const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));if(!project)return;
+    const name=$("#projectAiContextName");if(name)name.innerHTML='<i></i> '+escapeHtml(project.name||"Projecto");
+    const repo=luzacodeRepositories.find(item=>String(item.projectId||"")===String(project.id)),branch=$("#projectAiBranchChip");
+    if(branch)branch.textContent="Branch · "+String(activeRepositoryDetail?.branchName||repo?.currentBranch||"main");
+  }
+  aiEnsureConversation(scope);aiRenderScope(scope);aiRenderPending(scope);
+}
+function aiReadFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Não foi possível ler o ficheiro "+file.name+"."));reader.readAsDataURL(file);});}
+async function aiAddFiles(scope,fileList){
+  if(!aiGetPermissions(scope).attachments){toast("Active primeiro a permissão para usar anexos.");return;}
+  for(const file of Array.from(fileList||[])){
+    if(file.size>3*1024*1024){toast(file.name+" ultrapassa o limite de 3 MB por anexo.");continue;}
+    const isImage=String(file.type||"").startsWith("image/");
+    if(!isImage&&!/\.(txt|md|markdown|json|html?|css|m?js|tsx?|jsx|py|xml|ya?ml|csv|sql|log|svg|sh|toml|ini|config)$/i.test(file.name)){toast("Formato não suportado: "+file.name+". Use uma imagem ou ficheiro de texto/código.");continue;}
+    try{
+      const item={id:createNodeId("ai_file"),name:file.name,mime:file.type||"text/plain",size:file.size,type:isImage?"image":"text",content:"",dataUrl:"",preview:""};
+      if(isImage){item.dataUrl=await aiReadFile(file);item.preview=item.dataUrl;}
+      else{item.content=await file.text();if(item.content.length>30000)item.content=item.content.slice(0,30000)+"\n\n[Conteúdo limitado pelo LUZACODE AI.]";}
+      aiPending[scope].push(item);
+    }catch(error){toast(error.message||"Não foi possível adicionar o anexo.");}
+  }
+  aiRenderPending(scope);aiUpdateComposer(scope);
+}
+function aiOpenProjectPicker(){
+  if(!projects.length){toast("Ainda não existem projectos nesta conta.");return;}
+  const modal=$("#aiProjectPickerModal"),list=$("#aiProjectPickerList"),selected=new Set(aiCurrentConversation("global").projectIds||[]);
+  list.innerHTML=projects.map(project=>'<label class="ai-project-picker-item"><input type="checkbox" value="'+escapeHtml(project.id)+'" '+(selected.has(String(project.id))?"checked":"")+'><span><strong>'+escapeHtml(project.name||"Projecto sem nome")+'</strong><small>'+escapeHtml(project.description||"Sem descrição")+'</small></span></label>').join("");
+  modal.hidden=false;
+}
+function aiBuildProjectContext(scope,permissions,conversation){
+  const selected=[];
+  if(scope==="project"){
+    const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+    if(project){const files=permissions.readFiles&&activeRepositoryDetail?activeRepositoryDetail.files:[];
+      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:String(activeRepositoryDetail?.branchName||activeRepositoryBranch||"main"),files:(files||[]).slice(0,50).map(file=>({path:projectNodePath(editorProject||project,file),content:String(file.content||"").slice(0,10000)}))});
+    }
+  }else{
+    const ids=Array.isArray(conversation.projectIds)?conversation.projectIds.map(String):[],candidates=permissions.projectList?projects.slice(0,30):[];
+    const idSet=new Set([...ids,...candidates.map(project=>String(project.id))]);
+    for(const id of idSet){
+      const project=projects.find(item=>String(item.id)===id);if(!project)continue;let files=[];
+      if(permissions.readFiles&&ids.includes(id)){const repo=projectRepositoryByProject(id),cached=repo?repoReadDetailLocal(repo.id,repo.currentBranch||repo.defaultBranch||"main"):null;files=cached?.files||project.files||[];}
+      selected.push({id:id,name:project.name||"",description:project.description||"",branch:"",files:(files||[]).slice(0,35).map(file=>({path:file.name||"ficheiro",content:String(file.content||"").slice(0,8000)}))});
+    }
+  }
+  return selected;
+}
+function aiMakePayload(scope,conversation,prompt,pendingAttachments){
+  const permissions=aiGetPermissions(scope),contextProjects=aiBuildProjectContext(scope,permissions,conversation);
+  const attachments=(pendingAttachments||[]).map(item=>({name:item.name,mime:item.mime,type:item.type,content:item.content||"",dataUrl:item.dataUrl||""}));
+  const recent=(conversation.messages||[]).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
+  return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
+}
+async function aiSendMessage(scope){
+  if(aiSending)return;if(!currentUser?.uid){showAuthModal();toast("Entre na sua conta para conversar com o LUZACODE AI.");return;}
+  const textarea=$(scope==="project"?"#projectAiComposer":"#aiComposer"),send=$(scope==="project"?"#projectAiSendBtn":"#aiSendBtn");
+  const prompt=String(textarea?.value||"").trim(),pendingAttachments=(aiPending[scope]||[]).slice();
+  if(!prompt&&!pendingAttachments.length)return;if(prompt.length>8000){toast("A mensagem ultrapassa o limite permitido.");return;}
+  const conversation=aiCurrentConversation(scope);if(!conversation.messages.length)conversation.title=aiPlainTitle(prompt||pendingAttachments[0]?.name||"Nova conversa");
+  const userMessage={id:createNodeId("ai_message"),role:"user",content:prompt||"Analisa os anexos que enviei.",attachments:pendingAttachments.map(item=>({name:item.name,type:item.type})),createdAt:new Date().toISOString()};
+  conversation.messages.push(userMessage);conversation.updatedAt=userMessage.createdAt;textarea.value="";aiPending[scope]=[];aiSaveState();aiRenderScope(scope);aiRenderPending(scope);
+  aiSending=true;aiUpdateComposer(scope);if(send)send.textContent="…";
+  const pendingId=createNodeId("ai_message");conversation.messages.push({id:pendingId,role:"assistant",content:"A analisar o pedido…",createdAt:new Date().toISOString(),pending:true});aiRenderScope(scope);
+  try{
+    const token=await currentUser.getIdToken(),payload=aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
+    const response=await fetch(LUZACODE_AI_API+"/api/chat",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
+    const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||""};
+    if(index>=0)conversation.messages[index]=assistant;else conversation.messages.push(assistant);conversation.updatedAt=assistant.createdAt;
+  }catch(error){
+    const index=conversation.messages.findIndex(item=>item.id===pendingId);if(index>=0)conversation.messages.splice(index,1);
+    const failure={id:createNodeId("ai_message"),role:"assistant",content:"Não consegui concluir esta resposta. "+String(error.message||"Verifique a ligação e tente novamente."),createdAt:new Date().toISOString(),isError:true};
+    conversation.messages.push(failure);conversation.updatedAt=failure.createdAt;
+  }finally{aiSending=false;aiSaveState();aiRenderScope(scope);aiUpdateComposer(scope);if(send)send.textContent="↑";}
+}
+function aiOpenConversation(scope,id){const item=aiConversations.find(chat=>String(chat.id)===String(id)&&chat.scopeKey===aiScopeKey(scope));if(!item)return;aiActiveByScope[aiScopeKey(scope)]=item.id;aiSaveState();aiRenderScope(scope);}
+function aiDeletePending(scope,id){aiPending[scope]=(aiPending[scope]||[]).filter(item=>item.id!==id);aiRenderPending(scope);aiUpdateComposer(scope);}
+function aiOpenAttachMenu(scope){
+  const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu")),btn=$("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"));
+  if(!menu||!btn)return;menu.hidden=!menu.hidden;btn.setAttribute("aria-expanded",String(!menu.hidden));
+}
+function aiHandleAttach(scope,kind){
+  const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu")),plus=$("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"));
+  if(menu)menu.hidden=true;if(plus)plus.setAttribute("aria-expanded","false");
+  if(kind==="project"&&scope==="global"){aiOpenProjectPicker();return;}
+  const input=$("#"+(scope==="project"?(kind==="photo"?"projectAiPhotoInput":"projectAiFileInput"):(kind==="photo"?"globalAiPhotoInput":"globalAiFileInput")));input?.click();
+}
+function aiCopyCode(scope,messageId,index){
+  const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)];
+  if(blocks[Number(index)]){const value=blocks[Number(index)][2].replace(/\s+$/,"");if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast("Código copiado."),()=>toast("Não foi possível copiar o código."));else toast("A cópia automática não está disponível.");}
+}
+async function aiApplyCodeBlock(messageId,index){
+  if(!aiGetPermissions("project").editFiles){toast("A permissão para alterar ficheiros não está activa.");return;}
+  if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail){toast("O repositório do projecto ainda não está pronto.");return;}
+  const message=aiCurrentConversation("project").messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)],block=blocks[Number(index)];
+  if(!block)return;const header=String(block[1]||"").trim(),code=String(block[2]||"").replace(/\s+$/,""),repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));if(!repo)return;
+  let target=null;const hinted=header.split(/\s+/).slice(1).join(" ");
+  if(hinted)target=(activeRepositoryDetail.files||[]).find(file=>projectNodePath(editorProject||{},file)===hinted||String(file.name)===hinted);
+  if(!target)target=(activeRepositoryDetail.files||[]).find(file=>String(file.id)===String(activeFileId));
+  if(!target){toast("Abra no editor o ficheiro que pretende actualizar e volte a tentar.");return;}
+  if(!confirm("Substituir todo o conteúdo de \""+target.name+"\" pelo código sugerido? A alteração será guardada no repositório."))return;
+  target.content=code;
+  try{
+    await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName||activeRepositoryBranch,activeRepositoryDetail.files,activeRepositoryDetail.folders);
+    if(repositoryEditorLoaded&&String(activeFileId)===String(target.id)&&editorProject){
+      editorProject.files=repoCopy(activeRepositoryDetail.files);const updated=editorProject.files.find(file=>String(file.id)===String(target.id));
+      if(updated)showFileInEditor(updated);updateLines();renderFileSystem();editorDirty=false;resetEditorHistory();
+    }
+    await repoCreateCommit("Actualização sugerida pela IA");toast("Alteração aplicada ao ficheiro "+target.name+".");
+  }catch(error){toast(error.message||"Não foi possível guardar a alteração.");}
+}
+function aiOpenPermissions(scope){
+  aiLoadAccountState();aiPermissionEditingScope=scope;
+  const project=scope==="project"?projects.find(item=>String(item.id)===String(activeProjectWorkspaceId)):null;
+  $("#aiPermissionsScopeLabel").textContent=scope==="project"?"Projecto · "+(project?.name||"Projecto actual"):"Modo geral";
+  $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
+  const perms=aiGetPermissions(scope);
+  Object.entries({projectList:"aiPermissionProjectList",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
+    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=["runCode","database","deploy"].includes(key);}
+  });
+  $("#aiPermissionsModal").hidden=false;
+}
+function aiSavePermissions(reset){
+  const scope=aiPermissionEditingScope;
+  if(scope==="project"){
+    const id=String(activeProjectWorkspaceId||"");if(reset)delete aiPermissionStore.projects[id];
+    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,database:false,deploy:false,runCode:false};
+  }else{
+    if(reset)aiPermissionStore.global=null;
+    else aiPermissionStore.global={projectList:!!$("#aiPermissionProjectList")?.checked,readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,database:false,deploy:false,runCode:false};
+  }
+  aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
+}
+function aiWireScope(scope){
+  const textarea=$("#"+(scope==="project"?"projectAiComposer":"aiComposer")),send=$("#"+(scope==="project"?"projectAiSendBtn":"aiSendBtn"));
+  textarea?.addEventListener("input",()=>aiUpdateComposer(scope));
+  textarea?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void aiSendMessage(scope);}});
+  send?.addEventListener("click",()=>{void aiSendMessage(scope);});
+  $("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"))?.addEventListener("click",()=>aiOpenAttachMenu(scope));
+  $("#"+(scope==="project"?"projectAiPhotoInput":"globalAiPhotoInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
+  $("#"+(scope==="project"?"projectAiFileInput":"globalAiFileInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
+  $("#"+(scope==="project"?"projectAiHistoryList":"aiHistoryList"))?.addEventListener("click",event=>{const item=event.target.closest("[data-ai-open-chat]");if(item)aiOpenConversation(scope,item.dataset.aiOpenChat);});
+  $("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-attach],[data-project-ai-attach]");if(button)aiHandleAttach(scope,button.dataset.aiAttach||button.dataset.projectAiAttach);});
+  const messages=$("#"+(scope==="project"?"projectAiMessages":"aiMessages"));
+  messages?.addEventListener("click",event=>{
+    const copy=event.target.closest("[data-ai-copy-code]");if(copy){aiCopyCode(scope,copy.dataset.aiMessageId,copy.dataset.aiCopyCode);return;}
+    const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project")void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);
+  });
+  $("#"+(scope==="project"?"projectAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-prompt]");if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}});
+  document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
+}
+aiWireScope("global");aiWireScope("project");
+$("#aiHistorySearch")?.addEventListener("input",()=>aiRenderHistory("global"));
+$("#aiProjectPickerConfirm")?.addEventListener("click",()=>{
+  const chosen=Array.from($("#aiProjectPickerList")?.querySelectorAll('input[type="checkbox"]:checked')||[]).map(input=>String(input.value));
+  const chat=aiCurrentConversation("global");chat.projectIds=[...new Set(chosen)].filter(id=>projects.some(project=>String(project.id)===id));
+  chat.updatedAt=new Date().toISOString();aiSaveState();aiRenderProjectChips();$("#aiProjectPickerModal").hidden=true;
+});
+document.addEventListener("click",event=>{
+  const open=event.target.closest("[data-ai-open-permissions]");if(open){aiOpenPermissions(open.dataset.aiOpenPermissions);return;}
+  if(event.target.closest("[data-ai-close-permissions]")){$("#aiPermissionsModal").hidden=true;return;}
+  if(event.target.closest("[data-ai-save-permissions]")){aiSavePermissions(false);return;}
+  if(event.target.closest("[data-ai-reset-permissions]")){aiSavePermissions(true);return;}
+  if(event.target.closest("[data-ai-close-project-picker]")){$("#aiProjectPickerModal").hidden=true;return;}
+  const remove=event.target.closest("[data-ai-remove-attachment]");if(remove){aiDeletePending(remove.dataset.aiScope,remove.dataset.aiRemoveAttachment);return;}
+  const removeProject=event.target.closest("[data-ai-remove-project]");
+  if(removeProject){const chat=aiCurrentConversation("global");chat.projectIds=(chat.projectIds||[]).filter(id=>String(id)!==String(removeProject.dataset.aiRemoveProject));aiSaveState();aiRenderProjectChips();return;}
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){
+    if($("#aiPermissionsModal")&&!$("#aiPermissionsModal").hidden)$("#aiPermissionsModal").hidden=true;
+    if($("#aiProjectPickerModal")&&!$("#aiProjectPickerModal").hidden)$("#aiProjectPickerModal").hidden=true;
+    if($("#aiAttachMenu"))$("#aiAttachMenu").hidden=true;if($("#projectAiAttachMenu"))$("#projectAiAttachMenu").hidden=true;
+  }
+});
+const aiOriginalShowPage=showPage;
+showPage=function(id){aiOriginalShowPage(id);if(id==="ai")aiOpenScope("global");};
+const aiOriginalSetProjectArea=setProjectArea;
+setProjectArea=function(area,options={}){aiOriginalSetProjectArea(area,options);if(area==="ai"&&projectWorkspaceOpen&&activeProjectWorkspaceId)aiOpenScope("project");};
+
+/* FASE 6 — Detalhes de serviços apenas depois da primeira ligação. */
+const aiOriginalDatabaseRender=projectDatabaseRenderConnections;
+projectDatabaseRenderConnections=function(){aiOriginalDatabaseRender();const panel=$("[data-database-details-panel]");if(panel)panel.hidden=projectDatabaseConnections.length===0;};
+const aiOriginalDeployRender=projectDeployRender;
+projectDeployRender=function(){
+  aiOriginalDeployRender();const connected=projectDeployConnections.length>0;
+  $$("[data-deploy-managed-panel]").forEach(panel=>panel.hidden=!connected);
+  const history=$("[data-deploy-history-panel]");if(history)history.hidden=!connected||projectDeployHistory.length===0;
+};
+
