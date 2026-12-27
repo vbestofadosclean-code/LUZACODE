@@ -295,30 +295,16 @@ console.log(saudar());</pre>
       </div>
     </section>
     <section id="projectAiArea" class="project-module" data-project-module="ai" hidden>
-      <div class="project-ai-heading">
-        <div><span class="eyebrow">ASSISTENTE DESTE PROJECTO</span><h1>LUZACODE AI</h1><p>A conversa está focada no projecto aberto e na sua branch actual.</p></div>
-        <button class="secondary ai-permissions-trigger" type="button" data-ai-open-permissions="project">⚙ Permissões</button>
-      </div>
       <div class="ai-app-shell ai-project-shell" data-ai-scope="project">
-        <aside class="ai-history-panel">
-          <div class="ai-history-top"><strong>Conversas</strong><button type="button" class="ai-new-chat-btn" data-ai-new-chat="project">＋ Nova conversa</button></div>
-          <div id="projectAiHistoryList" class="ai-history-list" aria-label="Conversas deste projecto"></div>
-          <div class="ai-history-foot"><span class="ai-secure-dot"></span> Contexto restrito a este projecto.</div>
-        </aside>
         <section class="ai-chat-panel" aria-label="Conversa com LUZACODE AI sobre este projecto">
           <header class="ai-chat-header">
-            <div class="ai-chat-identity"><span class="ai-chat-avatar">✦</span><div><strong>LUZACODE AI</strong><small id="projectAiContextName"><i></i> A preparar projecto…</small></div></div>
-            <div class="ai-chat-header-actions"><span class="ai-scope-chip" id="projectAiBranchChip">Projecto actual</span><button type="button" class="ai-icon-btn" data-ai-open-permissions="project" aria-label="Configurar permissões" title="Permissões">⚙</button></div>
+            <button type="button" class="ai-menu-toggle" data-ai-toggle-menu="project" aria-label="Abrir menu da IA" aria-expanded="false" aria-controls="projectAiMenuDrawer"><span></span><span></span><span></span></button>
+            <div class="ai-chat-identity"><span class="ai-chat-avatar">✦</span><div><strong>LUZACODE AI</strong><small id="projectAiContextName">Projecto actual</small></div></div>
+            <span class="ai-scope-chip" id="projectAiBranchChip">Projecto actual</span>
           </header>
           <div id="projectAiWelcomePanel" class="ai-welcome-panel">
-            <div class="ai-welcome-orb">✦</div><span class="eyebrow">MODO DE PROJECTO</span>
-            <h2>Vamos trabalhar neste projecto.</h2>
-            <p>A IA pode analisar a estrutura, explicar o código e propor alterações para os ficheiros deste projecto, conforme as permissões que autorizar.</p>
-            <div class="ai-prompt-suggestions">
-              <button type="button" data-ai-prompt="Analisa a estrutura deste projecto e explica como está organizado."><span>⌘</span><strong>Conhecer a estrutura</strong><small>Pastas, ficheiros e tecnologias</small></button>
-              <button type="button" data-ai-prompt="Revê o código deste projecto e identifica problemas e melhorias importantes."><span>◇</span><strong>Rever o código</strong><small>Problemas e oportunidades</small></button>
-              <button type="button" data-ai-prompt="Ajuda-me a implementar a próxima funcionalidade neste projecto, explicando o plano antes de alterar ficheiros."><span>✧</span><strong>Implementar uma funcionalidade</strong><small>Planear e propor alterações</small></button>
-            </div>
+            <div class="ai-welcome-orb">✦</div><h2>Vamos trabalhar neste projecto.</h2>
+            <p>Faça uma pergunta sobre o projecto, peça ajuda com o código ou planeie a próxima funcionalidade.</p>
           </div>
           <div id="projectAiMessages" class="ai-messages" role="log" aria-live="polite" aria-label="Mensagens do projecto" hidden></div>
           <div class="ai-composer-area">
@@ -332,15 +318,23 @@ console.log(saudar());</pre>
                     <button type="button" data-project-ai-attach="file"><span>▤</span><strong>Ficheiros</strong><small>Código e documentos de texto</small></button>
                   </div>
                 </div>
-                <span class="ai-composer-hint">A IA trabalha directamente no projecto aberto.</span>
-                <button type="button" class="ai-icon-btn" data-ai-open-permissions="project" aria-label="Permissões da IA" title="Permissões">⚙</button>
               </div>
-              <textarea id="projectAiComposer" rows="2" maxlength="8000" placeholder="O que pretende fazer neste projecto?" aria-label="Escrever mensagem"></textarea>
+              <textarea id="projectAiComposer" rows="2" maxlength="8000" placeholder="Escreva a sua mensagem sobre este projecto..." aria-label="Escrever mensagem"></textarea>
               <div class="ai-composer-bottom"><small>Enter para enviar · Shift + Enter para nova linha</small><button type="button" id="projectAiSendBtn" class="ai-send-btn" disabled aria-label="Enviar mensagem">↑</button></div>
             </div>
-            <p class="ai-privacy-note">A IA só recebe ficheiros do projecto quando a permissão de leitura está activa. Não recebe tokens nem palavras-passe.</p>
           </div>
         </section>
+        <button type="button" class="ai-menu-backdrop" data-ai-close-menu="project" aria-label="Fechar menu" hidden></button>
+        <aside class="ai-menu-drawer" id="projectAiMenuDrawer" aria-label="Menu da IA deste projecto" hidden>
+          <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="project" aria-label="Fechar menu">×</button></div>
+          <button type="button" class="ai-menu-new-chat" data-ai-new-chat="project"><span>＋</span> Nova conversa</button>
+          <div class="ai-menu-section-label">CONVERSAS</div>
+          <div id="projectAiHistoryList" class="ai-history-list" aria-label="Conversas deste projecto"></div>
+          <div class="ai-menu-drawer-footer">
+            <button type="button" class="ai-menu-permissions" data-ai-open-permissions="project"><span>⚙</span> Permissões da IA</button>
+            <p>A IA mantém o foco apenas neste projecto.</p>
+          </div>
+        </aside>
       </div>
       <input id="projectAiPhotoInput" type="file" accept="image/*" multiple hidden>
       <input id="projectAiFileInput" type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden>
@@ -393,31 +387,15 @@ console.log(saudar());</pre>
 </section>
 
 <section id="ai" class="page">
-  <div class="ai-page-heading">
-    <div><span class="eyebrow">ASSISTENTE DE DESENVOLVIMENTO</span><h1>LUZACODE AI</h1><p>Um espaço de conversa para aprender, planear e desenvolver os seus projectos.</p></div>
-    <button class="secondary ai-permissions-trigger" type="button" data-ai-open-permissions="global">⚙ Permissões da IA</button>
-  </div>
-  <div class="ai-app-shell" data-ai-scope="global">
-    <aside class="ai-history-panel">
-      <div class="ai-history-top"><strong>Conversas</strong><button type="button" class="ai-new-chat-btn" data-ai-new-chat="global">＋ Nova conversa</button></div>
-      <div class="ai-history-search"><span>⌕</span><input type="search" id="aiHistorySearch" placeholder="Pesquisar conversas" aria-label="Pesquisar conversas"></div>
-      <div id="aiHistoryList" class="ai-history-list" aria-label="Conversas anteriores"></div>
-      <div class="ai-history-foot"><span class="ai-secure-dot"></span> As conversas ficam guardadas localmente neste navegador e separadas por conta.</div>
-    </aside>
+  <div class="ai-app-shell ai-global-shell" data-ai-scope="global">
     <section class="ai-chat-panel" aria-label="Conversa com LUZACODE AI">
       <header class="ai-chat-header">
-        <div class="ai-chat-identity"><span class="ai-chat-avatar">✦</span><div><strong>LUZACODE AI</strong><small><i></i> Assistente disponível</small></div></div>
-        <div class="ai-chat-header-actions"><span class="ai-scope-chip">Modo geral · todos os projectos</span><button type="button" class="ai-icon-btn" data-ai-open-permissions="global" aria-label="Configurar permissões" title="Permissões">⚙</button></div>
+        <button type="button" class="ai-menu-toggle" data-ai-toggle-menu="global" aria-label="Abrir menu da IA" aria-expanded="false" aria-controls="aiMenuDrawer"><span></span><span></span><span></span></button>
+        <div class="ai-chat-identity"><span class="ai-chat-avatar">✦</span><div><strong>LUZACODE AI</strong><small>Assistente de desenvolvimento</small></div></div>
       </header>
       <div id="aiWelcomePanel" class="ai-welcome-panel">
-        <div class="ai-welcome-orb">✦</div><span class="eyebrow">O SEU PARCEIRO DE DESENVOLVIMENTO</span>
-        <h2>O que vamos construir hoje?</h2>
-        <p>Converse sobre programação, analise ficheiros, explore os seus projectos ou transforme uma ideia num plano de trabalho.</p>
-        <div class="ai-prompt-suggestions">
-          <button type="button" data-ai-prompt="Analisa os meus projectos e ajuda-me a decidir o que devo melhorar primeiro."><span>⌘</span><strong>Analisar os meus projectos</strong><small>Identificar melhorias e prioridades</small></button>
-          <button type="button" data-ai-prompt="Explica-me este conceito de programação com exemplos simples e práticos."><span>◇</span><strong>Aprender programação</strong><small>Com exemplos passo a passo</small></button>
-          <button type="button" data-ai-prompt="Ajuda-me a planear uma nova funcionalidade, desde a ideia até à implementação."><span>✧</span><strong>Planear uma funcionalidade</strong><small>Da ideia à implementação</small></button>
-        </div>
+        <div class="ai-welcome-orb">✦</div><h2>Em que posso ajudar?</h2>
+        <p>Converse sobre programação, aprendizagem e os seus projectos.</p>
       </div>
       <div id="aiMessages" class="ai-messages" role="log" aria-live="polite" aria-label="Mensagens da conversa" hidden></div>
       <div class="ai-composer-area">
@@ -433,19 +411,29 @@ console.log(saudar());</pre>
                 <button type="button" data-ai-attach="project"><span>▣</span><strong>Projecto</strong><small>Escolher projecto para analisar</small></button>
               </div>
             </div>
-            <span class="ai-composer-hint">A IA geral pode trabalhar com vários projectos.</span>
-            <button type="button" class="ai-icon-btn" data-ai-open-permissions="global" aria-label="Permissões da IA" title="Permissões">⚙</button>
           </div>
           <textarea id="aiComposer" rows="2" maxlength="8000" placeholder="Escreva a sua mensagem para o LUZACODE AI..." aria-label="Escrever mensagem"></textarea>
           <div class="ai-composer-bottom"><small>Enter para enviar · Shift + Enter para nova linha</small><button type="button" id="aiSendBtn" class="ai-send-btn" disabled aria-label="Enviar mensagem">↑</button></div>
         </div>
-        <p class="ai-privacy-note">Não envie palavras-passe, tokens, chaves privadas ou dados confidenciais. A IA não recebe as credenciais dos serviços ligados. A quota gratuita de Workers AI é limitada; o acesso pode parar ao atingir o limite diário.</p>
       </div>
     </section>
+    <button type="button" class="ai-menu-backdrop" data-ai-close-menu="global" aria-label="Fechar menu" hidden></button>
+    <aside class="ai-menu-drawer" id="aiMenuDrawer" aria-label="Menu do LUZACODE AI" hidden>
+      <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="global" aria-label="Fechar menu">×</button></div>
+      <button type="button" class="ai-menu-new-chat" data-ai-new-chat="global"><span>＋</span> Nova conversa</button>
+      <div class="ai-menu-section-label">CONVERSAS</div>
+      <div class="ai-history-search"><span>⌕</span><input type="search" id="aiHistorySearch" placeholder="Pesquisar conversas" aria-label="Pesquisar conversas"></div>
+      <div id="aiHistoryList" class="ai-history-list" aria-label="Conversas anteriores"></div>
+      <div class="ai-menu-drawer-footer">
+        <button type="button" class="ai-menu-permissions" data-ai-open-permissions="global"><span>⚙</span> Permissões da IA</button>
+        <p>As conversas ficam guardadas neste navegador, separadas por conta. Não envie palavras-passe ou tokens.</p>
+      </div>
+    </aside>
   </div>
   <input id="globalAiPhotoInput" type="file" accept="image/*" multiple hidden>
   <input id="globalAiFileInput" type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden>
 </section>
+
 <section id="settings" class="page">
   <div class="page-head">
     <div><span class="eyebrow">CONTA E PREFERÊNCIAS</span><h1>Perfil e definições</h1><p>Consulte a sua conta e personalize a experiência do LUZACODE.</p></div>
