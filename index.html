@@ -220,7 +220,7 @@ console.log(saudar());</pre>
         <article class="provider-card"><div class="provider-card-top"><span class="provider-mark vercel-mark">▲</span><span class="provider-state" data-deploy-provider-state="vercel">Não ligado</span></div><h3>Vercel</h3><p>Deploy directo dos ficheiros para um projecto Vercel existente ou criado pela API.</p><button type="button" class="secondary" data-deploy-provider="vercel">Conectar</button></article>
         <article class="provider-card"><div class="provider-card-top"><span class="provider-mark render-mark">R</span><span class="provider-state" data-deploy-provider-state="render">Não ligado</span></div><h3>Render</h3><p>Conecte um serviço Render já ligado a um repositório Git e dispare uma nova publicação.</p><button type="button" class="secondary" data-deploy-provider="render">Conectar</button></article>
       </div>
-      <section class="deploy-management-panel" aria-labelledby="deployPublishTitle">
+      <section class="deploy-management-panel" data-deploy-managed-panel hidden aria-labelledby="deployPublishTitle">
         <div class="deploy-panel-heading"><div><span class="eyebrow">PUBLICAR</span><h2 id="deployPublishTitle">Publicar este projecto</h2><p>O LUZACODE envia os ficheiros actualmente guardados na branch activa.</p></div></div>
         <div class="deploy-publish-controls">
           <div class="deploy-control-field"><label for="deployTargetProvider">Serviço conectado</label><select id="deployTargetProvider"><option value="">Conecte um serviço primeiro</option></select></div>
@@ -230,11 +230,11 @@ console.log(saudar());</pre>
         <div id="deployProviderNotice" class="deploy-provider-notice" role="status" hidden></div>
         <p class="deploy-build-note"><strong>Nota:</strong> esta fase publica os ficheiros que já existem no projecto. Ainda não executa comandos como <code>npm install</code> ou <code>npm run build</code>. Retire ficheiros <code>.env</code> e chaves privadas antes de publicar.</p>
       </section>
-      <section class="deploy-management-panel" aria-labelledby="deployConnectionsTitle">
+      <section class="deploy-management-panel" data-deploy-managed-panel hidden aria-labelledby="deployConnectionsTitle">
         <div class="deploy-panel-heading"><div><span class="eyebrow">CONTAS LIGADAS</span><h2 id="deployConnectionsTitle">Serviços deste projecto</h2><p>As credenciais ficam cifradas no servidor e não são devolvidas ao navegador.</p></div><button id="refreshDeployConnections" class="secondary" type="button">Actualizar</button></div>
         <div id="deployConnectionsList" class="deploy-connections-list" aria-live="polite"><div class="deploy-empty">Ainda não há serviços conectados.</div></div>
       </section>
-      <section class="deploy-management-panel" aria-labelledby="deployHistoryTitle">
+      <section class="deploy-management-panel" data-deploy-history-panel hidden aria-labelledby="deployHistoryTitle">
         <div class="deploy-panel-heading"><div><span class="eyebrow">ACTIVIDADE</span><h2 id="deployHistoryTitle">Histórico de publicações</h2><p>Os últimos deployments efectuados neste projecto.</p></div></div>
         <div id="deployHistoryList" class="deploy-history-list" aria-live="polite"><div class="deploy-empty">Ainda não existem publicações.</div></div>
       </section>
@@ -259,7 +259,7 @@ console.log(saudar());</pre>
         <article class="provider-card"><div class="provider-card-top"><span class="provider-mark neon-mark">N</span><span class="provider-state" data-database-provider-state="neon">Não ligado</span></div><h3>Neon</h3><p>Base de dados PostgreSQL gerida na nuvem.</p><button type="button" class="secondary" data-database-provider="neon" data-provider-connect="neon" data-provider-type="database">Conectar</button></article>
         <article class="provider-card"><div class="provider-card-top"><span class="provider-mark mongodb-mark">M</span><span class="provider-state" data-database-provider-state="mongodb">Não ligado</span></div><h3>MongoDB</h3><p>Base de dados documental para dados flexíveis.</p><button type="button" class="secondary" data-database-provider="mongodb" data-provider-connect="mongodb" data-provider-type="database">Conectar</button></article>
       </div>
-      <section class="database-connections-panel" aria-labelledby="databaseConnectionsTitle">
+      <section class="database-connections-panel" data-database-details-panel hidden aria-labelledby="databaseConnectionsTitle">
         <div class="database-connections-heading">
           <div><span class="eyebrow">GESTÃO DE LIGAÇÕES</span><h2 id="databaseConnectionsTitle">Ligações deste projecto</h2><p>As credenciais são cifradas no servidor e nunca são devolvidas ao navegador.</p></div>
           <button class="secondary" type="button" id="refreshDatabaseConnections">Actualizar</button>
@@ -295,8 +295,55 @@ console.log(saudar());</pre>
       </div>
     </section>
     <section id="projectAiArea" class="project-module" data-project-module="ai" hidden>
-      <div class="project-module-heading"><span class="eyebrow">ASSISTENTE DE DESENVOLVIMENTO</span><h1>LUZA CODE AI</h1><p>Assistente de programação ligado ao contexto deste projecto.</p></div>
-      <div class="project-ai-card"><div class="ai-orb" aria-hidden="true"><span>✦</span></div><span class="ai-status-label"><i></i> Em preparação</span><h2>Desenvolva com apoio inteligente.</h2><p>Esta área será ligada ao editor e aos ficheiros do projecto na Fase 6. Poderá ajudar a criar código, explicar erros e propor melhorias.</p><div class="ai-capability-list"><div><span>01</span><strong>Compreender a estrutura do projecto</strong></div><div><span>02</span><strong>Criar e editar ficheiros</strong></div><div><span>03</span><strong>Explicar código e resolver erros</strong></div></div></div>
+      <div class="project-ai-heading">
+        <div><span class="eyebrow">ASSISTENTE DESTE PROJECTO</span><h1>LUZACODE AI</h1><p>A conversa está focada no projecto aberto e na sua branch actual.</p></div>
+        <button class="secondary ai-permissions-trigger" type="button" data-ai-open-permissions="project">⚙ Permissões</button>
+      </div>
+      <div class="ai-app-shell ai-project-shell" data-ai-scope="project">
+        <aside class="ai-history-panel">
+          <div class="ai-history-top"><strong>Conversas</strong><button type="button" class="ai-new-chat-btn" data-ai-new-chat="project">＋ Nova conversa</button></div>
+          <div id="projectAiHistoryList" class="ai-history-list" aria-label="Conversas deste projecto"></div>
+          <div class="ai-history-foot"><span class="ai-secure-dot"></span> Contexto restrito a este projecto.</div>
+        </aside>
+        <section class="ai-chat-panel" aria-label="Conversa com LUZACODE AI sobre este projecto">
+          <header class="ai-chat-header">
+            <div class="ai-chat-identity"><span class="ai-chat-avatar">✦</span><div><strong>LUZACODE AI</strong><small id="projectAiContextName"><i></i> A preparar projecto…</small></div></div>
+            <div class="ai-chat-header-actions"><span class="ai-scope-chip" id="projectAiBranchChip">Projecto actual</span><button type="button" class="ai-icon-btn" data-ai-open-permissions="project" aria-label="Configurar permissões" title="Permissões">⚙</button></div>
+          </header>
+          <div id="projectAiWelcomePanel" class="ai-welcome-panel">
+            <div class="ai-welcome-orb">✦</div><span class="eyebrow">MODO DE PROJECTO</span>
+            <h2>Vamos trabalhar neste projecto.</h2>
+            <p>A IA pode analisar a estrutura, explicar o código e propor alterações para os ficheiros deste projecto, conforme as permissões que autorizar.</p>
+            <div class="ai-prompt-suggestions">
+              <button type="button" data-ai-prompt="Analisa a estrutura deste projecto e explica como está organizado."><span>⌘</span><strong>Conhecer a estrutura</strong><small>Pastas, ficheiros e tecnologias</small></button>
+              <button type="button" data-ai-prompt="Revê o código deste projecto e identifica problemas e melhorias importantes."><span>◇</span><strong>Rever o código</strong><small>Problemas e oportunidades</small></button>
+              <button type="button" data-ai-prompt="Ajuda-me a implementar a próxima funcionalidade neste projecto, explicando o plano antes de alterar ficheiros."><span>✧</span><strong>Implementar uma funcionalidade</strong><small>Planear e propor alterações</small></button>
+            </div>
+          </div>
+          <div id="projectAiMessages" class="ai-messages" role="log" aria-live="polite" aria-label="Mensagens do projecto" hidden></div>
+          <div class="ai-composer-area">
+            <div id="projectAiAttachmentTray" class="ai-attachment-tray" aria-live="polite"></div>
+            <div class="ai-composer-card">
+              <div class="ai-composer-toolbar">
+                <div class="ai-attach-wrap">
+                  <button type="button" class="ai-plus-btn" id="projectAiPlusBtn" aria-label="Adicionar anexo" aria-expanded="false" aria-controls="projectAiAttachMenu">＋</button>
+                  <div id="projectAiAttachMenu" class="ai-attach-menu" hidden>
+                    <button type="button" data-project-ai-attach="photo"><span>▧</span><strong>Fotos</strong><small>Adicionar imagens</small></button>
+                    <button type="button" data-project-ai-attach="file"><span>▤</span><strong>Ficheiros</strong><small>Código e documentos de texto</small></button>
+                  </div>
+                </div>
+                <span class="ai-composer-hint">A IA trabalha directamente no projecto aberto.</span>
+                <button type="button" class="ai-icon-btn" data-ai-open-permissions="project" aria-label="Permissões da IA" title="Permissões">⚙</button>
+              </div>
+              <textarea id="projectAiComposer" rows="2" maxlength="8000" placeholder="O que pretende fazer neste projecto?" aria-label="Escrever mensagem"></textarea>
+              <div class="ai-composer-bottom"><small>Enter para enviar · Shift + Enter para nova linha</small><button type="button" id="projectAiSendBtn" class="ai-send-btn" disabled aria-label="Enviar mensagem">↑</button></div>
+            </div>
+            <p class="ai-privacy-note">A IA só recebe ficheiros do projecto quando a permissão de leitura está activa. Não recebe tokens nem palavras-passe.</p>
+          </div>
+        </section>
+      </div>
+      <input id="projectAiPhotoInput" type="file" accept="image/*" multiple hidden>
+      <input id="projectAiFileInput" type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden>
     </section>
     <section id="projectSettingsArea" class="project-module" data-project-module="settings" hidden>
       <div class="project-module-heading"><span class="eyebrow">CONFIGURAÇÃO</span><h1>Definições do projecto</h1><p>Personalize as informações e as preferências deste projecto.</p></div>
@@ -346,22 +393,59 @@ console.log(saudar());</pre>
 </section>
 
 <section id="ai" class="page">
-  <div class="page-head">
-    <div><span class="eyebrow">ASSISTENTE DE DESENVOLVIMENTO</span><h1>LUZA CODE AI</h1><p>Um espaço preparado para ajudar a desenvolver os seus projetos.</p></div>
+  <div class="ai-page-heading">
+    <div><span class="eyebrow">ASSISTENTE DE DESENVOLVIMENTO</span><h1>LUZACODE AI</h1><p>Um espaço de conversa para aprender, planear e desenvolver os seus projectos.</p></div>
+    <button class="secondary ai-permissions-trigger" type="button" data-ai-open-permissions="global">⚙ Permissões da IA</button>
   </div>
-  <div class="ai-workspace">
-    <section class="ai-intro-card">
-      <div class="ai-orb" aria-hidden="true"><span>✦</span></div>
-      <span class="ai-status-label"><i></i> Área em preparação</span>
-      <h2>Desenvolva com apoio inteligente.</h2>
-      <p>O LUZA CODE AI será integrado na fase 6. Quando estiver disponível, poderá ajudar a criar ficheiros, compreender código, identificar erros e trabalhar com os recursos do projeto.</p>
-      <div class="ai-capability-list">
-        <div><span>01</span><strong>Criar e editar ficheiros</strong></div>
-        <div><span>02</span><strong>Explicar código e erros</strong></div>
-        <div><span>03</span><strong>Apoiar bases de dados e deploy</strong></div>
+  <div class="ai-app-shell" data-ai-scope="global">
+    <aside class="ai-history-panel">
+      <div class="ai-history-top"><strong>Conversas</strong><button type="button" class="ai-new-chat-btn" data-ai-new-chat="global">＋ Nova conversa</button></div>
+      <div class="ai-history-search"><span>⌕</span><input type="search" id="aiHistorySearch" placeholder="Pesquisar conversas" aria-label="Pesquisar conversas"></div>
+      <div id="aiHistoryList" class="ai-history-list" aria-label="Conversas anteriores"></div>
+      <div class="ai-history-foot"><span class="ai-secure-dot"></span> As suas conversas ficam separadas por conta.</div>
+    </aside>
+    <section class="ai-chat-panel" aria-label="Conversa com LUZACODE AI">
+      <header class="ai-chat-header">
+        <div class="ai-chat-identity"><span class="ai-chat-avatar">✦</span><div><strong>LUZACODE AI</strong><small><i></i> Assistente disponível</small></div></div>
+        <div class="ai-chat-header-actions"><span class="ai-scope-chip">Modo geral · todos os projectos</span><button type="button" class="ai-icon-btn" data-ai-open-permissions="global" aria-label="Configurar permissões" title="Permissões">⚙</button></div>
+      </header>
+      <div id="aiWelcomePanel" class="ai-welcome-panel">
+        <div class="ai-welcome-orb">✦</div><span class="eyebrow">O SEU PARCEIRO DE DESENVOLVIMENTO</span>
+        <h2>O que vamos construir hoje?</h2>
+        <p>Converse sobre programação, analise ficheiros, explore os seus projectos ou transforme uma ideia num plano de trabalho.</p>
+        <div class="ai-prompt-suggestions">
+          <button type="button" data-ai-prompt="Analisa os meus projectos e ajuda-me a decidir o que devo melhorar primeiro."><span>⌘</span><strong>Analisar os meus projectos</strong><small>Identificar melhorias e prioridades</small></button>
+          <button type="button" data-ai-prompt="Explica-me este conceito de programação com exemplos simples e práticos."><span>◇</span><strong>Aprender programação</strong><small>Com exemplos passo a passo</small></button>
+          <button type="button" data-ai-prompt="Ajuda-me a planear uma nova funcionalidade, desde a ideia até à implementação."><span>✧</span><strong>Planear uma funcionalidade</strong><small>Da ideia à implementação</small></button>
+        </div>
       </div>
-      <button class="secondary" type="button" data-go="projects">Ver os meus projetos</button>
+      <div id="aiMessages" class="ai-messages" role="log" aria-live="polite" aria-label="Mensagens da conversa" hidden></div>
+      <div class="ai-composer-area">
+        <div id="aiAttachedProjects" class="ai-attached-projects" hidden></div>
+        <div id="aiAttachmentTray" class="ai-attachment-tray" aria-live="polite"></div>
+        <div class="ai-composer-card">
+          <div class="ai-composer-toolbar">
+            <div class="ai-attach-wrap">
+              <button type="button" class="ai-plus-btn" id="aiPlusBtn" aria-label="Adicionar anexo" aria-expanded="false" aria-controls="aiAttachMenu">＋</button>
+              <div id="aiAttachMenu" class="ai-attach-menu" hidden>
+                <button type="button" data-ai-attach="photo"><span>▧</span><strong>Fotos</strong><small>Adicionar imagens</small></button>
+                <button type="button" data-ai-attach="file"><span>▤</span><strong>Ficheiros</strong><small>Código e documentos de texto</small></button>
+                <button type="button" data-ai-attach="project"><span>▣</span><strong>Projecto</strong><small>Escolher projecto para analisar</small></button>
+              </div>
+            </div>
+            <span class="ai-composer-hint">A IA geral pode trabalhar com vários projectos.</span>
+            <button type="button" class="ai-icon-btn" data-ai-open-permissions="global" aria-label="Permissões da IA" title="Permissões">⚙</button>
+          </div>
+          <textarea id="aiComposer" rows="2" maxlength="8000" placeholder="Escreva a sua mensagem para o LUZACODE AI..." aria-label="Escrever mensagem"></textarea>
+          <div class="ai-composer-bottom"><small>Enter para enviar · Shift + Enter para nova linha</small><button type="button" id="aiSendBtn" class="ai-send-btn" disabled aria-label="Enviar mensagem">↑</button></div>
+        </div>
+        <p class="ai-privacy-note">Não envie palavras-passe, tokens, chaves privadas ou dados confidenciais. A IA não recebe as credenciais dos serviços ligados.</p>
+      </div>
     </section>
+  </div>
+  <input id="globalAiPhotoInput" type="file" accept="image/*" multiple hidden>
+  <input id="globalAiFileInput" type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden>
+</section>
     <aside class="ai-preview-card">
       <span class="eyebrow">PRÓXIMA EVOLUÇÃO</span>
       <div class="ai-message ai-message-system"><span class="ai-message-avatar">✦</span><p>O assistente ficará ligado ao contexto do projeto, para que as sugestões sejam relevantes para os ficheiros em que está a trabalhar.</p></div>
@@ -422,7 +506,37 @@ console.log(saudar());</pre>
   <button class="nav-item" data-page="ai" type="button" aria-label="LUZA CODE AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9.8 20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2z"/><path d="m19 3 .7 2.3L22 6l-2.3.7L19 9l-.7-2.3L16 6l2.3-.7z"/></svg><span>LUZA CODE AI</span></button>
 </nav>
 <div id="toast" class="toast"></div>
-</main>
+
+<div id="aiPermissionsModal" class="ai-permissions-modal" hidden>
+  <button type="button" class="ai-modal-backdrop" data-ai-close-permissions aria-label="Fechar permissões"></button>
+  <section class="ai-permissions-card" role="dialog" aria-modal="true" aria-labelledby="aiPermissionsTitle">
+    <header><div><span class="eyebrow">CONTROLO DE ACESSO</span><h2 id="aiPermissionsTitle">Permissões da IA</h2><p>Escolha o que o LUZACODE AI pode consultar ou propor. As alterações são guardadas nesta conta.</p></div><button type="button" class="provider-modal-close" data-ai-close-permissions aria-label="Fechar">×</button></header>
+    <div class="ai-permission-scope"><strong id="aiPermissionsScopeLabel">Modo geral</strong><small id="aiPermissionsScopeDescription">Estas permissões aplicam-se à IA principal.</small></div>
+    <div class="ai-permission-groups">
+      <section><h3>Leitura e contexto</h3>
+        <label class="ai-permission-row"><span><strong>Consultar a lista dos meus projectos</strong><small>Permite à IA geral conhecer nomes e descrições dos seus projectos.</small></span><input type="checkbox" id="aiPermissionProjectList" data-ai-permission="projectList"></label>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Envia à IA o conteúdo dos ficheiros dos projectos seleccionados.</small></span><input type="checkbox" id="aiPermissionReadFiles" data-ai-permission="readFiles"></label>
+        <label class="ai-permission-row"><span><strong>Usar anexos de fotos e ficheiros</strong><small>Permite analisar imagens e ler os documentos de texto anexados.</small></span><input type="checkbox" id="aiPermissionAttachments" data-ai-permission="attachments"></label>
+      </section>
+      <section><h3>Acções no projecto</h3>
+        <label class="ai-permission-row"><span><strong>Propor alterações nos ficheiros</strong><small>Mostra a opção de aplicar código sugerido, sempre após confirmação.</small></span><input type="checkbox" id="aiPermissionEditFiles" data-ai-permission="editFiles"></label>
+        <label class="ai-permission-row"><span><strong>Executar código no ambiente de pré-visualização</strong><small>Permissão reservada; a execução automática ainda não está activa nesta fase.</small></span><input type="checkbox" id="aiPermissionRunCode" data-ai-permission="runCode" disabled></label>
+        <label class="ai-permission-row"><span><strong>Consultar metadados das ligações de base de dados</strong><small>Permite usar nomes e estado das ligações, nunca credenciais ou segredos.</small></span><input type="checkbox" id="aiPermissionDatabase" data-ai-permission="database" disabled></label>
+        <label class="ai-permission-row"><span><strong>Solicitar publicações (Deploy)</strong><small>Preparação para pedir a sua confirmação antes de publicar.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy" disabled></label>
+      </section>
+    </div>
+    <div class="ai-permissions-safety"><strong>Protecção de dados</strong><p>Palavras-passe, tokens, chaves privadas e credenciais guardadas nos serviços ligados nunca são disponibilizados à IA. As alterações aos ficheiros não são aplicadas sem a sua confirmação.</p></div>
+    <footer><button type="button" class="secondary" data-ai-reset-permissions>Restaurar padrões</button><button type="button" class="primary" data-ai-save-permissions>Guardar permissões</button></footer>
+  </section>
+</div>
+<div id="aiProjectPickerModal" class="ai-permissions-modal" hidden>
+  <button type="button" class="ai-modal-backdrop" data-ai-close-project-picker aria-label="Fechar selecção"></button>
+  <section class="ai-permissions-card ai-project-picker-card" role="dialog" aria-modal="true" aria-labelledby="aiProjectPickerTitle">
+    <header><div><span class="eyebrow">CONTEXTO ADICIONAL</span><h2 id="aiProjectPickerTitle">Adicionar projecto</h2><p>Escolha os projectos que pretende incluir nesta conversa.</p></div><button type="button" class="provider-modal-close" data-ai-close-project-picker aria-label="Fechar">×</button></header>
+    <div id="aiProjectPickerList" class="ai-project-picker-list"></div>
+    <footer><button type="button" class="secondary" data-ai-close-project-picker>Cancelar</button><button type="button" class="primary" id="aiProjectPickerConfirm">Adicionar seleccionados</button></footer>
+  </section>
+</div></main>
 </div>
 <script src="app.js"></script>
 </body>
