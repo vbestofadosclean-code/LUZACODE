@@ -5298,3 +5298,889 @@ $("#landscapePreference")?.addEventListener("change",async event=>{
 });
 window.addEventListener("orientationchange",()=>updateLandscapeHint(landscapePreferenceEnabled));
 window.matchMedia?.("(orientation: landscape)").addEventListener?.("change",()=>updateLandscapeHint(landscapePreferenceEnabled));
+
+
+/* =========================================================
+   FASE 3 — Repositórios próprios do LUZACODE
+   Repositórios privados por conta, working tree por branch,
+   commits imutáveis, histórico restaurável e cache local.
+   ========================================================= */
+let luzacodeRepositories=[];
+let activeRepositoryId=null;
+let activeRepositoryBranch="main";
+let activeRepositoryDetail=null;
+let repositoryActiveTab="files";
+let repositoryWorkspaceView="projects";
+let repositoryLoadToken=0;
+
+function repoAccountId(){return activeAccountId();}
+function repoSlug(value){
+  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase().trim().replace(/[^a-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60);
+}
+function repoBranchId(value){return repoSlug(value).replace(/\./g,"-")||"main";}
+function repoCacheBase(repoId,branchName){
+  return "luzacode_repository_data_"+String(repoId)+"_"+repoBranchId(branchName||"main");
+}
+function repoCopy(value){return JSON.parse(JSON.stringify(value));}
+function repoNormalizeMeta(value){
+  const now=new Date().toISOString();
+  return {
+    id:String(value?.id||createNodeId("repo")),
+    name:String(value?.name||"Novo repositório"),
+    slug:repoSlug(value?.slug||value?.name||"novo-repositorio"),
+    description:String(value?.description||""),
+    visibility:"private",
+    defaultBranch:String(value?.defaultBranch||"main"),
+    currentBranch:String(value?.currentBranch||value?.defaultBranch||"main"),
+    branches:Array.isArray(value?.branches)?value.branches.map(b=>({
+      id:String(b.id||repoBranchId(b.name)),name:String(b.name||"main"),
+      headCommitId:String(b.headCommitId||""),createdAt:String(b.createdAt||now),updatedAt:String(b.updatedAt||now)
+    })):[{id:"main",name:"main",headCommitId:"",createdAt:now,updatedAt:now}],
+    favorite:!!value?.favorite,
+    archived:!!value?.archived,
+    fileCount:Math.max(0,Number(value?.fileCount)||0),
+    commitCount:Math.max(0,Number(value?.commitCount)||0),
+    updatedAt:String(value?.updatedAt||now),
+    createdAt:String(value?.createdAt||now),
+    lastCommitMessage:String(value?.lastCommitMessage||""),
+    syncState:String(value?.syncState||"local")
+  };
+}
+function repoIndexLocal(){
+  writeAccountJSON("luzacode_repositories_v1",luzacodeRepositories);
+}
+function repoSaveDetailLocal(repoId,branchName,detail){
+  if(!repoId||!detail)return;
+  const safe={
+    files:(detail.files||[]).map(file=>({...file,content:String(file.content??"")})),
+    folders:(detail.folders||[]).map(folder=>({...folder})),
+    branchName:String(branchName||"main"),
+    savedAt:new Date().toISOString()
+  };
+  writeAccountJSON(repoCacheBase(repoId,branchName),safe);
+}
+function repoReadDetailLocal(repoId,branchName){
+  const data=readAccountJSON(repoCacheBase(repoId,branchName),repoAccountId(),null);
+  if(!data||typeof data!=="object")return null;
+  return {
+    files:Array.isArray(data.files)?data.files.map(file=>({...file,content:String(file.content??"")})):[],
+    folders:Array.isArray(data.folders)?data.folders.map(folder=>({...folder})):[],
+    branchName:String(branchName||"main")
+  };
+}
+function repoPending(repoId,pending=true,uid=currentUser?.uid){
+  if(uid)updateProjectIdList("luzacode_pending_repositories",repoId,pending,uid);
+}
+function repoIsPending(repoId,uid=currentUser?.uid){
+  return uid&&readProjectIdList("luzacode_pending_repositories",uid).includes(String(repoId));
+}
+function repoFirestoreRef(uid,repoId){
+  if(!uid||!firestoreDb)throw new Error("A conta não está ligada ao Firestore.");
+  return userCollection("repositories",uid).doc(String(repoId));
+}
+function repoMetaPayload(repo){
+  return {
+    name:repo.name,slug:repo.slug,description:repo.description,visibility:"private",
+    default_branch:repo.defaultBranch,current_branch:repo.currentBranch,
+    branches:repo.branches||[],favorite:!!repo.favorite,archived:!!repo.archived,
+    file_count:Number(repo.fileCount)||0,commit_count:Number(repo.commitCount)||0,
+    last_commit_message:repo.lastCommitMessage||"",
+    created_at:repo.createdAt,updated_at:repo.updatedAt
+  };
+}
+function repoFromCloud(doc){
+  const data=doc.data()||{};
+  return repoNormalizeMeta({
+    id:doc.id,name:data.name,slug:data.slug,description:data.description,
+    visibility:"private",defaultBranch:data.default_branch,currentBranch:data.current_branch,
+    branches:Array.isArray(data.branches)?data.branches:[],
+    favorite:data.favorite,archived:data.archived,fileCount:data.file_count,
+    commitCount:data.commit_count,updatedAt:data.updated_at,createdAt:data.created_at,
+    lastCommitMessage:data.last_commit_message,syncState:"synced"
+  });
+}
+async function repoWriteSnapshotCollection(collectionRef,items){
+  const existing=await collectionRef.get();
+  const desired=new Map((items||[]).map(item=>[String(item.id),item]));
+  const operations=[];
+  existing.forEach(doc=>{if(!desired.has(String(doc.id)))operations.push({type:"delete",ref:collectionRef.doc(doc.id)});});
+  for(const [id,item] of desired)operations.push({type:"set",ref:collectionRef.doc(id),data:item});
+  for(let i=0;i<operations.length;i+=400){
+    const batch=firestoreDb.batch();
+    operations.slice(i,i+400).forEach(op=>{
+      if(op.type==="delete")batch.delete(op.ref);
+      else batch.set(op.ref,op.data,{merge:true});
+    });
+    await batch.commit();
+  }
+}
+function repoValidateCloudSize(items,label){
+  for(const item of items||[]){
+    const bytes=new TextEncoder().encode(JSON.stringify(item)).byteLength;
+    if(bytes>850*1024)throw new Error("O ficheiro/pasta “"+(item.name||item.id)+"” é demasiado grande para um único documento Firestore. A cópia local foi preservada; o armazenamento de ficheiros grandes será tratado na fase de armazenamento.");
+  }
+}
+async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
+  if(!uid||!firestoreDb)return false;
+  const repoRef=repoFirestoreRef(uid,repo.id);
+  const branchId=repoBranchId(branchName);
+  const branchRef=repoRef.collection("branches").doc(branchId);
+  const branch=repo.branches.find(item=>item.id===branchId)||{
+    id:branchId,name:branchName,headCommitId:"",createdAt:repo.createdAt,updatedAt:repo.updatedAt
+  };
+  const files=(detail.files||[]).map(file=>({
+    id:String(file.id),name:String(file.name),parentId:file.parentId||null,
+    content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||"",
+    size:Number(file.size)||0,order:Number(file.order)||0,updatedAt:new Date().toISOString()
+  }));
+  const folders=(detail.folders||[]).map(folder=>({
+    id:String(folder.id),name:String(folder.name),parentId:folder.parentId||null,
+    order:Number(folder.order)||0
+  }));
+  repoValidateCloudSize(files,"ficheiros");
+  repoValidateCloudSize(folders,"pastas");
+  repoPending(repo.id,true,uid);
+  await repoRef.set(repoMetaPayload(repo),{merge:true});
+  await branchRef.set({
+    id:branchId,name:branchName,head_commit_id:branch.headCommitId||"",
+    created_at:branch.createdAt||repo.createdAt,updated_at:new Date().toISOString()
+  },{merge:true});
+  await Promise.all([
+    repoWriteSnapshotCollection(branchRef.collection("files"),files),
+    repoWriteSnapshotCollection(branchRef.collection("folders"),folders)
+  ]);
+  repo.fileCount=files.length;
+  repo.updatedAt=new Date().toISOString();
+  await repoRef.set(repoMetaPayload(repo),{merge:true});
+  repoPending(repo.id,false,uid);
+  repo.syncState="synced";
+  return true;
+}
+async function repoLoadIndexFromCloud(uid=currentUser?.uid){
+  if(!uid||!firestoreDb)return false;
+  const cached=luzacodeRepositories.map(repoNormalizeMeta);
+  try{
+    const snap=await userCollection("repositories",uid).get();
+    if(currentUser?.uid!==uid)return false;
+    const cloud=new Map();
+    snap.forEach(doc=>cloud.set(String(doc.id),repoFromCloud(doc)));
+    const pending=new Set(readProjectIdList("luzacode_pending_repositories",uid));
+    for(const local of cached){
+      const id=String(local.id),remote=cloud.get(id);
+      if(pending.has(id)||!remote){cloud.set(id,local);continue;}
+      if(Date.parse(local.updatedAt||"")>Date.parse(remote.updatedAt||""))cloud.set(id,local);
+    }
+    luzacodeRepositories=[...cloud.values()].sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
+    repoIndexLocal();
+    renderRepositoryList();
+    return true;
+  }catch(error){
+    console.warn("A lista de repositórios não pôde ser sincronizada:",error);
+    const status=$("#repositorySyncStatus");
+    if(status)status.textContent="Cópia local disponível";
+    return false;
+  }
+}
+async function repoLoadDetail(repoId,branchName){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
+  if(!repo)return null;
+  const branch=branchName||repo.currentBranch||repo.defaultBranch||"main";
+  let detail=repoReadDetailLocal(repoId,branch)||{files:[],folders:[],branchName:branch};
+  const uid=currentUser?.uid;
+  if(uid&&firestoreDb&&!repoIsPending(repoId,uid)){
+    try{
+      const repoRef=repoFirestoreRef(uid,repoId);
+      const [branchSnap,branchesSnap,commitsSnap]=await Promise.all([
+        repoRef.collection("branches").doc(repoBranchId(branch)).get(),
+        repoRef.collection("branches").get(),
+        repoRef.collection("commits").orderBy("created_at","desc").limit(40).get()
+      ]);
+      if(branchSnap.exists){
+        const branchRef=repoRef.collection("branches").doc(repoBranchId(branch));
+        const [filesSnap,foldersSnap]=await Promise.all([
+          branchRef.collection("files").get(),branchRef.collection("folders").get()
+        ]);
+        const files=[],folders=[];
+        filesSnap.forEach(doc=>files.push({...doc.data(),id:doc.id}));
+        foldersSnap.forEach(doc=>folders.push({...doc.data(),id:doc.id}));
+        detail={files,folders,branchName:branch};
+      }
+      const branches=[];
+      branchesSnap.forEach(doc=>{
+        const value=doc.data()||{};
+        branches.push({id:doc.id,name:value.name||doc.id,headCommitId:value.head_commit_id||"",createdAt:value.created_at||repo.createdAt,updatedAt:value.updated_at||repo.updatedAt});
+      });
+      if(branches.length)repo.branches=branches;
+      const commits=[];
+      commitsSnap.forEach(doc=>{
+        const value=doc.data()||{};
+        commits.push({id:doc.id,message:value.message||"Commit",branch:value.branch||"main",parentCommitId:value.parent_commit_id||"",createdAt:value.created_at||repo.updatedAt,fileCount:Number(value.file_count)||0,author:value.author||"Conta LUZACODE"});
+      });
+      repo.commitCount=Math.max(repo.commitCount,commits.length);
+      repo.updatedAt=repo.updatedAt||new Date().toISOString();
+      if(!branchSnap.exists&&detail.files.length===0&&detail.folders.length===0){
+        const known=repo.branches.find(item=>item.name===branch);
+        if(known)throw new Error("A branch ainda não foi sincronizada na nuvem.");
+      }
+      repo.syncState="synced";
+      repoSaveDetailLocal(repoId,branch,detail);
+      repo.commitList=commits;
+      repoIndexLocal();
+      activeRepositoryDetail={...detail,branches:repo.branches,commits};
+      return activeRepositoryDetail;
+    }catch(error){
+      console.warn("A versão em nuvem do repositório não pôde ser carregada; será usada a cópia local.",error);
+    }
+  }
+  const cachedBranches=repo.branches||[{id:"main",name:"main",headCommitId:""}];
+  const cachedCommits=repo.commitList||[];
+  activeRepositoryDetail={...detail,branches:cachedBranches,commits:cachedCommits};
+  return activeRepositoryDetail;
+}
+function repoPath(detail,node){
+  const names=[node.name];let parent=node.parentId||null;const seen=new Set();
+  while(parent&&!seen.has(String(parent))){
+    seen.add(String(parent));
+    const folder=(detail.folders||[]).find(item=>String(item.id)===String(parent));
+    if(!folder)break;
+    names.unshift(folder.name);parent=folder.parentId||null;
+  }
+  return names.join("/");
+}
+function repoFileIcon(name){
+  const ext=getFileExtension(name);
+  const icons={html:"◇",css:"#",js:"JS",mjs:"JS",ts:"TS",tsx:"TS",jsx:"JS",json:"{}",py:"PY",md:"M",svg:"◇",png:"▧",jpg:"▧",jpeg:"▧",webp:"▧"};
+  return icons[ext]||"·";
+}
+function repoFormatDate(value){
+  const date=new Date(value||"");
+  if(!Number.isFinite(date.getTime()))return "Agora";
+  return date.toLocaleString("pt-PT",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+function repoSetSyncStatus(text,state){
+  const element=$("#repositorySyncStatus");
+  if(!element)return;
+  element.textContent=text;
+  element.dataset.state=state||"";
+}
+function repoFilteredList(){
+  const query=String($("#repositorySearch")?.value||"").trim().toLocaleLowerCase("pt");
+  const filter=$("#repositoryFilter")?.value||"active";
+  return luzacodeRepositories.filter(repo=>{
+    const text=(repo.name+" "+repo.slug+" "+repo.description).toLocaleLowerCase("pt");
+    if(query&&!text.includes(query))return false;
+    if(filter==="active"&&repo.archived)return false;
+    if(filter==="archived"&&!repo.archived)return false;
+    if(filter==="starred"&&!repo.favorite)return false;
+    return true;
+  }).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
+}
+function renderRepositoryList(){
+  const list=$("#repositoryList");
+  const visible=repoFilteredList();
+  if($("#repositoryCount"))$("#repositoryCount").textContent=String(visible.length);
+  if($("#repositoriesTabCount"))$("#repositoriesTabCount").textContent=String(luzacodeRepositories.filter(r=>!r.archived).length);
+  if(!list)return;
+  if(!visible.length){
+    const hasAny=luzacodeRepositories.length>0;
+    list.innerHTML='<div class="repository-list-empty"><strong>'+(hasAny?"Nenhum resultado.":"Ainda não há repositórios.")+'</strong><span>'+(hasAny?"Altere a pesquisa ou o filtro.":"Crie um repositório privado para começar.")+'</span></div>';
+    return;
+  }
+  list.innerHTML=visible.map(repo=>{
+    const active=String(repo.id)===String(activeRepositoryId);
+    const status=repo.syncState==="synced"?"Sincronizado":"Cópia local";
+    return '<button class="repository-list-item '+(active?"active":"")+'" type="button" data-repository-id="'+escapeHtml(repo.id)+'" aria-current="'+(active?"true":"false")+'">'+
+      '<span class="repository-avatar">⌘</span><span class="repository-list-copy"><strong>'+escapeHtml(repo.name)+'</strong><small>'+escapeHtml(repo.slug)+'</small><span class="repository-list-meta"><span>⑂ '+(repo.branches?.length||1)+'</span><span>◷ '+(repo.commitCount||0)+'</span><span>'+status+'</span></span></span>'+
+      '<span class="repository-list-star" aria-hidden="true">'+(repo.favorite?"★":"☆")+'</span></button>';
+  }).join("");
+}
+function repoRenderFiles(detail){
+  const folders=(detail.folders||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
+  const files=(detail.files||[]).slice().sort((a,b)=>repoPath(detail,a).localeCompare(repoPath(detail,b),"pt"));
+  const folderRows=folders.map(folder=>'<div class="repository-file-row folder"><span class="repository-file-icon">▰</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,folder))+'</span><span class="repository-file-kind">Pasta</span><span class="repository-file-actions"><button type="button" data-repo-file-action="rename-folder" data-folder-id="'+escapeHtml(folder.id)+'" aria-label="Renomear pasta">✎</button></span></div>').join("");
+  const fileRows=files.map(file=>{
+    const size=file.binary?Math.max(1,Math.round(String(file.content||"").length*.75/1024)):Math.max(1,Math.round(new Blob([String(file.content||"")]).size/1024));
+    return '<div class="repository-file-row"><span class="repository-file-icon">'+escapeHtml(repoFileIcon(file.name))+'</span><span class="repository-file-path">'+escapeHtml(repoPath(detail,file))+'</span><span class="repository-file-size">'+size+' KB</span><span class="repository-file-actions"><button type="button" data-repo-file-action="open" data-file-id="'+escapeHtml(file.id)+'" aria-label="Abrir ficheiro">↗</button><button type="button" data-repo-file-action="rename" data-file-id="'+escapeHtml(file.id)+'" aria-label="Renomear ficheiro">✎</button><button type="button" data-repo-file-action="delete" data-file-id="'+escapeHtml(file.id)+'" aria-label="Apagar ficheiro">×</button></span></div>';
+  }).join("");
+  return '<div class="repository-files-toolbar"><div><strong>Ficheiros</strong><small>'+(files.length)+' ficheiro(s) · '+folders.length+' pasta(s)</small></div><div><button class="secondary" type="button" data-repo-action="new-folder">＋ Pasta</button><button class="secondary" type="button" data-repo-action="new-file">＋ Ficheiro</button></div></div>'+
+    '<div class="repository-file-table"><div class="repository-file-table-head"><span>Nome</span><span>Tamanho / Tipo</span><span>Acções</span></div>'+
+    (folderRows+fileRows||'<div class="repository-list-empty"><strong>Este branch ainda não tem ficheiros.</strong><span>Adicione um ficheiro ou abra o editor para começar.</span></div>')+'</div>';
+}
+function renderRepositoryHistory(repo,detail){
+  const commits=(detail.commits||[]).slice().sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+  return '<div class="repository-history-head"><div><strong>Histórico de commits</strong><small>As versões guardadas não são alteradas quando cria um novo commit.</small></div></div>'+
+    (commits.length?'<div class="repository-commit-list">'+commits.map(commit=>
+      '<article class="repository-commit"><span class="repository-commit-dot"></span><div class="repository-commit-main"><strong>'+escapeHtml(commit.message)+'</strong><p><span>'+escapeHtml(commit.branch||"main")+'</span> · '+repoFormatDate(commit.createdAt)+' · '+(commit.fileCount||0)+' ficheiros</p><code>'+escapeHtml(String(commit.id).slice(-9))+'</code></div><button class="secondary" type="button" data-repo-action="restore-commit" data-commit-id="'+escapeHtml(commit.id)+'">Restaurar</button></article>'
+    ).join("")+'</div>':'<div class="repository-list-empty"><strong>Sem commits ainda.</strong><span>Guarde uma versão com uma mensagem para começar o histórico.</span></div>');
+}
+function renderRepositorySettings(repo){
+  return '<form id="repositorySettingsForm" class="repository-settings-form"><div class="repository-settings-heading"><strong>Definições do repositório</strong><small>Altere o nome e a descrição. O identificador do repositório mantém-se.</small></div>'+
+    '<label for="repositoryEditName">Nome</label><input id="repositoryEditName" maxlength="60" required value="'+escapeHtml(repo.name)+'">'+
+    '<label for="repositoryEditDescription">Descrição</label><textarea id="repositoryEditDescription" rows="3" maxlength="240">'+escapeHtml(repo.description||"")+'</textarea>'+
+    '<div class="repository-visibility-note"><span>▣</span><span><strong>Repositório privado</strong><small>O acesso público e a colaboração serão activados apenas depois de configurar e auditar as regras de segurança.</small></span></div>'+
+    '<div class="repository-settings-actions"><button class="primary" type="submit">Guardar definições</button><button class="secondary" type="button" data-repo-action="archive">'+(repo.archived?"Desarquivar":"Arquivar repositório")+'</button></div></form>';
+}
+function renderRepositoryDetail(){
+  const target=$("#repositoryDetail"),layout=$("#repositoryLayout");
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!target)return;
+  if(!repo||!activeRepositoryDetail){
+    if(layout)layout.classList.remove("has-active-repo");
+    target.innerHTML='<div class="repository-empty-state"><div class="repository-empty-icon">⌘</div><h3>O seu espaço de repositórios</h3><p>Seleccione um repositório ou crie um novo para organizar o código, as branches e o histórico de versões.</p><button class="primary" type="button" data-create-repository>＋ Criar repositório</button></div>';
+    return;
+  }
+  if(layout)layout.classList.add("has-active-repo");
+  const detail=activeRepositoryDetail;
+  const branchOptions=(detail.branches||repo.branches||[]).map(branch=>
+    '<option value="'+escapeHtml(branch.name)+'" '+(branch.name===detail.branchName?"selected":"")+'>'+escapeHtml(branch.name)+'</option>'
+  ).join("");
+  const tabButton=(id,label,icon)=>'<button class="repository-detail-tab '+(repositoryActiveTab===id?"active":"")+'" data-repository-detail-tab="'+id+'" type="button" aria-pressed="'+(repositoryActiveTab===id?"true":"false")+'"><span>'+icon+'</span>'+label+'</button>';
+  let content="";
+  if(repositoryActiveTab==="files")content=repoRenderFiles(detail);
+  else if(repositoryActiveTab==="history")content=renderRepositoryHistory(repo,detail);
+  else content=renderRepositorySettings(repo);
+  const currentBranch=(repo.branches||[]).find(item=>item.name===detail.branchName);
+  const headId=currentBranch?.headCommitId||"";
+  target.innerHTML=
+    '<div class="repository-detail-header"><button class="repository-back-button" id="repositoryBackBtn" type="button">← Repositórios</button><div class="repository-detail-identity"><span class="repository-detail-avatar">⌘</span><div><div class="repository-title-line"><h2>'+escapeHtml(repo.name)+'</h2><span class="repository-visibility-badge">▣ Privado</span></div><p>'+escapeHtml(repo.slug)+' · criado em '+repoFormatDate(repo.createdAt)+'</p></div></div><button class="repository-star-button" data-repo-action="star" type="button" aria-label="Marcar favorito">'+(repo.favorite?"★":"☆")+'</button></div>'+
+    '<p class="repository-description">'+escapeHtml(repo.description||"Sem descrição.")+'</p>'+
+    '<div class="repository-detail-actions"><label class="repository-branch-picker"><span>⑂</span><select id="repositoryBranchSelect" aria-label="Seleccionar branch">'+branchOptions+'</select></label><button class="secondary" type="button" data-repo-action="new-branch">＋ Branch</button><button class="secondary" type="button" data-repo-action="open-editor">Abrir no editor</button><button class="secondary" type="button" data-repo-action="download">↓ ZIP</button><button class="primary" type="button" data-repo-action="commit">✓ Commit</button></div>'+
+    '<div class="repository-stat-grid"><div><strong>'+(repo.branches?.length||1)+'</strong><span>Branches</span></div><div><strong>'+(repo.commitCount||0)+'</strong><span>Commits</span></div><div><strong>'+(detail.files?.length||0)+'</strong><span>Ficheiros</span></div><div><strong>'+escapeHtml(headId?headId.slice(-7):"—")+'</strong><span>Versão actual</span></div></div>'+
+    '<div class="repository-detail-tabs">'+tabButton("files","Código","▤")+tabButton("history","Histórico","◷")+tabButton("settings","Definições","⚙")+'</div>'+
+    '<div class="repository-detail-content">'+content+'</div>';
+}
+function setRepositoryWorkspaceView(view){
+  if(!["projects","repositories"].includes(view))return;
+  repositoryWorkspaceView=view;
+  const projectsPanel=$("#projectsWorkspace"),reposPanel=$("#repositoriesWorkspace");
+  if(projectsPanel)projectsPanel.hidden=view!=="projects";
+  if(reposPanel)reposPanel.hidden=view!=="repositories";
+  document.querySelectorAll("[data-workspace-view]").forEach(button=>{
+    const active=button.dataset.workspaceView===view;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-selected",active?"true":"false");
+  });
+  if(view==="repositories"){renderRepositoryList();renderRepositoryDetail();}
+}
+document.querySelectorAll("[data-workspace-view]").forEach(button=>button.addEventListener("click",()=>setRepositoryWorkspaceView(button.dataset.workspaceView)));
+$("#repositorySearch")?.addEventListener("input",renderRepositoryList);
+$("#repositoryFilter")?.addEventListener("change",renderRepositoryList);
+
+function repoOpenCreateModal(){
+  const modal=$("#repositoryCreateModal"),select=$("#repositorySourceProject");
+  if(!modal)return;
+  if(select)select.innerHTML='<option value="">Repositório vazio com README</option>'+projects.map(project=>'<option value="'+escapeHtml(project.id)+'">'+escapeHtml(project.name)+'</option>').join("");
+  $("#repositoryName").value="";
+  $("#repositoryDescription").value="";
+  $("#repositoryCreateError").textContent="";
+  $("#repositorySlugPreview").textContent="nome-do-repositorio";
+  modal.hidden=false;
+  setTimeout(()=>$("#repositoryName")?.focus(),30);
+}
+function repoCloseCreateModal(){const modal=$("#repositoryCreateModal");if(modal)modal.hidden=true;}
+$("#createRepositoryBtn")?.addEventListener("click",repoOpenCreateModal);
+document.querySelectorAll("[data-create-repository]").forEach(button=>button.addEventListener("click",repoOpenCreateModal));
+$("#repositoryCreateClose")?.addEventListener("click",repoCloseCreateModal);
+$("#repositoryCreateCancel")?.addEventListener("click",repoCloseCreateModal);
+$("#repositoryCreateModal")?.addEventListener("click",event=>{if(event.target.id==="repositoryCreateModal")repoCloseCreateModal();});
+$("#repositoryName")?.addEventListener("input",event=>{
+  const value=repoSlug(event.target.value);
+  $("#repositorySlugPreview").textContent=value||"nome-do-repositorio";
+});
+async function repoCreateNew(name,description,sourceProjectId){
+  const userId=repoAccountId();
+  if(!userId){showAuthModal();return null;}
+  const slug=repoSlug(name);
+  if(!slug)throw new Error("Escolha um nome válido para o repositório.");
+  if(luzacodeRepositories.some(repo=>repo.slug.toLowerCase()===slug.toLowerCase()))throw new Error("Já existe um repositório com este nome.");
+  const source=sourceProjectId?projects.find(project=>String(project.id)===String(sourceProjectId)):null;
+  const now=new Date().toISOString(),id=createNodeId("repo");
+  let files=[],folders=[];
+  if(source){
+    const sourceProject=normalizeProject(source);
+    files=sourceProject.files.map(file=>({...file,id:String(file.id||createNodeId("rfile")),content:String(file.content??"")}));
+    folders=sourceProject.folders.map(folder=>({...folder,id:String(folder.id||createNodeId("rfolder"))}));
+  }else{
+    files=[{id:createNodeId("rfile"),name:"README.md",parentId:null,content:"# "+name+"\n\n"+(description||"Repositório criado no LUZACODE.")+"\n\n## Começar\n\nAdicione aqui os ficheiros do seu projecto.\n",order:0}];
+  }
+  const repo=repoNormalizeMeta({
+    id,name,slug,description,visibility:"private",defaultBranch:"main",currentBranch:"main",
+    branches:[{id:"main",name:"main",headCommitId:"",createdAt:now,updatedAt:now}],
+    favorite:false,archived:false,fileCount:files.length,commitCount:0,createdAt:now,updatedAt:now,syncState:"local"
+  });
+  const detail={files,folders,branchName:"main",branches:repo.branches,commits:[]};
+  luzacodeRepositories.unshift(repo);
+  repoSaveDetailLocal(repo.id,"main",detail);
+  repoPending(repo.id,true);
+  repoIndexLocal();
+  activeRepositoryId=repo.id;
+  activeRepositoryBranch="main";
+  activeRepositoryDetail=detail;
+  let cloudOk=false;
+  if(currentUser?.uid&&firestoreDb){
+    try{
+      cloudOk=await repoSaveBranchCloud(repo,"main",detail,currentUser.uid);
+      if(cloudOk)repo.syncState="synced";
+    }catch(error){
+      console.warn("O repositório foi criado localmente, mas a cópia na nuvem ficou pendente.",error);
+      repo.syncState="local";
+    }
+  }
+  const firstCommit=await repoCreateCommit("Initial commit");
+  if(firstCommit&&cloudOk)repo.syncState="synced";
+  renderRepositoryList();renderRepositoryDetail();repoIndexLocal();
+  return repo;
+}
+$("#repositoryCreateForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const name=$("#repositoryName").value.trim(),description=$("#repositoryDescription").value.trim(),source=$("#repositorySourceProject").value;
+  const submit=$("#repositoryCreateSubmit"),error=$("#repositoryCreateError");
+  if(!name){error.textContent="Indique o nome do repositório.";return;}
+  submit.disabled=true;submit.textContent="A criar…";error.textContent="";
+  try{
+    await repoCreateNew(name,description,source);
+    repoCloseCreateModal();setRepositoryWorkspaceView("repositories");
+    toast("Repositório criado com o commit inicial.");
+  }catch(err){error.textContent=err.message||"Não foi possível criar o repositório.";}
+  finally{submit.disabled=false;submit.textContent="Criar repositório";}
+});
+
+async function repoSaveWorkingTree(repoId,branchName,files,folders){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
+  if(!repo)return false;
+  const detail={files:repoCopy(files||[]),folders:repoCopy(folders||[]),branchName:branchName||"main"};
+  repo.fileCount=detail.files.length;repo.updatedAt=new Date().toISOString();
+  repoSaveDetailLocal(repoId,branchName,detail);
+  repoIndexLocal();
+  activeRepositoryDetail={...detail,branches:repo.branches,commits:activeRepositoryDetail?.commits||repo.commitList||[]};
+  if(currentUser?.uid&&firestoreDb){
+    try{
+      await repoSaveBranchCloud(repo,branchName,detail,currentUser.uid);
+      repoSetSyncStatus("Sincronizado com a conta","synced");
+      return true;
+    }catch(error){
+      console.warn("A versão local foi guardada, mas a sincronização do repositório falhou.",error);
+      repo.syncState="local";repoPending(repoId,true,currentUser.uid);
+      repoIndexLocal();repoSetSyncStatus("Cópia local · sincronização pendente","local");
+      return false;
+    }
+  }
+  repo.syncState="local";repoIndexLocal();repoSetSyncStatus("Guardado neste dispositivo","local");
+  return true;
+}
+async function saveActiveRepositoryWorktree(){
+  if(!activeRepositoryId||!editorProject)return false;
+  flushPendingTextHistory();
+  syncTextareaToActiveFile();
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return false;
+  editorProject.name=repo.name;
+  editorProject.updated=new Date().toISOString();
+  const ok=await repoSaveWorkingTree(repo.id,activeRepositoryBranch,editorProject.files,editorProject.folders);
+  editorDirty=false;
+  syncHistoryBaseline();
+  repoRenderEditorMode();
+  renderRepositoryList();renderRepositoryDetail();
+  toast(ok?"Ficheiros do repositório guardados.":"Cópia local guardada; sincronização pendente.");
+  return true;
+}
+function repoRenderEditorMode(){
+  const mode=!!activeRepositoryId;
+  const name=$("#projectName"),save=$("#saveBtn"),commit=$("#repoEditorCommitBtn");
+  if(name){name.readOnly=mode;name.title=mode?"O nome é gerido nas definições do repositório.":"";}
+  if(save)save.textContent=mode?"Guardar ficheiros":"Guardar";
+  if(commit)commit.hidden=!mode;
+}
+async function repoOpenInEditor(repoId){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
+  if(!repo)return;
+  if(editorDirty&&!confirm("Existem alterações por guardar no editor. Pretende guardar antes de abrir este repositório?"))return;
+  if(editorDirty&&!await saveProject())return;
+  if(!activeRepositoryDetail||String(activeRepositoryId)!==String(repoId)){
+    activeRepositoryId=repo.id;activeRepositoryBranch=repo.currentBranch||repo.defaultBranch||"main";
+    await repoLoadDetail(repo.id,activeRepositoryBranch);
+  }
+  const detail=activeRepositoryDetail;
+  editorProject=normalizeProject({
+    id:null,name:repo.name,lang:"html",
+    code:detail.files.find(file=>getFileExtension(file.name)==="html")?.content||detail.files[0]?.content||"",
+    files:detail.files,folders:detail.folders,favorite:false,updated:repo.updatedAt,created:repo.createdAt
+  });
+  currentProjectId=null;
+  activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
+  selectedFolderId=null;
+  window.openFileIds=activeFileId?[activeFileId]:[];
+  editorDirty=false;
+  $("#projectName").value=repo.name;
+  $("#language").value=editorProject.lang||"html";
+  showFileInEditor(getFileById(activeFileId));
+  updateLines();renderFileSystem();resetEditorHistory();repoRenderEditorMode();
+  $("#console").textContent="Repositório "+repo.slug+" · branch "+activeRepositoryBranch;
+  showPage("write");
+  toast("Repositório aberto no editor.");
+}
+$("#repoEditorCommitBtn")?.addEventListener("click",async()=>{
+  if(!activeRepositoryId)return;
+  await saveActiveRepositoryWorktree();
+  const message=prompt("Mensagem do commit:","Actualizar ficheiros");
+  if(message===null)return;
+  await repoCreateCommit(message.trim());
+});
+$("#saveBtn")?.addEventListener("click",()=>{void saveProject();});
+
+async function repoCreateCommit(message){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo||!activeRepositoryDetail)return false;
+  const cleanMessage=String(message||"").trim();
+  if(!cleanMessage){toast("Escreva uma mensagem para identificar este commit.");return false;}
+  const branchName=activeRepositoryDetail.branchName||activeRepositoryBranch||"main";
+  const branch=repo.branches.find(item=>item.name===branchName);
+  if(!branch)return false;
+  const id=createNodeId("commit"),now=new Date().toISOString();
+  const files=repoCopy(activeRepositoryDetail.files||[]),folders=repoCopy(activeRepositoryDetail.folders||[]);
+  const commit={
+    id,message:cleanMessage,branch:branchName,parentCommitId:branch.headCommitId||"",
+    createdAt:now,fileCount:files.length,author:currentUser?.displayName||currentUser?.email||"Conta LUZACODE"
+  };
+  writeAccountJSON("luzacode_repository_commit_"+repo.id+"_"+id,{files,folders,commit});
+  try{
+    if(currentUser?.uid&&firestoreDb){
+      const repoRef=repoFirestoreRef(currentUser.uid,repo.id);
+      const commitRef=repoRef.collection("commits").doc(id);
+      const commitFiles=files.map(file=>({
+        id:String(file.id),name:String(file.name),parentId:file.parentId||null,content:String(file.content??""),
+        binary:!!file.binary,mimeType:file.mimeType||"",size:Number(file.size)||0,order:Number(file.order)||0
+      }));
+      const commitFolders=folders.map(folder=>({id:String(folder.id),name:String(folder.name),parentId:folder.parentId||null,order:Number(folder.order)||0}));
+      repoValidateCloudSize(commitFiles,"ficheiros do commit");
+      repoValidateCloudSize(commitFolders,"pastas do commit");
+      await commitRef.set({
+        message:commit.message,branch:commit.branch,parent_commit_id:commit.parentCommitId,
+        created_at:commit.createdAt,file_count:commit.fileCount,author:commit.author
+      });
+      await Promise.all([
+        repoWriteSnapshotCollection(commitRef.collection("files"),commitFiles),
+        repoWriteSnapshotCollection(commitRef.collection("folders"),commitFolders)
+      ]);
+      branch.headCommitId=id;branch.updatedAt=now;
+      await repoRef.collection("branches").doc(branch.id).set({
+        id:branch.id,name:branch.name,head_commit_id:id,created_at:branch.createdAt,updated_at:now
+      },{merge:true});
+      repoPending(repo.id,true,currentUser.uid);
+      repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;
+      await repoRef.set(repoMetaPayload(repo),{merge:true});
+      repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";
+    }else{
+      branch.headCommitId=id;branch.updatedAt=now;
+      repo.commitCount=(repo.commitCount||0)+1;repo.syncState="local";
+    }
+  }catch(error){
+    console.warn("O commit foi mantido na cópia local; a sincronização ficou pendente.",error);
+    branch.headCommitId=id;branch.updatedAt=now;
+    repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;
+    repo.syncState="local";repoPending(repo.id,true,currentUser?.uid);
+    toast("Commit local criado; não foi possível sincronizar com a nuvem. Verifique as regras do Firestore.");
+  }
+  const list=repo.commitList||activeRepositoryDetail.commits||[];
+  repo.commitList=[commit,...list.filter(item=>item.id!==id)].slice(0,40);
+  activeRepositoryDetail.commits=repo.commitList;
+  activeRepositoryDetail.branches=repo.branches;
+  repoSaveDetailLocal(repo.id,branchName,activeRepositoryDetail);
+  repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
+  if(repo.syncState==="synced")toast("Commit guardado: "+cleanMessage);
+  return true;
+}
+async function repoCreateBranch(){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo||!activeRepositoryDetail)return;
+  const name=prompt("Nome da nova branch (ex.: feature-login):","feature-nova");
+  if(name===null)return;
+  const trimmed=name.trim();
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/.test(trimmed)){toast("Use letras, números, ponto, hífen ou underscore; sem espaços ou barras.");return;}
+  if(repo.branches.some(item=>item.name.toLowerCase()===trimmed.toLowerCase())){toast("Já existe uma branch com esse nome.");return;}
+  if(activeRepositoryId&&editorDirty&&!await saveActiveRepositoryWorktree())return;
+  const now=new Date().toISOString(),id=repoBranchId(trimmed);
+  const branch={id,name:trimmed,headCommitId:(repo.branches.find(item=>item.name===activeRepositoryDetail.branchName)||{}).headCommitId||"",createdAt:now,updatedAt:now};
+  repo.branches.push(branch);
+  const detail={files:repoCopy(activeRepositoryDetail.files||[]),folders:repoCopy(activeRepositoryDetail.folders||[]),branchName:trimmed,branches:repo.branches,commits:activeRepositoryDetail.commits||[]};
+  repoSaveDetailLocal(repo.id,trimmed,detail);repo.currentBranch=trimmed;repo.updatedAt=now;repoPending(repo.id,true);
+  try{
+    if(currentUser?.uid&&firestoreDb){
+      const repoRef=repoFirestoreRef(currentUser.uid,repo.id);
+      await repoRef.collection("branches").doc(id).set({
+        id,name:trimmed,head_commit_id:branch.headCommitId,created_at:now,updated_at:now
+      });
+      await repoSaveBranchCloud(repo,trimmed,detail,currentUser.uid);
+      repo.syncState="synced";
+    }else repo.syncState="local";
+  }catch(error){console.warn("A branch foi criada localmente; a sincronização ficou pendente.",error);repo.syncState="local";}
+  activeRepositoryBranch=trimmed;activeRepositoryDetail=detail;
+  repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
+  toast("Branch "+trimmed+" criada.");
+}
+async function repoSwitchBranch(name){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo||!name||name===activeRepositoryDetail?.branchName)return;
+  if(activeRepositoryId&&editorDirty){
+    if(!confirm("Existem alterações por guardar nesta branch. Guardar antes de mudar?")){renderRepositoryDetail();return;}
+    await saveActiveRepositoryWorktree();
+  }
+  activeRepositoryBranch=name;repo.currentBranch=name;
+  activeRepositoryDetail=await repoLoadDetail(repo.id,name);
+  repoSaveDetailLocal(repo.id,name,activeRepositoryDetail);
+  repoIndexLocal();renderRepositoryDetail();
+}
+async function repoRestoreCommit(commitId){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo||!activeRepositoryDetail)return;
+  if(!confirm("Restaurar os ficheiros desta versão na branch actual? Será criado um novo commit; o histórico existente não será apagado."))return;
+  let snapshot=readAccountJSON("luzacode_repository_commit_"+repo.id+"_"+commitId,currentUser?.uid||"guest",null);
+  if(!snapshot&&currentUser?.uid&&firestoreDb){
+    try{
+      const commitRef=repoFirestoreRef(currentUser.uid,repo.id).collection("commits").doc(commitId);
+      const [filesSnap,foldersSnap,commitSnap]=await Promise.all([
+        commitRef.collection("files").get(),commitRef.collection("folders").get(),commitRef.get()
+      ]);
+      const files=[],folders=[];
+      filesSnap.forEach(doc=>files.push({...doc.data(),id:doc.id}));
+      foldersSnap.forEach(doc=>folders.push({...doc.data(),id:doc.id}));
+      const meta=commitSnap.data()||{};
+      snapshot={files,folders,commit:{id:commitId,message:meta.message,branch:meta.branch}};
+    }catch(error){toast("Não foi possível carregar esta versão do histórico.");return;}
+  }
+  if(!snapshot){toast("A cópia desta versão não está disponível neste dispositivo nem na nuvem.");return;}
+  activeRepositoryDetail.files=repoCopy(snapshot.files||[]);
+  activeRepositoryDetail.folders=repoCopy(snapshot.folders||[]);
+  await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName,activeRepositoryDetail.files,activeRepositoryDetail.folders);
+  const message="Restaurar versão "+String(commitId).slice(-8);
+  await repoCreateCommit(message);
+  if(String(activeRepositoryId)===String(repo.id)&&editorProject&&activeRepositoryId){
+    if(activeRepositoryId===repo.id){
+      editorProject.files=repoCopy(activeRepositoryDetail.files);
+      editorProject.folders=repoCopy(activeRepositoryDetail.folders);
+      activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
+      showFileInEditor(getFileById(activeFileId));updateLines();renderFileSystem();editorDirty=false;
+    }
+  }
+  renderRepositoryDetail();toast("Versão restaurada como um novo commit.");
+}
+function repoDownloadZip(){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo||!activeRepositoryDetail)return;
+  try{
+    const project={id:repo.id,name:repo.name,files:activeRepositoryDetail.files||[],folders:activeRepositoryDetail.folders||[]};
+    const zip=buildZip(project,project.files);
+    downloadBlob(zip,(repo.slug||"repositorio")+".zip","application/zip");
+    toast("ZIP do repositório preparado.");
+  }catch(error){toast(error.message||"Não foi possível exportar o repositório.");}
+}
+function repoCreateFile(){
+  if(!activeRepositoryDetail)return;
+  let name=prompt("Nome do novo ficheiro:","index.html");
+  if(name===null)return;
+  name=cleanNodeName(name);
+  if(!name)return toast("Indique um nome válido.");
+  if(activeRepositoryDetail.files.some(file=>file.name.toLowerCase()===name.toLowerCase()&&!file.parentId)){
+    toast("Já existe um ficheiro com esse nome na raiz.");return;
+  }
+  const file={id:createNodeId("rfile"),name,parentId:null,content:"",order:Date.now()};
+  const ext=getFileExtension(name);
+  if(ext==="html")file.content='<!DOCTYPE html>\n<html lang="pt">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>Nova página</title>\n</head>\n<body>\n\n</body>\n</html>\n';
+  else if(ext==="css")file.content="/* Estilos do projecto */\n";
+  else if(["js","mjs","cjs"].includes(ext))file.content="// Código JavaScript\n";
+  else if(ext==="json")file.content="{}\n";
+  else if(ext==="md")file.content="# Novo documento\n";
+  activeRepositoryDetail.files.push(file);
+  repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+  renderRepositoryDetail();toast("Ficheiro criado. Faça commit para guardar esta versão.");
+}
+function repoCreateFolder(){
+  if(!activeRepositoryDetail)return;
+  let name=prompt("Nome da nova pasta:","src");
+  if(name===null)return;
+  name=cleanNodeName(name);
+  if(!name)return toast("Indique um nome válido.");
+  if(activeRepositoryDetail.folders.some(folder=>folder.name.toLowerCase()===name.toLowerCase()&&!folder.parentId)){toast("Já existe uma pasta com esse nome.");return;}
+  activeRepositoryDetail.folders.push({id:createNodeId("rfolder"),name,parentId:null,order:Date.now()});
+  repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+  renderRepositoryDetail();toast("Pasta criada. Faça commit para guardar esta versão.");
+}
+function repoFileAction(action,id){
+  if(!activeRepositoryDetail)return;
+  const file=activeRepositoryDetail.files.find(item=>String(item.id)===String(id));
+  if(!file)return;
+  if(action==="open"){
+    if(activeRepositoryId)repoOpenInEditor(activeRepositoryId).then(()=>{
+      if(String(activeFileId)!==String(file.id))loadActiveFile(file.id,true);
+    });
+  }else if(action==="rename"){
+    const name=prompt("Novo nome do ficheiro:",file.name);
+    if(name===null)return;
+    const cleaned=cleanNodeName(name);
+    if(!cleaned)return toast("Nome inválido.");
+    file.name=cleaned;
+    repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+    renderRepositoryDetail();
+  }else if(action==="delete"){
+    if(!confirm("Apagar "+file.name+" desta branch? O histórico dos commits anteriores será mantido."))return;
+    activeRepositoryDetail.files=activeRepositoryDetail.files.filter(item=>String(item.id)!==String(id));
+    repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+    renderRepositoryDetail();
+  }
+  toast("Alteração preparada. Crie um commit para guardar a nova versão.");
+}
+function repoFolderAction(action,id){
+  if(action!=="rename-folder"||!activeRepositoryDetail)return;
+  const folder=activeRepositoryDetail.folders.find(item=>String(item.id)===String(id));
+  if(!folder)return;
+  const name=prompt("Novo nome da pasta:",folder.name);
+  if(name===null)return;
+  const cleaned=cleanNodeName(name);if(!cleaned)return toast("Nome inválido.");
+  folder.name=cleaned;
+  repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
+  renderRepositoryDetail();toast("Pasta renomeada. Crie um commit para guardar a alteração.");
+}
+async function repoSaveSettings(event){
+  event.preventDefault();
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return;
+  const name=$("#repositoryEditName").value.trim(),slug=repoSlug(name);
+  if(!slug){toast("O nome do repositório não é válido.");return;}
+  if(luzacodeRepositories.some(item=>item.id!==repo.id&&item.slug.toLowerCase()===slug.toLowerCase())){toast("Já existe outro repositório com esse nome.");return;}
+  repo.name=name;repo.slug=slug;repo.description=$("#repositoryEditDescription").value.trim();repo.updatedAt=new Date().toISOString();
+  repoPending(repo.id,true);
+  try{if(currentUser?.uid&&firestoreDb){await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});repoPending(repo.id,false,currentUser.uid);repo.syncState="synced";}}
+  catch(error){repo.syncState="local";toast("Definições guardadas localmente; sincronização pendente.");}
+  repoIndexLocal();renderRepositoryList();renderRepositoryDetail();toast("Definições do repositório actualizadas.");
+}
+function repoArchiveToggle(){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return;
+  repo.archived=!repo.archived;repo.updatedAt=new Date().toISOString();
+  repoPending(repo.id,true);
+  if(currentUser?.uid&&firestoreDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
+    .then(()=>{repo.syncState="synced";repoPending(repo.id,false,currentUser.uid);repoIndexLocal();renderRepositoryList();})
+    .catch(error=>{console.warn(error);repo.syncState="local";repoIndexLocal();});
+  repoIndexLocal();
+  activeRepositoryId=null;activeRepositoryDetail=null;renderRepositoryList();renderRepositoryDetail();
+  toast(repo.archived?"Repositório arquivado.":"Repositório desarquivado.");
+}
+function repoStarToggle(){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return;
+  repo.favorite=!repo.favorite;repo.updatedAt=new Date().toISOString();
+  repoPending(repo.id,true);
+  if(currentUser?.uid&&firestoreDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
+    .then(()=>{repo.syncState="synced";repoPending(repo.id,false,currentUser.uid);repoIndexLocal();})
+    .catch(()=>{repo.syncState="local";repoIndexLocal();});
+  repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
+}
+async function repoSelect(id){
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(id));
+  if(!repo)return;
+  activeRepositoryId=repo.id;activeRepositoryBranch=repo.currentBranch||repo.defaultBranch||"main";
+  const token=++repositoryLoadToken;
+  activeRepositoryDetail=null;
+  renderRepositoryList();
+  $("#repositoryDetail").innerHTML='<div class="repository-loading"><span class="repository-spinner"></span><strong>A abrir repositório…</strong><small>A carregar ficheiros, branches e histórico.</small></div>';
+  const detail=await repoLoadDetail(repo.id,activeRepositoryBranch);
+  if(token!==repositoryLoadToken||String(activeRepositoryId)!==String(id))return;
+  activeRepositoryDetail=detail;repositoryActiveTab="files";
+  renderRepositoryList();renderRepositoryDetail();repoSetSyncStatus(repo.syncState==="synced"?"Sincronizado com a conta":"Cópia local disponível",repo.syncState);
+}
+$("#repositoryList")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-repository-id]");
+  if(button)repoSelect(button.dataset.repositoryId);
+});
+$("#repositoryDetail")?.addEventListener("click",event=>{
+  const tab=event.target.closest("[data-repository-detail-tab]");
+  if(tab){repositoryActiveTab=tab.dataset.repositoryDetailTab;renderRepositoryDetail();return;}
+  const action=event.target.closest("[data-repo-action]");
+  if(action){
+    const kind=action.dataset.repoAction;
+    if(kind==="new-branch")repoCreateBranch();
+    else if(kind==="open-editor")repoOpenInEditor(activeRepositoryId);
+    else if(kind==="download")repoDownloadZip();
+    else if(kind==="commit"){
+      const message=prompt("Mensagem do commit:","Actualizar código");
+      if(message!==null)repoCreateCommit(message);
+    }else if(kind==="new-file")repoCreateFile();
+    else if(kind==="new-folder")repoCreateFolder();
+    else if(kind==="restore-commit")repoRestoreCommit(action.dataset.commitId);
+    else if(kind==="archive")repoArchiveToggle();
+    else if(kind==="star")repoStarToggle();
+    return;
+  }
+  const fileAction=event.target.closest("[data-repo-file-action]");
+  if(fileAction){
+    const kind=fileAction.dataset.repoFileAction;
+    if(kind==="rename-folder")repoFolderAction(kind,fileAction.dataset.folderId);
+    else repoFileAction(kind,fileAction.dataset.fileId);
+  }
+});
+$("#repositoryDetail")?.addEventListener("change",event=>{
+  if(event.target.id==="repositoryBranchSelect")repoSwitchBranch(event.target.value);
+});
+$("#repositoryDetail")?.addEventListener("submit",event=>{
+  if(event.target.id==="repositorySettingsForm")repoSaveSettings(event);
+});
+$("#repositoryDetail")?.addEventListener("click",event=>{
+  if(event.target.closest("#repositoryBackBtn")){
+    $("#repositoryLayout")?.classList.remove("has-active-repo");
+    activeRepositoryId=null;activeRepositoryDetail=null;renderRepositoryList();renderRepositoryDetail();
+  }
+});
+function repoRenderProjectsTabCount(){
+  if($("#repositoriesTabCount"))$("#repositoriesTabCount").textContent=String(luzacodeRepositories.filter(repo=>!repo.archived).length);
+}
+const repoPreviousRenderProjects=renderProjects;
+renderProjects=function(){
+  repoPreviousRenderProjects();
+  repoRenderProjectsTabCount();
+  renderRepositoryList();
+};
+const repoPreviousLoadAccountCache=loadAccountCache;
+loadAccountCache=function(uid){
+  repoPreviousLoadAccountCache(uid);
+  luzacodeRepositories=readAccountJSON("luzacode_repositories_v1",uid,[]);
+  if(!Array.isArray(luzacodeRepositories))luzacodeRepositories=[];
+  luzacodeRepositories=luzacodeRepositories.filter(Boolean).map(repoNormalizeMeta);
+  renderRepositoryList();
+};
+const repoPreviousLoadCloudData=loadCloudData;
+loadCloudData=async function(uid){
+  await repoPreviousLoadCloudData(uid);
+  if(uid)await repoLoadIndexFromCloud(uid);
+};
+const repoPreviousClearAccountMemory=clearActiveAccountMemory;
+clearActiveAccountMemory=function(){
+  repoPreviousClearAccountMemory();
+  luzacodeRepositories=[];activeRepositoryId=null;activeRepositoryDetail=null;activeRepositoryBranch="main";
+  repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
+};
+const repoPreviousResetEditor=resetEditor;
+resetEditor=function(withStarter){
+  const result=repoPreviousResetEditor(withStarter);
+  activeRepositoryId=null;activeRepositoryBranch="main";
+  repoRenderEditorMode();
+  return result;
+};
+const repoPreviousOpenProject=openProject;
+openProject=async function(id){
+  const result=await repoPreviousOpenProject(id);
+  if(result){activeRepositoryId=null;activeRepositoryBranch="main";repoRenderEditorMode();}
+  return result;
+};
+const repoPreviousSaveProject=saveProject;
+saveProject=async function(){
+  if(activeRepositoryId)return saveActiveRepositoryWorktree();
+  return repoPreviousSaveProject();
+};
+$("#saveBtn")?.addEventListener("click",()=>{void saveProject();});
+$("#repoEditorCommitBtn")?.addEventListener("click",async()=>{
+  if(!activeRepositoryId)return;
+  await saveActiveRepositoryWorktree();
+  const message=prompt("Mensagem do commit:","Actualizar ficheiros");
+  if(message!==null)await repoCreateCommit(message.trim());
+});
