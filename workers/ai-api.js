@@ -84,7 +84,7 @@ function cleanProjects(raw,scope,projectId,permissions){
         path:safeText(file.path,180),content:safeText(file.content,10000)
       })):[],
     };
-  }).filter(project=>project.id&&project.id===projectId||project.id);
+  }).filter(project=>!!project.id);
 }
 function cleanHistory(raw){
   if(!Array.isArray(raw))return [];
