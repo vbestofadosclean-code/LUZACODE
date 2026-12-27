@@ -88,8 +88,8 @@
       <h1>Transforme as suas ideias em <em>projetos reais.</em></h1>
       <p>Organize os seus projetos, escreva código, consulte o manual e acompanhe o seu trabalho num único ambiente.</p>
       <div class="hero-actions">
-        <button class="primary" data-go="write">Começar a programar →</button>
-        <button class="secondary" data-go="manual">Aprender códigos</button>
+        <button class="primary" data-go="write">Começar a programar <i data-lucide="arrow-right" aria-hidden="true">→</i></button>
+        <button class="secondary" data-go="manual"><i data-lucide="book-open" aria-hidden="true">▤</i> Aprender códigos</button>
       </div>
     </div>
     <div class="code-preview">
@@ -103,8 +103,8 @@ console.log(saudar());</pre>
 
   <div class="section-title"><div><span class="eyebrow">COMECE AQUI</span><h2>O que você quer fazer?</h2></div></div>
   <div class="cards">
-    <article class="feature" data-go="write"><div class="feature-icon"><i data-lucide="code-xml" aria-hidden="true">⌨</i></div><h3>Escrever código</h3><p>Crie um projeto e veja o resultado diretamente no navegador.</p><button>Começar →</button></article>
-    <article class="feature" data-go="projects"><div class="feature-icon"><i data-lucide="folder-kanban" aria-hidden="true">▣</i></div><h3>Criar um projeto</h3><p>Organize os seus trabalhos, guarde alterações e baixe os arquivos.</p><button>Meus projetos →</button></article>
+    <article class="feature" data-go="write"><div class="feature-icon"><i data-lucide="code" aria-hidden="true">⌨</i></div><h3>Escrever código</h3><p>Crie um projeto e veja o resultado diretamente no navegador.</p><button>Começar →</button></article>
+    <article class="feature" data-go="projects"><div class="feature-icon"><i data-lucide="folder" aria-hidden="true">▣</i></div><h3>Criar um projeto</h3><p>Organize os seus trabalhos, guarde alterações e baixe os arquivos.</p><button>Meus projetos →</button></article>
     <article class="feature" data-go="manual"><div class="feature-icon"><i data-lucide="book-open" aria-hidden="true">📚</i></div><h3>Aprender</h3><p>Consulte o manual de HTML, CSS, JavaScript e Python com exemplos simples.</p><button>Abrir manual →</button></article>
   </div>
 
@@ -118,8 +118,8 @@ console.log(saudar());</pre>
       <input id="projectName" class="project-name" placeholder="Nome do projeto" value="Meu projeto">
       <select id="language"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
       <button class="secondary" id="saveBtn">Guardar</button>
-      <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden>✓ Commit</button>
-      <button class="primary" id="runBtn">▶ Executar</button>
+      <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden><i data-lucide="git-commit" aria-hidden="true">✓</i> Commit</button>
+      <button class="primary" id="runBtn"><i data-lucide="play" aria-hidden="true">▶</i> Executar</button>
     </div>
   </div>
 
@@ -134,7 +134,7 @@ console.log(saudar());</pre>
 
   <div class="mobile-editor-switcher" role="group" aria-label="Escolher área do editor">
     <button class="mobile-editor-tab" type="button" data-editor-view="files" aria-label="Mostrar ficheiros" aria-pressed="false" title="Ficheiros"><i data-lucide="files" aria-hidden="true">▤</i><span>Ficheiros</span></button>
-    <button class="mobile-editor-tab active" type="button" data-editor-view="code" aria-label="Mostrar código" aria-pressed="true" title="Código"><i data-lucide="code-xml" aria-hidden="true">&lt;/&gt;</i><span>Código</span></button>
+    <button class="mobile-editor-tab active" type="button" data-editor-view="code" aria-label="Mostrar código" aria-pressed="true" title="Código"><i data-lucide="code" aria-hidden="true">&lt;/&gt;</i><span>Código</span></button>
     <button class="mobile-editor-tab" type="button" data-editor-view="preview" aria-label="Mostrar pré-visualização" aria-pressed="false" title="Pré-visualização"><i data-lucide="eye" aria-hidden="true">◫</i><span>Prévia</span></button>
   </div>
 
@@ -155,7 +155,7 @@ console.log(saudar());</pre>
     <div class="code-panel" id="codePanel">
       <div class="panel-head">
         <div class="editor-title"><strong>Editor</strong><span id="activeFilePath">index.html</span></div>
-        <button class="exit-fullscreen" id="exitFullscreenBtn" type="button" title="Voltar ao editor normal" aria-label="Sair do ecrã cheio">← Voltar</button>
+        <button class="exit-fullscreen" id="exitFullscreenBtn" type="button" title="Voltar ao editor normal" aria-label="Sair do ecrã cheio"><i data-lucide="arrow-left" aria-hidden="true">←</i> Voltar</button>
       </div>
       <div class="file-tabs" id="fileTabs" role="tablist" aria-label="Arquivos abertos"></div>
       <div class="editor-wrap">
@@ -241,7 +241,7 @@ console.log(saudar());</pre>
       <div id="deployConnectionModal" class="provider-modal" hidden>
         <button class="provider-modal-backdrop" type="button" data-close-deploy-modal aria-label="Fechar janela de ligação"></button>
         <section class="provider-modal-card" role="dialog" aria-modal="true" aria-labelledby="deployConnectionTitle">
-          <div class="provider-modal-heading"><div><span class="eyebrow">LIGAR SERVIÇO</span><h2 id="deployConnectionTitle">Conectar serviço</h2><p id="deployConnectionDescription">Introduza os dados de acesso do fornecedor.</p></div><button class="provider-modal-close" type="button" data-close-deploy-modal aria-label="Fechar">×</button></div>
+          <div class="provider-modal-heading"><div><span class="eyebrow">LIGAR SERVIÇO</span><h2 id="deployConnectionTitle">Conectar serviço</h2><p id="deployConnectionDescription">Introduza os dados de acesso do fornecedor.</p></div><button class="provider-modal-close" type="button" data-close-deploy-modal aria-label="Fechar"><i data-lucide="x" aria-hidden="true">×</i></button></div>
           <form id="deployConnectionForm" novalidate>
             <div id="deployConnectionFields" class="provider-modal-fields"></div>
             <div id="deployConnectionFeedback" class="provider-modal-feedback" role="status" hidden></div>
@@ -273,7 +273,7 @@ console.log(saudar());</pre>
         <section class="provider-modal-card" role="dialog" aria-modal="true" aria-labelledby="databaseConnectionTitle">
           <div class="provider-modal-heading">
             <div><span class="eyebrow">NOVA LIGAÇÃO</span><h2 id="databaseConnectionTitle">Conectar base de dados</h2><p id="databaseConnectionDescription">Introduza os dados de ligação do serviço.</p></div>
-            <button class="provider-modal-close" type="button" data-close-database-modal aria-label="Fechar">×</button>
+            <button class="provider-modal-close" type="button" data-close-database-modal aria-label="Fechar"><i data-lucide="x" aria-hidden="true">×</i></button>
           </div>
           <form id="databaseConnectionForm" novalidate>
             <div id="databaseConnectionFields" class="provider-modal-fields"></div>
@@ -326,8 +326,8 @@ console.log(saudar());</pre>
         </section>
         <button type="button" class="ai-menu-backdrop" data-ai-close-menu="project" aria-label="Fechar menu" hidden></button>
         <aside class="ai-menu-drawer" id="projectAiMenuDrawer" aria-label="Menu da IA deste projecto" hidden>
-          <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="project" aria-label="Fechar menu">×</button></div>
-          <button type="button" class="ai-menu-new-chat" data-ai-new-chat="project"><span><i data-lucide="message-square-plus" aria-hidden="true">＋</i></span> Nova conversa</button>
+          <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="project" aria-label="Fechar menu"><i data-lucide="x" aria-hidden="true">×</i></button></div>
+          <button type="button" class="ai-menu-new-chat" data-ai-new-chat="project"><span><i data-lucide="message-square" aria-hidden="true">＋</i></span> Nova conversa</button>
           <div class="ai-menu-section-label">CONVERSAS</div>
           <div id="projectAiHistoryList" class="ai-history-list" aria-label="Conversas deste projecto"></div>
           <div class="ai-menu-drawer-footer">
@@ -408,7 +408,7 @@ console.log(saudar());</pre>
               <div id="aiAttachMenu" class="ai-attach-menu" hidden>
                 <button type="button" data-ai-attach="photo"><span><i data-lucide="image" aria-hidden="true">▧</i></span><strong>Fotos</strong><small>Adicionar imagens</small></button>
                 <button type="button" data-ai-attach="file"><span><i data-lucide="file-text" aria-hidden="true">▤</i></span><strong>Ficheiros</strong><small>Código e documentos de texto</small></button>
-                <button type="button" data-ai-attach="project"><span><i data-lucide="folder-kanban" aria-hidden="true">▣</i></span><strong>Projecto</strong><small>Escolher projecto para analisar</small></button>
+                <button type="button" data-ai-attach="project"><span><i data-lucide="folder" aria-hidden="true">▣</i></span><strong>Projecto</strong><small>Escolher projecto para analisar</small></button>
               </div>
             </div>
           </div>
@@ -419,8 +419,8 @@ console.log(saudar());</pre>
     </section>
     <button type="button" class="ai-menu-backdrop" data-ai-close-menu="global" aria-label="Fechar menu" hidden></button>
     <aside class="ai-menu-drawer" id="aiMenuDrawer" aria-label="Menu do LUZACODE AI" hidden>
-      <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="global" aria-label="Fechar menu">×</button></div>
-      <button type="button" class="ai-menu-new-chat" data-ai-new-chat="global"><span><i data-lucide="message-square-plus" aria-hidden="true">＋</i></span> Nova conversa</button>
+      <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="global" aria-label="Fechar menu"><i data-lucide="x" aria-hidden="true">×</i></button></div>
+      <button type="button" class="ai-menu-new-chat" data-ai-new-chat="global"><span><i data-lucide="message-square" aria-hidden="true">＋</i></span> Nova conversa</button>
       <div class="ai-menu-section-label">CONVERSAS</div>
       <div class="ai-history-search"><span>⌕</span><input type="search" id="aiHistorySearch" placeholder="Pesquisar conversas" aria-label="Pesquisar conversas"></div>
       <div id="aiHistoryList" class="ai-history-list" aria-label="Conversas anteriores"></div>
@@ -490,7 +490,7 @@ console.log(saudar());</pre>
 <div id="aiPermissionsModal" class="ai-permissions-modal" hidden>
   <button type="button" class="ai-modal-backdrop" data-ai-close-permissions aria-label="Fechar permissões"></button>
   <section class="ai-permissions-card" role="dialog" aria-modal="true" aria-labelledby="aiPermissionsTitle">
-    <header><div><span class="eyebrow">CONTROLO DE ACESSO</span><h2 id="aiPermissionsTitle">Permissões da IA</h2><p>Escolha o que o LUZACODE AI pode consultar ou propor. As alterações são guardadas nesta conta.</p></div><button type="button" class="provider-modal-close" data-ai-close-permissions aria-label="Fechar">×</button></header>
+    <header><div><span class="eyebrow">CONTROLO DE ACESSO</span><h2 id="aiPermissionsTitle">Permissões da IA</h2><p>Escolha o que o LUZACODE AI pode consultar ou propor. As alterações são guardadas nesta conta.</p></div><button type="button" class="provider-modal-close" data-ai-close-permissions aria-label="Fechar"><i data-lucide="x" aria-hidden="true">×</i></button></header>
     <div class="ai-permission-scope"><strong id="aiPermissionsScopeLabel">Modo geral</strong><small id="aiPermissionsScopeDescription">Estas permissões aplicam-se à IA principal.</small></div>
     <div class="ai-permission-groups">
       <section><h3>Leitura e contexto</h3>
@@ -512,7 +512,7 @@ console.log(saudar());</pre>
 <div id="aiProjectPickerModal" class="ai-permissions-modal" hidden>
   <button type="button" class="ai-modal-backdrop" data-ai-close-project-picker aria-label="Fechar selecção"></button>
   <section class="ai-permissions-card ai-project-picker-card" role="dialog" aria-modal="true" aria-labelledby="aiProjectPickerTitle">
-    <header><div><span class="eyebrow">CONTEXTO ADICIONAL</span><h2 id="aiProjectPickerTitle">Adicionar projecto</h2><p>Escolha os projectos que pretende incluir nesta conversa.</p></div><button type="button" class="provider-modal-close" data-ai-close-project-picker aria-label="Fechar">×</button></header>
+    <header><div><span class="eyebrow">CONTEXTO ADICIONAL</span><h2 id="aiProjectPickerTitle">Adicionar projecto</h2><p>Escolha os projectos que pretende incluir nesta conversa.</p></div><button type="button" class="provider-modal-close" data-ai-close-project-picker aria-label="Fechar"><i data-lucide="x" aria-hidden="true">×</i></button></header>
     <div id="aiProjectPickerList" class="ai-project-picker-list"></div>
     <footer><button type="button" class="secondary" data-ai-close-project-picker>Cancelar</button><button type="button" class="primary" id="aiProjectPickerConfirm">Adicionar seleccionados</button></footer>
   </section>
