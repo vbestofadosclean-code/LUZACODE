@@ -213,12 +213,42 @@ console.log(saudar());</pre>
   </nav>
   <div class="project-module-stage">
     <section id="projectDeployArea" class="project-module" data-project-module="deploy" hidden>
-      <div class="project-module-heading"><span class="eyebrow">PUBLICAÇÃO</span><h1>Deploy do projecto</h1><p>Escolha o serviço onde pretende publicar este projecto.</p></div>
+      <div class="project-module-heading"><span class="eyebrow">PUBLICAÇÃO</span><h1>Deploy do projecto</h1><p>Conecte um serviço e publique os ficheiros da branch actualmente aberta.</p></div>
       <div class="provider-grid">
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark cloudflare-mark">C</span><span class="provider-state">Disponível</span></div><h3>Cloudflare</h3><p>Publique páginas e aplicações através do Cloudflare Pages.</p><button type="button" class="secondary" data-provider-connect="cloudflare" data-provider-type="deploy">Conectar</button></article>
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark netlify-mark">N</span><span class="provider-state">Disponível</span></div><h3>Netlify</h3><p>Configure builds e publique o projecto no Netlify.</p><button type="button" class="secondary" data-provider-connect="netlify" data-provider-type="deploy">Conectar</button></article>
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark vercel-mark">▲</span><span class="provider-state">Disponível</span></div><h3>Vercel</h3><p>Prepare a publicação de sites e aplicações web.</p><button type="button" class="secondary" data-provider-connect="vercel" data-provider-type="deploy">Conectar</button></article>
-        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark render-mark">R</span><span class="provider-state">Disponível</span></div><h3>Render</h3><p>Publique serviços e aplicações através do Render.</p><button type="button" class="secondary" data-provider-connect="render" data-provider-type="deploy">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark cloudflare-mark">C</span><span class="provider-state" data-deploy-provider-state="cloudflare">Não ligado</span></div><h3>Cloudflare</h3><p>Publicação directa no Cloudflare Pages, com endereço próprio do projecto.</p><button type="button" class="secondary" data-deploy-provider="cloudflare">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark netlify-mark">N</span><span class="provider-state" data-deploy-provider-state="netlify">Não ligado</span></div><h3>Netlify</h3><p>Envio dos ficheiros do projecto através da API de Deploys do Netlify.</p><button type="button" class="secondary" data-deploy-provider="netlify">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark vercel-mark">▲</span><span class="provider-state" data-deploy-provider-state="vercel">Não ligado</span></div><h3>Vercel</h3><p>Deploy directo dos ficheiros para um projecto Vercel existente ou criado pela API.</p><button type="button" class="secondary" data-deploy-provider="vercel">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark render-mark">R</span><span class="provider-state" data-deploy-provider-state="render">Não ligado</span></div><h3>Render</h3><p>Conecte um serviço Render já ligado a um repositório Git e dispare uma nova publicação.</p><button type="button" class="secondary" data-deploy-provider="render">Conectar</button></article>
+      </div>
+      <section class="deploy-management-panel" aria-labelledby="deployPublishTitle">
+        <div class="deploy-panel-heading"><div><span class="eyebrow">PUBLICAR</span><h2 id="deployPublishTitle">Publicar este projecto</h2><p>O LUZACODE envia os ficheiros actualmente guardados na branch activa.</p></div></div>
+        <div class="deploy-publish-controls">
+          <div class="deploy-control-field"><label for="deployTargetProvider">Serviço conectado</label><select id="deployTargetProvider"><option value="">Conecte um serviço primeiro</option></select></div>
+          <div class="deploy-control-field"><label for="deployEnvironment">Ambiente</label><select id="deployEnvironment"><option value="preview">Pré-visualização</option><option value="production">Produção</option></select></div>
+          <button id="deployCurrentProject" class="primary" type="button" disabled>Publicar projecto</button>
+        </div>
+        <div id="deployProviderNotice" class="deploy-provider-notice" role="status" hidden></div>
+        <p class="deploy-build-note"><strong>Nota:</strong> esta fase publica os ficheiros que já existem no projecto. Ainda não executa comandos como <code>npm install</code> ou <code>npm run build</code>. Retire ficheiros <code>.env</code> e chaves privadas antes de publicar.</p>
+      </section>
+      <section class="deploy-management-panel" aria-labelledby="deployConnectionsTitle">
+        <div class="deploy-panel-heading"><div><span class="eyebrow">CONTAS LIGADAS</span><h2 id="deployConnectionsTitle">Serviços deste projecto</h2><p>As credenciais ficam cifradas no servidor e não são devolvidas ao navegador.</p></div><button id="refreshDeployConnections" class="secondary" type="button">Actualizar</button></div>
+        <div id="deployConnectionsList" class="deploy-connections-list" aria-live="polite"><div class="deploy-empty">Ainda não há serviços conectados.</div></div>
+      </section>
+      <section class="deploy-management-panel" aria-labelledby="deployHistoryTitle">
+        <div class="deploy-panel-heading"><div><span class="eyebrow">ACTIVIDADE</span><h2 id="deployHistoryTitle">Histórico de publicações</h2><p>Os últimos deployments efectuados neste projecto.</p></div></div>
+        <div id="deployHistoryList" class="deploy-history-list" aria-live="polite"><div class="deploy-empty">Ainda não existem publicações.</div></div>
+      </section>
+      <div id="deployConnectionModal" class="provider-modal" hidden>
+        <button class="provider-modal-backdrop" type="button" data-close-deploy-modal aria-label="Fechar janela de ligação"></button>
+        <section class="provider-modal-card" role="dialog" aria-modal="true" aria-labelledby="deployConnectionTitle">
+          <div class="provider-modal-heading"><div><span class="eyebrow">LIGAR SERVIÇO</span><h2 id="deployConnectionTitle">Conectar serviço</h2><p id="deployConnectionDescription">Introduza os dados de acesso do fornecedor.</p></div><button class="provider-modal-close" type="button" data-close-deploy-modal aria-label="Fechar">×</button></div>
+          <form id="deployConnectionForm" novalidate>
+            <div id="deployConnectionFields" class="provider-modal-fields"></div>
+            <div id="deployConnectionFeedback" class="provider-modal-feedback" role="status" hidden></div>
+            <div class="provider-modal-actions"><button class="secondary" type="button" data-close-deploy-modal>Cancelar</button><button class="primary" type="submit" id="saveDeployConnection">Testar e conectar</button></div>
+          </form>
+          <p class="provider-modal-security-note">Usa um token de acesso com as permissões mínimas necessárias. O token é transmitido por HTTPS e guardado cifrado no servidor. Nunca o coloques no código do projecto.</p>
+        </section>
       </div>
     </section>
     <section id="projectDatabaseArea" class="project-module" data-project-module="database" hidden>
