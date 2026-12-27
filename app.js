@@ -7658,10 +7658,14 @@ function aiOpenPermissions(scope){
   const perms=aiGetPermissions(scope);
   $("#aiPermissionsModal .ai-global-only").forEach(row=>{row.hidden=scope==="project";});
   Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles");}
+    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles")||(scope==="global"&&["database","deploy"].includes(key)&&!perms.allProjects);}
   });
   $("#aiPermissionsModal").hidden=false;
 }
+$("#aiPermissionAllProjects")?.addEventListener("change",event=>{
+  const allowed=!!event.target.checked;
+  ["aiPermissionDatabase","aiPermissionDeploy"].forEach(id=>{const input=$("#"+id);if(input)input.disabled=!allowed;});
+});
 function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope;
   if(scope==="project"){
@@ -7676,8 +7680,8 @@ function aiSavePermissions(reset){
       readFiles:!!$("#aiPermissionReadFiles")?.checked||!!$("#aiPermissionAllProjects")?.checked,
       attachments:!!$("#aiPermissionAttachments")?.checked,
       editFiles:false,
-      database:!!$("#aiPermissionDatabase")?.checked,
-      deploy:!!$("#aiPermissionDeploy")?.checked,
+      database:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDatabase")?.checked,
+      deploy:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDeploy")?.checked,
       runCode:false
     };
   }
