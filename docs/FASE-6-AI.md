@@ -40,7 +40,7 @@ O histórico e as permissões ficam guardados no armazenamento local da conta no
 Os painéis com detalhes de ligações, publicação e histórico permanecem ocultos enquanto não houver uma ligação. Depois de conectar, os detalhes e os controlos de gestão passam a estar visíveis; a opção de desligar continua disponível.
 
 ## Motor de IA e custos
-O Worker usa o modelo `@cf/google/gemma-4-26b-a4b-it` através de Cloudflare Workers AI, que suporta texto, imagens e código. A utilização e eventual cobrança dependem da quota e do plano da conta Cloudflare; não é prometida utilização ilimitada ou gratuita.
+O Worker usa o modelo `@cf/google/gemma-4-26b-a4b-it` através de Cloudflare Workers AI, que suporta texto, imagens e código. A quota gratuita de Workers AI é de 10.000 Neurons por dia. No Workers Free, as chamadas deixam de funcionar quando a quota diária termina; no Workers Paid, o uso acima da quota é cobrado por Neuron. A utilização depende do plano efectivo da conta Cloudflare; não é prometida utilização ilimitada.
 
 ## Validação
 - JavaScript principal: sintaxe validada com V8.
