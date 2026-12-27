@@ -5179,16 +5179,16 @@ projectCard=function(project){
   const id=escapeHtml(project.id);
   const fileCount=Array.isArray(project.files)?project.files.length:0;
   return `<article class="project-card">
-    <div class="project-icon" aria-hidden="true">&lt;/&gt;</div>
+    <div class="project-icon" aria-hidden="true">${luzaIcon("code",24)}</div>
     <div class="project-info">
       <h3>${escapeHtml(project.name||"Projecto sem nome")}</h3>
       <p>${project.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} · ${fileCount} ficheiros · ${formatDate(project.updated)}</p>
     </div>
     <div class="project-actions">
-      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon">'+luzaIcon("external-link",16)+'</span><span class="project-action-label">Abrir</span></button>
-      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon">'+luzaIcon("download",16)+'</span><span class="project-action-label">Baixar</span></button>
+      <button type="button" onclick="openProject('${id}')" aria-label="Abrir projecto ${escapeHtml(project.name||"")}" title="Abrir"><span class="project-action-icon"${luzaIcon("external-link",16)}</span><span class="project-action-label">Abrir</span></button>
+      <button type="button" onclick="downloadProject('${id}')" aria-label="Baixar projecto ${escapeHtml(project.name||"")}" title="Baixar"><span class="project-action-icon"${luzaIcon("download",16)}</span><span class="project-action-label">Baixar</span></button>
       <button type="button" onclick="toggleFavorite('${id}')" aria-label="${project.favorite?"Remover dos favoritos":"Adicionar aos favoritos"}" title="Favoritos"><span class="project-action-icon">${luzaIcon("star",16,project.favorite?"is-favorite":"")}</span><span class="project-action-label">${project.favorite?"Guardado":"Favorito"}</span></button>
-      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon">'+luzaIcon("trash-2",16)+'</span><span class="project-action-label">Apagar</span></button>
+      <button class="danger" type="button" onclick="deleteProject('${id}')" aria-label="Apagar projecto ${escapeHtml(project.name||"")}" title="Apagar"><span class="project-action-icon"${luzaIcon("trash-2",16)}</span><span class="project-action-label">Apagar</span></button>
     </div>
   </article>`;
 };
