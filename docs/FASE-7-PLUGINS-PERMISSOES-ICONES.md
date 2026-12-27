@@ -37,7 +37,7 @@ O botão **Plugins** aparece no menu da IA principal. O gestor lista os projecto
 - A IA pode preparar um pedido de pré-visualização.
 - A publicação só é enviada ao fornecedor após confirmação explícita do utilizador no cartão de acção.
 - O endpoint da IA fixa o ambiente como `preview`; não há opção de produção nesta fase.
-- Pré-visualizações pela IA estão disponíveis nesta versão para Cloudflare Pages, Netlify e Vercel. O Render pode continuar configurado na área normal do projecto, mas o seu fluxo actual não recebe o conjunto de ficheiros do repositório interno.
+- Pré-visualizações pela IA estão disponíveis nesta versão para Cloudflare Pages, Netlify e Vercel, com máximo de 400 ficheiros e 8 MB por pedido. O Render continua disponível na área normal de Deploy do projecto, mas não é accionado por este Plugin, porque o seu fluxo actual publica a origem Git configurada.
 
 ## Permissões e execução
 
@@ -56,7 +56,7 @@ Foi acrescentada uma biblioteca SVG partilhada com traço e dimensões consisten
 
 - O Firebase Authentication e o Firestore continuam a ser a base de dados principal actual.
 - O Supabase está definido como destino futuro, mas não houve migração, alteração de esquema nem mudança de autenticação nesta fase.
-- O Worker `luzacode-database-api`, o D1 de ligações e o histórico de Deploy não foram alterados.
+- O Worker `luzacode-database-api`, o D1 de ligações e o histórico de Deploy não foram alterados. O novo Worker isolado `luzacode-ai-fase7-preview` foi publicado com binding `AI`.
 - A branch `main` e a versão de produção não fazem parte desta fase.
 
 ## Limites e validação
