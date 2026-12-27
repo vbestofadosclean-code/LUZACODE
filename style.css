@@ -1281,3 +1281,75 @@ body.project-workspace-open .page{max-width:none}
 .project-repository-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .project-repository-status .repository-sync-status{padding:5px 8px;border:1px solid var(--border);border-radius:999px;background:var(--panel)}
 @media(max-width:760px){.project-repository-status{width:100%;justify-content:flex-start}.project-repository-status .repository-sync-status{font-size:9px}}
+
+
+/* FASE 4 — ligações reais de bases de dados por projecto */
+.database-connections-panel{margin-top:24px;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--panel);box-shadow:var(--shadow)}
+.database-connections-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:14px}
+.database-connections-heading h2{margin:5px 0;font-size:19px}
+.database-connections-heading p{margin:0;color:var(--muted);font-size:11px;line-height:1.5;max-width:580px}
+.database-connections-list{display:grid;gap:10px}
+.database-connections-empty{display:flex;flex-direction:column;gap:5px;padding:18px;border:1px dashed var(--border);border-radius:12px;color:var(--muted);font-size:12px;line-height:1.5}
+.database-connections-empty strong{color:var(--text)}
+.database-connections-empty.is-error{border-color:#e0a3a3;color:#b42323}
+.provider-state.is-connected{background:#e8f8ed;color:#21833b}
+.provider-state.is-warning{background:#fff6d9;color:#9a6a00}
+.database-connection-item{display:grid;gap:10px;padding:15px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.database-connection-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.database-connection-main>div{min-width:0;display:grid;gap:3px}
+.database-connection-main strong{font-size:13px}
+.database-connection-main small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.database-connection-status{flex:none;padding:5px 8px;border-radius:999px;font-size:10px;font-weight:800}
+.database-connection-status.is-connected{background:#e8f8ed;color:#21833b}
+.database-connection-status.is-warning{background:#fff6d9;color:#9a6a00}
+.database-connection-item>p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.database-connection-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px}
+.database-connection-footer>small{font-size:10px;color:var(--muted)}
+.database-connection-footer>div{display:flex;gap:7px;flex-wrap:wrap}
+.database-connection-footer button{padding:7px 10px;font-size:11px}
+.database-connection-footer .danger{border:1px solid #f1c6c6;background:transparent;color:#b42323;border-radius:9px;font-weight:700}
+.provider-modal{position:fixed;inset:0;z-index:190;display:grid;place-items:center;padding:18px}
+.provider-modal[hidden]{display:none!important}
+.provider-modal-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:rgba(10,14,25,.68);cursor:default}
+.provider-modal-card{position:relative;width:min(590px,100%);max-height:min(90dvh,820px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:23px;box-shadow:0 25px 80px rgba(0,0,0,.3)}
+.provider-modal-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:18px}
+.provider-modal-heading h2{margin:5px 0;font-size:21px}
+.provider-modal-heading p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.provider-modal-close{width:34px;height:34px;flex:none;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);font-size:22px;line-height:1}
+.provider-modal-fields{display:grid;gap:13px}
+.provider-form-field{display:grid;gap:6px}
+.provider-form-field label{font-size:11px;font-weight:800}
+.provider-form-field label span{color:#d33}
+.provider-form-field input{width:100%;min-width:0;min-height:43px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);outline:0;font-size:12px}
+.provider-form-field input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+.provider-form-field small{color:var(--muted);font-size:10px;line-height:1.45}
+.provider-modal-feedback{margin-top:14px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:11px;line-height:1.5}
+.provider-modal-feedback[hidden]{display:none!important}
+.provider-modal-feedback.is-error{border-color:#efb4b4;background:#fff1f1;color:#a32121}
+.provider-modal-feedback.is-success{border-color:#b7dfc3;background:#effaf2;color:#176b32}
+.provider-modal-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:17px}
+.provider-modal-security-note{margin:15px 0 0;padding-top:12px;border-top:1px solid var(--border);color:var(--muted);font-size:10px;line-height:1.5}
+body.provider-modal-open{overflow:hidden}
+.dark .database-connections-panel,.dark .database-connection-item,.dark .provider-modal-card{background:var(--panel);border-color:var(--border);color:var(--text)}
+.dark .database-connection-item{background:#101722}
+.dark .provider-modal-backdrop{background:rgba(0,0,0,.76)}
+.dark .provider-modal-close,.dark .provider-form-field input{background:#101722;color:var(--text);border-color:var(--border)}
+.dark .provider-modal-feedback{background:#101722;color:var(--text);border-color:var(--border)}
+.dark .provider-modal-feedback.is-error{background:#3b1f25;color:#ffc3c8;border-color:#71414a}
+.dark .provider-modal-feedback.is-success{background:#193626;color:#a7e9bc;border-color:#2b6841}
+.dark .database-connection-status.is-connected,.dark .provider-state.is-connected{background:#193c2a;color:#9ee8b6}
+.dark .database-connection-status.is-warning,.dark .provider-state.is-warning{background:#4b3b18;color:#ffd978}
+@media(max-width:760px){
+  .database-connections-panel{padding:14px;margin-top:17px}
+  .database-connections-heading{align-items:flex-start;flex-direction:column}
+  .database-connections-heading button{width:100%;min-height:40px}
+  .database-connection-main{align-items:flex-start;flex-direction:column}
+  .database-connection-footer{align-items:flex-start;flex-direction:column}
+  .database-connection-footer>div{width:100%}
+  .database-connection-footer button{flex:1}
+  .provider-modal{padding:9px;align-items:end}
+  .provider-modal-card{max-height:92dvh;padding:18px 15px;border-radius:17px 17px 12px 12px}
+  .provider-modal-heading h2{font-size:18px}
+  .provider-modal-actions{flex-direction:column-reverse}
+  .provider-modal-actions button{width:100%;min-height:42px}
+}
