@@ -180,69 +180,79 @@ console.log(saudar());</pre>
 
 <section id="projects" class="page">
   <div class="page-head">
-    <div><span class="eyebrow">ESPAÇO DE TRABALHO</span><h1>Projectos e repositórios</h1><p>Organize os seus projectos e acompanhe a evolução do código.</p></div>
+    <div><span class="eyebrow">ESPAÇO DE TRABALHO</span><h1>Os meus projectos</h1><p>Abra um projecto para entrar no seu ambiente de desenvolvimento.</p></div>
     <button class="primary" id="newProjectFromPage">+ Novo projecto</button>
   </div>
-  <div class="workspace-tabs" role="tablist" aria-label="Escolher área de trabalho">
-    <button class="workspace-tab active" id="projectsWorkspaceTab" data-workspace-view="projects" role="tab" aria-selected="true" aria-controls="projectsWorkspace" type="button"><span aria-hidden="true">▣</span> Projectos</button>
-    <button class="workspace-tab" id="repositoriesWorkspaceTab" data-workspace-view="repositories" role="tab" aria-selected="false" aria-controls="repositoriesWorkspace" type="button"><span aria-hidden="true">⌘</span> Repositórios <span class="workspace-tab-count" id="repositoriesTabCount">0</span></button>
+  <div class="projects-tools">
+    <label class="projects-search" for="projectsSearch"><span aria-hidden="true">⌕</span><input id="projectsSearch" type="search" placeholder="Pesquisar projectos..." autocomplete="off"></label>
+    <label class="projects-filter-label" for="projectsFilter"><span class="sr-only">Filtrar projectos</span>
+      <select id="projectsFilter" aria-label="Filtrar projectos"><option value="all">Todos</option><option value="recent">Recentes</option><option value="favorites">Favoritos</option></select>
+    </label>
+    <span id="projectsCount" class="projects-count" aria-live="polite">0 projectos</span>
   </div>
-  <div id="projectsWorkspace" class="workspace-tab-panel" role="tabpanel" aria-labelledby="projectsWorkspaceTab">
-    <div class="projects-tools">
-      <label class="projects-search" for="projectsSearch"><span aria-hidden="true">⌕</span><input id="projectsSearch" type="search" placeholder="Pesquisar projectos..." autocomplete="off"></label>
-      <label class="projects-filter-label" for="projectsFilter"><span class="sr-only">Filtrar projectos</span>
-        <select id="projectsFilter" aria-label="Filtrar projectos"><option value="all">Todos</option><option value="recent">Recentes</option><option value="favorites">Favoritos</option></select>
-      </label>
-      <span id="projectsCount" class="projects-count" aria-live="polite">0 projectos</span>
+  <div class="project-help"><strong>Espaço de trabalho:</strong><span>Cada projecto tem o seu próprio editor, repositório, deploy, bases de dados e definições.</span></div>
+  <div id="projectsGrid" class="project-grid"></div>
+</section>
+
+<section id="project-workspace" class="page project-workspace-page" aria-label="Ambiente de projecto">
+  <header class="project-workspace-topbar">
+    <button id="projectWorkspaceBack" class="project-workspace-back" type="button" aria-label="Voltar à área normal do LUZACODE">← <span>Voltar</span></button>
+    <div class="project-workspace-heading">
+      <span class="eyebrow">PROJECTO ABERTO</span>
+      <strong id="projectWorkspaceName">Meu projecto</strong>
     </div>
-    <div class="project-help">
-      <strong>Fluxo simples:</strong>
-      <span>Crie → Edite → Execute → Guarde → Exporte quando precisar.</span>
-    </div>
-    <div id="projectsGrid" class="project-grid"></div>
-  </div>
-  <div id="repositoriesWorkspace" class="workspace-tab-panel" role="tabpanel" aria-labelledby="repositoriesWorkspaceTab" hidden>
-    <div class="repository-workspace-head">
-      <div><span class="eyebrow">CONTROLO DE VERSÕES</span><h2>Os meus repositórios</h2><p>Guarde o código, organize branches e acompanhe cada alteração.</p></div>
-      <button class="primary" id="createRepositoryBtn" type="button">＋ Novo repositório</button>
-    </div>
-    <div class="repository-tools">
-      <label class="repository-search" for="repositorySearch"><span aria-hidden="true">⌕</span><input id="repositorySearch" type="search" placeholder="Pesquisar repositórios..." autocomplete="off"></label>
-      <select id="repositoryFilter" aria-label="Filtrar repositórios"><option value="active">Activos</option><option value="starred">Favoritos</option><option value="archived">Arquivados</option><option value="all">Todos</option></select>
-      <span id="repositorySyncStatus" class="repository-sync-status" aria-live="polite">Armazenamento da conta</span>
-    </div>
-    <div class="repository-layout" id="repositoryLayout">
-      <aside class="repository-list-panel">
-        <div class="repository-list-heading"><strong>Repositórios</strong><span id="repositoryCount">0</span></div>
-        <div id="repositoryList" class="repository-list"></div>
-      </aside>
-      <section id="repositoryDetail" class="repository-detail" aria-live="polite">
-        <div class="repository-empty-state">
-          <div class="repository-empty-icon">⌘</div><h3>O seu espaço de repositórios</h3>
-          <p>Crie o primeiro repositório ou transforme um projecto guardado num repositório com controlo de versões.</p>
-          <button class="primary" type="button" data-create-repository>＋ Criar repositório</button>
-        </div>
-      </section>
-    </div>
-  </div>
-  <div id="repositoryCreateModal" class="modal repository-modal" hidden>
-    <form class="modal-box repository-create-box" id="repositoryCreateForm" role="dialog" aria-modal="true" aria-labelledby="repositoryCreateTitle">
-      <button class="modal-close" id="repositoryCreateClose" type="button" aria-label="Fechar">×</button>
-      <span class="eyebrow">NOVO REPOSITÓRIO</span>
-      <h2 id="repositoryCreateTitle">Criar repositório</h2>
-      <p>Crie um espaço próprio para guardar ficheiros e acompanhar versões do seu código.</p>
-      <label for="repositoryName">Nome do repositório</label>
-      <input id="repositoryName" name="name" maxlength="60" required placeholder="ex.: meu-primeiro-site">
-      <small class="repository-slug-preview" id="repositorySlugPreview">nome-do-repositorio</small>
-      <label for="repositoryDescription">Descrição <span>(opcional)</span></label>
-      <textarea id="repositoryDescription" name="description" rows="3" maxlength="240" placeholder="Explique brevemente o objectivo deste repositório."></textarea>
-      <label for="repositorySourceProject">Começar a partir de</label>
-      <select id="repositorySourceProject" name="sourceProject"><option value="">Repositório vazio com README</option></select>
-      <div class="repository-visibility-note"><span aria-hidden="true">▣</span><span><strong>Privado</strong><small>Só fica disponível na sua conta LUZACODE nesta versão.</small></span></div>
-      <div class="repository-form-actions"><button class="secondary" id="repositoryCreateCancel" type="button">Cancelar</button><button class="primary" id="repositoryCreateSubmit" type="submit">Criar repositório</button></div>
-      <p class="repository-form-error" id="repositoryCreateError" role="alert"></p>
-    </form>
-  </div>
+    <span class="project-workspace-state" id="projectWorkspaceState">Ambiente do projecto</span>
+  </header>
+  <nav class="project-bottom-nav" id="projectBottomNav" aria-label="Áreas do projecto">
+    <button class="project-nav-item" type="button" data-project-area="deploy" aria-label="Deploy" title="Deploy"><span class="project-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5 12 12 4 7.5 12 3Z"/><path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5"/></svg></span><small>Deploy</small></button>
+    <button class="project-nav-item" type="button" data-project-area="database" aria-label="Base de dados" title="Base de dados"><span class="project-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><small>Dados</small></button>
+    <button class="project-nav-item editor-project-nav active" type="button" data-project-area="editor" aria-label="Editor" title="Editor"><span class="project-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></span><small>Editor</small></button>
+    <button class="project-nav-item" type="button" data-project-area="repository" aria-label="Repositório" title="Repositório"><span class="project-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 5h8M6 7v8a4 4 0 0 0 4 4h6"/></svg></span><small>Repo</small></button>
+    <button class="project-nav-item" type="button" data-project-area="ai" aria-label="LUZA CODE AI" title="LUZA CODE AI"><span class="project-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.1 6.1L20 11l-5.9 2.1L12 19l-2.1-5.9L4 11l5.9-1.9L12 3Z"/><path d="m19 3 .8 2.2L22 6l-2.2.8L19 9l-.8-2.2L17 6l1.2-.8Z"/></svg></span><small>AI</small></button>
+    <button class="project-nav-item" type="button" data-project-area="settings" aria-label="Definições do projecto" title="Definições"><span class="project-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 13.5 1.2.9-1.2 2.1-1.5-.5a7.9 7.9 0 0 1-1.4.8l-.3 1.6h-2.4l-.3-1.6a7.9 7.9 0 0 1-1.4-.8l-1.5.5-1.2-2.1 1.2-.9a7.3 7.3 0 0 1 0-1.6l-1.2-.9 1.2-2.1 1.5.5a7.9 7.9 0 0 1 1.4-.8l.3-1.6h2.4l.3 1.6a7.9 7.9 0 0 1 1.4.8l1.5-.5 1.2 2.1-1.2.9a7.3 7.3 0 0 1 0 1.6Z"/></svg></span><small>Definições</small></button>
+  </nav>
+  <main class="project-module-stage">
+    <section id="projectDeployArea" class="project-module" data-project-module="deploy" hidden>
+      <div class="project-module-heading"><span class="eyebrow">PUBLICAÇÃO</span><h1>Deploy do projecto</h1><p>Escolha o serviço onde pretende publicar este projecto.</p></div>
+      <div class="provider-grid">
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark cloudflare-mark">C</span><span class="provider-state">Disponível</span></div><h3>Cloudflare</h3><p>Publique páginas e aplicações através do Cloudflare Pages.</p><button type="button" class="secondary" data-provider-connect="cloudflare" data-provider-type="deploy">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark netlify-mark">N</span><span class="provider-state">Disponível</span></div><h3>Netlify</h3><p>Configure builds e publique o projecto no Netlify.</p><button type="button" class="secondary" data-provider-connect="netlify" data-provider-type="deploy">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark vercel-mark">▲</span><span class="provider-state">Disponível</span></div><h3>Vercel</h3><p>Prepare a publicação de sites e aplicações web.</p><button type="button" class="secondary" data-provider-connect="vercel" data-provider-type="deploy">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark render-mark">R</span><span class="provider-state">Disponível</span></div><h3>Render</h3><p>Publique serviços e aplicações através do Render.</p><button type="button" class="secondary" data-provider-connect="render" data-provider-type="deploy">Conectar</button></article>
+      </div>
+    </section>
+    <section id="projectDatabaseArea" class="project-module" data-project-module="database" hidden>
+      <div class="project-module-heading"><span class="eyebrow">DADOS E BACKEND</span><h1>Base de dados</h1><p>Escolha o serviço que pretende ligar ao seu projecto.</p></div>
+      <div class="provider-grid">
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark supabase-mark">S</span><span class="provider-state">Disponível</span></div><h3>Supabase</h3><p>PostgreSQL, autenticação, armazenamento e APIs.</p><button type="button" class="secondary" data-provider-connect="supabase" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark firebase-mark">F</span><span class="provider-state">Disponível</span></div><h3>Firebase</h3><p>Autenticação, Firestore e serviços da plataforma Google.</p><button type="button" class="secondary" data-provider-connect="firebase" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark neon-mark">N</span><span class="provider-state">Disponível</span></div><h3>Neon</h3><p>Base de dados PostgreSQL gerida na nuvem.</p><button type="button" class="secondary" data-provider-connect="neon" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark mongodb-mark">M</span><span class="provider-state">Disponível</span></div><h3>MongoDB</h3><p>Base de dados documental para dados flexíveis.</p><button type="button" class="secondary" data-provider-connect="mongodb" data-provider-type="database">Conectar</button></article>
+      </div>
+    </section>
+    <div id="projectEditorHost" class="project-editor-host" hidden></div>
+    <section id="projectRepositoryArea" class="project-module" data-project-module="repository" hidden>
+      <div class="project-module-heading repository-project-heading"><div><span class="eyebrow">CONTROLO DE VERSÕES</span><h1>Repositório do projecto</h1><p>Branches, ficheiros, commits e histórico deste projecto.</p></div><span id="projectRepositoryVisibility" class="repository-visibility-badge">▣ Privado</span></div>
+      <div id="repositoryLayout" class="repository-layout project-repository-layout">
+        <section id="repositoryDetail" class="repository-detail" aria-live="polite"></section>
+      </div>
+    </section>
+    <section id="projectAiArea" class="project-module" data-project-module="ai" hidden>
+      <div class="project-module-heading"><span class="eyebrow">ASSISTENTE DE DESENVOLVIMENTO</span><h1>LUZA CODE AI</h1><p>Assistente de programação ligado ao contexto deste projecto.</p></div>
+      <div class="project-ai-card"><div class="ai-orb" aria-hidden="true"><span>✦</span></div><span class="ai-status-label"><i></i> Em preparação</span><h2>Desenvolva com apoio inteligente.</h2><p>Esta área será ligada ao editor e aos ficheiros do projecto na Fase 6. Poderá ajudar a criar código, explicar erros e propor melhorias.</p><div class="ai-capability-list"><div><span>01</span><strong>Compreender a estrutura do projecto</strong></div><div><span>02</span><strong>Criar e editar ficheiros</strong></div><div><span>03</span><strong>Explicar código e resolver erros</strong></div></div></div>
+    </section>
+    <section id="projectSettingsArea" class="project-module" data-project-module="settings" hidden>
+      <div class="project-module-heading"><span class="eyebrow">CONFIGURAÇÃO</span><h1>Definições do projecto</h1><p>Personalize as informações e as preferências deste projecto.</p></div>
+      <form id="projectSettingsForm" class="project-settings-form">
+        <label for="projectSettingsName">Nome do projecto</label><input id="projectSettingsName" maxlength="80" required>
+        <label for="projectSettingsDescription">Descrição</label><textarea id="projectSettingsDescription" rows="4" maxlength="500" placeholder="O que pretende construir neste projecto?"></textarea>
+        <label for="projectSettingsLanguage">Tecnologia principal</label><select id="projectSettingsLanguage"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
+        <div class="project-settings-note"><strong>Repositório</strong><span>Este projecto tem o seu próprio repositório privado, com branches e histórico.</span></div>
+        <button class="primary" type="submit">Guardar definições</button>
+      </form>
+    </section>
+    <div id="projectProviderNotice" class="project-provider-notice" role="status" hidden></div>
+  </main>
 </section>
 
 <section id="favorites" class="page">
