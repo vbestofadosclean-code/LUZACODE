@@ -7575,37 +7575,6 @@ function aiMakePayload(scope,conversation,prompt,pendingAttachments){
   const recent=(conversation.messages||[]).filter(item=>!item.pending).slice(0,-1).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
   return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
 }
-async function aiLoadIntegrationContext(projectItems,permissions,token){
-  if((!permissions.database&&!permissions.deploy)||!Array.isArray(projectItems)||!projectItems.length)return [];
-  const result=[],selected=projectItems.slice(0,8);
-  const databaseEndpoint="https://luzacode-database-api.vbestofadosclean.workers.dev/api/database";
-  const deployEndpoint="https://luzacode-database-api.vbestofadosclean.workers.dev/api/deploy";
-  async function readEndpoint(endpoint,projectId){
-    const request=authToken=>fetch(endpoint+"?projectId="+encodeURIComponent(projectId),{method:"GET",headers:{"Authorization":"Bearer "+authToken,"Accept":"application/json"}});
-    let response=await request(token);
-    if(response.status===401){
-      const user=firebaseAuth?.currentUser||currentUser;
-      if(!user?.getIdToken)throw new Error("Inicie sessão novamente.");
-      response=await request(await user.getIdToken(true));
-    }
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Consulta não autorizada.");
-    return data;
-  }
-  for(const project of selected){
-    const entry={projectId:String(project.id),projectName:String(project.name||"Projecto")};
-    if(permissions.database){
-      try{const data=await readEndpoint(databaseEndpoint,entry.projectId);entry.databaseConnections=(Array.isArray(data.connections)?data.connections:[]).slice(0,8).map(item=>({provider:String(item.provider||""),displayName:String(item.displayName||""),endpointHost:String(item.endpointHost||""),databaseName:String(item.databaseName||""),status:String(item.status||""),verificationLevel:String(item.verificationLevel||"")}));}
-      catch(error){entry.databaseUnavailable=String(error.message||"Consulta indisponível").slice(0,180);}
-    }
-    if(permissions.deploy){
-      try{const data=await readEndpoint(deployEndpoint,entry.projectId);entry.deployConnections=(Array.isArray(data.connections)?data.connections:[]).slice(0,8).map(item=>({provider:String(item.provider||""),displayName:String(item.displayName||""),targetName:String(item.targetName||""),status:String(item.status||"")}));entry.deployHistory=(Array.isArray(data.history)?data.history:[]).slice(0,5).map(item=>({provider:String(item.provider||""),targetName:String(item.targetName||""),environment:String(item.environment||""),status:String(item.status||""),url:String(item.url||"").slice(0,400),message:String(item.message||"").slice(0,240),branchName:String(item.branchName||"")}));}
-      catch(error){entry.deployUnavailable=String(error.message||"Consulta indisponível").slice(0,180);}
-    }
-    result.push(entry);
-  }
-  return result;
-}
 async function aiSendMessage(scope){
   if(aiSending)return;if(!currentUser?.uid){showAuthModal();toast("Entre na sua conta para conversar com o LUZACODE AI.");return;}
   const textarea=$(scope==="project"?"#projectAiComposer":"#aiComposer"),send=$(scope==="project"?"#projectAiSendBtn":"#aiSendBtn");
@@ -7618,7 +7587,6 @@ async function aiSendMessage(scope){
   const pendingId=createNodeId("ai_message");conversation.messages.push({id:pendingId,role:"assistant",content:"A analisar o pedido…",createdAt:new Date().toISOString(),pending:true});aiRenderScope(scope);
   try{
     const token=await currentUser.getIdToken(),payload=aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
-    payload.integrations=await aiLoadIntegrationContext(payload.projects,payload.permissions,token);
     const response=await fetch(LUZACODE_AI_API+"/api/chat",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
     const permissions=aiGetPermissions(scope);
@@ -7671,10 +7639,10 @@ function aiOpenPermissions(scope){
   aiSetMenuOpen(scope,false);aiLoadAccountState();aiPermissionEditingScope=scope;
   const project=scope==="project"?projects.find(item=>String(item.id)===String(activeProjectWorkspaceId)):null;
   $("#aiPermissionsScopeLabel").textContent=scope==="project"?"Projecto · "+(project?.name||"Projecto actual"):"Modo geral";
-  $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
+  $("#aiPermissionsScopeDescription").textContent=scope==="project"?"As permissões de execução, Bases de Dados e Deploy aplicam-se apenas a este projecto.":"Na IA principal, execução, Bases de Dados e Deploy ficam indisponíveis. Concede essas permissões dentro de cada projecto.";
   const perms=aiGetPermissions(scope);
   Object.entries({projectList:"aiPermissionProjectList",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=["runCode"].includes(key)||(scope==="project"&&key==="projectList")||(scope==="global"&&key==="editFiles");}
+    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=(scope==="global"&&["runCode","database","deploy"].includes(key))||(scope==="project"&&key==="projectList")||(scope==="global"&&key==="editFiles");}
   });
   $("#aiPermissionsModal").hidden=false;
 }
@@ -7682,10 +7650,10 @@ function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope;
   if(scope==="project"){
     const id=String(activeProjectWorkspaceId||"");if(reset)delete aiPermissionStore.projects[id];
-    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,database:!!$("#aiPermissionDatabase")?.checked,deploy:!!$("#aiPermissionDeploy")?.checked,runCode:false};
+    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,database:!!$("#aiPermissionDatabase")?.checked,deploy:!!$("#aiPermissionDeploy")?.checked,runCode:!!$("#aiPermissionRunCode")?.checked};
   }else{
     if(reset)aiPermissionStore.global=null;
-    else aiPermissionStore.global={projectList:!!$("#aiPermissionProjectList")?.checked,readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,database:!!$("#aiPermissionDatabase")?.checked,deploy:!!$("#aiPermissionDeploy")?.checked,runCode:false};
+    else aiPermissionStore.global={projectList:!!$("#aiPermissionProjectList")?.checked,readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,database:false,deploy:false,runCode:false};
   }
   aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
 }
