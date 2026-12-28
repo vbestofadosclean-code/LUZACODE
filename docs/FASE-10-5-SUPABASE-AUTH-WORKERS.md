@@ -18,40 +18,43 @@ A validação dos tokens é feita pelo endpoint oficial de utilizador autenticad
 
 ## 2. Workers publicados
 
-| Worker | URL | Estado |
+| Worker | URL | Estado da configuração |
 |---|---|---|
-| IA | `https://luzacode-ai-fase8-preview.vbestofadosclean.workers.dev` | Código Fase 5 publicado; binding AI e variáveis Supabase confirmados |
-| Bases de Dados/Deploy | `https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev` | Novo Worker isolado publicado; D1 e variáveis Supabase confirmados |
-| Plugins globais | `https://luzacode-account-plugins-preview.vbestofadosclean.workers.dev` | Worker publicado; D1 e variáveis Supabase confirmados |
+| IA | `https://luzacode-ai-fase8-preview.vbestofadosclean.workers.dev` | Deployment activo a 100%; binding AI e variáveis Supabase confirmados |
+| Bases de Dados/Deploy | `https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev` | Deployment activo a 100%; D1, variáveis Supabase e Secret `DATABASE_ENCRYPTION_KEY` presentes |
+| Plugins globais | `https://luzacode-account-plugins-preview.vbestofadosclean.workers.dev` | Deployment activo a 100%; D1, variáveis Supabase e Secret `PLUGIN_ENCRYPTION_KEY` presentes |
 
-Todos os três deployments de Preview foram confirmados a 100% do tráfego do respectivo Worker.
+A API de gestão da Cloudflare confirma os nomes e o tipo Secret dos bindings. Os valores dos secrets são write-only e não foram lidos nem expostos.
 
-Variáveis de ambiente já configuradas em cada Worker:
+Variáveis públicas presentes nos três Workers:
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
 
 Não foi colocada nenhuma chave `service_role` ou chave secreta Supabase nos Workers.
 
-## 3. Bases D1 de Preview
+## 3. Segredos de cifragem — formatos específicos
 
-Foi criada a base `luzacode-connections-fase5-preview` (`884b48d4-a1f4-4371-9145-4a3f8cd9baae`) na região europeia, com as três tabelas e os quatro índices usados pelo Worker de Bases de Dados/Deploy.
+Os dois Workers usam formatos diferentes. As chaves devem ser independentes e geradas separadamente:
 
-O Worker de Plugins usa a base existente `luzacode-account-plugins-preview` (`65442b97-a8b6-4750-a919-96be6c94474f`). As tabelas foram verificadas e estavam vazias.
+| Worker | Nome exacto | Formato esperado pelo código |
+|---|---|---|
+| `luzacode-database-api-fase5-preview` | `DATABASE_ENCRYPTION_KEY` | 32 bytes aleatórios representados por 64 caracteres hexadecimais |
+| `luzacode-account-plugins-preview` | `PLUGIN_ENCRYPTION_KEY` | 32 bytes aleatórios codificados em Base64 |
 
-A base antiga `luzacode-connections-preview` não foi apagada nem alterada por esta fase. Antes de isolar o Preview, foram confirmados zero registos nas três tabelas de ligações/histórico. Não foram copiados dados nem credenciais entre ambientes.
+Para gerar a chave hexadecimal da Base de Dados no SQL Editor do Supabase:
 
-## 4. Segredos ainda necessários
+```sql
+SELECT encode(
+  decode(
+    replace(gen_random_uuid()::text, '-', '') ||
+    replace(gen_random_uuid()::text, '-', ''),
+    'hex'
+  ),
+  'hex'
+) AS secret;
+```
 
-A publicação e o binding dos segredos são separados. Por segurança, os valores das chaves de cifragem não foram enviados em variáveis públicas nem incluídos no repositório.
-
-É necessário criar estes dois bindings do tipo **Secret** no painel Cloudflare:
-
-| Worker | Nome exacto do Secret |
-|---|---|
-| `luzacode-database-api-fase5-preview` | `DATABASE_ENCRYPTION_KEY` |
-| `luzacode-account-plugins-preview` | `PLUGIN_ENCRYPTION_KEY` |
-
-Cada segredo deve ser gerado de forma independente, com 32 bytes aleatórios codificados em Base64. No SQL Editor do projecto Supabase, gerar uma chave com:
+Para gerar a chave Base64 dos Plugins:
 
 ```sql
 SELECT encode(
@@ -64,20 +67,22 @@ SELECT encode(
 ) AS secret;
 ```
 
-Executar a consulta duas vezes, uma para cada Worker. Copiar cada valor directamente do SQL Editor para o respectivo Secret no Cloudflare. Não enviar os valores por mensagem nem guardá-los no GitHub.
+Cada resultado deve ser colocado directamente como Secret no Worker correspondente. Não enviar os valores por mensagem nem guardá-los no GitHub.
 
-No Cloudflare:
-1. Abrir **Workers & Pages**.
-2. Seleccionar o Worker indicado.
-3. Abrir **Settings → Variables and Secrets**.
-4. Escolher **Add** e seleccionar o tipo **Secret** (não Plain Text).
-5. Introduzir o nome indicado e o valor Base64 gerado.
-6. Guardar e publicar a nova versão.
+Na última verificação da Cloudflare:
+- `DATABASE_ENCRYPTION_KEY` estava presente como `secret_text` no Worker de Base de Dados.
+- `PLUGIN_ENCRYPTION_KEY` estava presente como `secret_text` no Worker de Plugins.
+- Também foi encontrado um Secret extra `DATABASE_ENCRYPTION_KEY` no Worker de Plugins. O código desse Worker não o utiliza; pode ser removido para manter a separação de segredos.
 
-Depois de adicionar os segredos, confirmar:
-- `GET /health` no Worker de Plugins deve devolver `connectionsEnabled: true`.
-- Os endpoints protegidos dos Workers devem aceitar apenas uma sessão Supabase válida.
-- A ligação a um projecto deve ser recusada quando o utilizador não for o proprietário segundo RLS.
+A presença do binding confirma o nome e o tipo, mas não permite confirmar o conteúdo write-only. O formato do valor da Base de Dados depende de ter sido usado o SQL hexadecimal acima.
+
+## 4. Bases D1 de Preview
+
+Foi criada a base `luzacode-connections-fase5-preview` (`884b48d4-a1f4-4371-9145-4a3f8cd9baae`) na região europeia, com as três tabelas e os quatro índices usados pelo Worker de Bases de Dados/Deploy.
+
+O Worker de Plugins usa a base existente `luzacode-account-plugins-preview` (`65442b97-a8b6-4750-a919-96be6c94474f`). As tabelas foram verificadas e estavam vazias.
+
+A base antiga `luzacode-connections-preview` não foi apagada nem alterada por esta fase. Antes de isolar o Preview, foram confirmados zero registos nas três tabelas de ligações/histórico. Não foram copiados dados nem credenciais entre ambientes.
 
 ## 5. Isolamento do ambiente antigo
 
@@ -94,14 +99,16 @@ A configuração antiga e a base D1 antiga permanecem preservadas. O Worker AI u
 - [x] Confirmar os bindings D1/AI e as variáveis públicas Supabase.
 - [x] Criar D1 isolada para Bases de Dados/Deploy.
 - [x] Restaurar o endpoint antigo de Bases de Dados.
-- [ ] Adicionar os dois segredos de cifragem no painel Cloudflare.
-- [ ] Confirmar o estado `connectionsEnabled` do Worker Plugins.
+- [x] Confirmar os nomes e tipos Secret dos dois bindings necessários nos respectivos Workers.
+- [x] Confirmar que a coluna `projects.owner_id`, a tabela e as políticas RLS correspondem à verificação de propriedade.
+- [ ] Confirmar o valor hexadecimal de `DATABASE_ENCRYPTION_KEY` (o valor não é legível pela API de gestão).
+- [ ] Confirmar `GET /health` no Worker de Plugins com `connectionsEnabled: true`.
 - [ ] Publicar a branch da aplicação no Cloudflare Pages Preview.
 - [ ] Testar login, IA, Plugins, ligações de bases de dados e Deploy com uma conta autenticada.
 - [ ] Testar isolamento dos dados entre duas contas.
 - [ ] Testar no navegador Android.
 
-**Estado:** código e três Workers de Preview publicados. A configuração operacional dos dois Workers que cifram credenciais depende da adição manual dos dois bindings Secret acima. A Fase 5 não deve ser marcada como concluída antes desses segredos e dos testes ponta-a-ponta.
+**Estado:** código e três Workers de Preview publicados; os nomes dos Secrets necessários estão agora nos respectivos Workers. A Fase 5 ainda não está concluída: falta confirmar o valor write-only da chave da Base de Dados, validar os endpoints em execução, publicar o Pages Preview da branch e concluir os testes ponta-a-ponta.
 
 ## 7. Segurança
 
