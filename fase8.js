@@ -380,7 +380,7 @@
       '<article class="ai-plugin-provider-card" data-plugin-card="'+service.kind+'" data-provider="'+service.id+'">'+
         '<div class="ai-plugin-provider-top"><span class="ai-plugin-provider-mark">'+escapeHtml(service.mark)+'</span><span class="ai-plugin-provider-state" data-plugin-state="'+service.id+'">A verificar</span></div>'+
         '<strong>'+escapeHtml(service.name)+'</strong><p>'+escapeHtml(service.description)+'</p>'+
-        '<div class="ai-plugin-provider-actions"><button type="button" class="secondary" data-ai-plugin-connect="'+service.kind+'" data-provider="'+service.id+'">Conectar</button>'+
+        '<div class="ai-plugin-provider-actions"><button type="button" class="secondary" data-ai-plugin-connect="'+service.kind+'" data-provider="'+service.id+'" disabled>Conectar</button>'+
         '<button type="button" class="secondary ai-plugin-disconnect" data-ai-plugin-disconnect="'+service.id+'" hidden>Desligar</button></div>'+
       '</article>'
     ).join("");
@@ -389,8 +389,27 @@
     renderProviderCards("database");renderProviderCards("deploy");
     const status=$id("aiPluginsStatus");
     if(status)status.textContent="A consultar as ligações globais da conta…";
-    void aiRefreshPluginStatuses();
+    void aiCheckPluginService();
   };
+  async function aiCheckPluginService(){
+    const status=$id("aiPluginsStatus");
+    const buttons=[...document.querySelectorAll("[data-ai-plugin-connect]")];
+    buttons.forEach(button=>button.disabled=true);
+    try{
+      const response=await fetch(ACCOUNT_PLUGIN_API+"/health",{headers:{Accept:"application/json"}});
+      const health=await response.json().catch(()=>({}));
+      if(!response.ok||health.connectionsEnabled!==true){
+        if(status)status.textContent="O serviço seguro de ligações ainda não está activo neste preview. Por segurança, os campos de credenciais permanecem bloqueados até a cifragem no servidor estar configurada.";
+        document.querySelectorAll("[data-plugin-state]").forEach(state=>state.textContent="Configuração pendente");
+        return;
+      }
+      buttons.forEach(button=>button.disabled=false);
+      await aiRefreshPluginStatuses();
+    }catch(_){
+      if(status)status.textContent="O serviço seguro de ligações ainda não está disponível neste preview. Nenhuma credencial será solicitada enquanto a ligação segura não estiver pronta.";
+      document.querySelectorAll("[data-plugin-state]").forEach(state=>state.textContent="Serviço indisponível");
+    }
+  }
   async function aiRefreshPluginStatuses(){
     const status=$id("aiPluginsStatus");
     try{
