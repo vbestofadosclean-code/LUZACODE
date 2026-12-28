@@ -1768,3 +1768,34 @@ body.dark .ai-permissions-safety{background:#27234a}
  .repository-files-toolbar>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}
  .repository-files-toolbar .repo-file-toolbar-btn[data-repo-action="commit"]{grid-column:1/-1}
 }
+
+
+/* Fase 8.1 — destino explícito para raiz e movimento por toque no editor. */
+.file-root-drop{display:flex;align-items:center;gap:8px;min-height:38px;margin:2px 0 8px;padding:8px 10px;border:1px dashed #66748e;border-radius:8px;background:rgba(120,140,180,.08);color:#aebbd0;font-size:11px;font-weight:700;transition:background .12s,border-color .12s, color .12s;user-select:none}
+.file-root-drop .luza-icon{width:15px;height:15px;flex:0 0 15px}
+.file-root-drop small{margin-left:auto;color:#8592a8;font-size:9px;font-weight:500}
+.file-root-drop.drop-active{border:1px solid #9fbaff;background:rgba(79,110,180,.28);color:#fff;outline:2px dashed #9fbaff;outline-offset:-3px}
+.file-tree.touch-dragging{overflow-y:auto;overscroll-behavior:contain}
+.file-tree.touch-dragging .file-node{touch-action:none}
+.file-drag-ghost{position:fixed;z-index:10000;left:0;top:0;max-width:min(240px,70vw);padding:9px 13px;border:1px solid #8da6d8;border-radius:9px;background:#1c2940;color:#fff;font-size:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.32);pointer-events:none;opacity:.95;transform:translate(-50%,-130%)}
+.file-node.folder-node.drop-target{background:#354768;outline:2px dashed #9fbaff;outline-offset:-2px;color:#fff}
+.ai-plugin-provider-actions{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+.ai-plugin-provider-actions .ai-plugin-disconnect{width:auto;min-width:58px;color:var(--muted);font-size:9px}
+.ai-plugin-provider-actions .ai-plugin-disconnect[hidden]{display:none}
+.ai-plugin-credential-card{width:min(620px,calc(100vw - 24px));max-height:92vh;overflow:auto}
+.ai-plugin-credential-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.ai-plugin-credential-field{display:grid;gap:6px;min-width:0;color:var(--text);font-size:12px;font-weight:700}
+.ai-plugin-credential-field:has(textarea){grid-column:1/-1}
+.ai-plugin-credential-field em{color:var(--muted);font-size:9px;font-style:normal;font-weight:500}
+.ai-plugin-credential-field input,.ai-plugin-credential-field textarea{width:100%;min-width:0;min-height:40px;padding:10px 11px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);font:inherit;font-size:12px}
+.ai-plugin-credential-field textarea{min-height:150px;resize:vertical;font:11px/1.5 Consolas,monospace}
+.ai-plugin-credential-field small{color:var(--muted);font-size:10px;line-height:1.45;font-weight:500}
+.ai-plugin-credential-note{margin:14px 0;padding:10px 12px;border-radius:9px;background:var(--bg);color:var(--muted);font-size:10px;line-height:1.5}
+#aiPluginCredentialError:empty{display:none}
+@media(max-width:600px){
+  .file-root-drop{min-height:44px;font-size:12px}
+  .ai-plugin-credential-fields{grid-template-columns:1fr}
+  .ai-plugin-credential-card{padding:16px}
+  .ai-plugin-provider-actions{grid-template-columns:1fr}
+  .ai-plugin-provider-actions .ai-plugin-disconnect{width:100%}
+}
