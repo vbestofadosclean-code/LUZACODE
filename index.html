@@ -509,8 +509,8 @@ console.log(saudar());</pre>
         <label class="ai-permission-row"><span><strong>Criar branches</strong><small>Permite propor uma nova branch. A criação só acontece após confirmação.</small></span><input type="checkbox" id="aiPermissionBranches" data-ai-permission="branches"></label>
       </section>
       <section class="ai-global-only"><h3>Plugins da conta</h3>
-        <label class="ai-permission-row"><span><strong>Plugin de bases de dados</strong><small>Permite consultar ligações e estado dos projectos onde tem um plugin ligado. Não executa SQL nem altera dados.</small></span><input type="checkbox" id="aiPermissionDatabase" data-ai-permission="database"></label>
-        <label class="ai-permission-row"><span><strong>Plugin de Deploy</strong><small>Permite preparar pré-visualizações nos serviços ligados, apenas em projectos autorizados. Produção não é permitida pela IA.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy"></label>
+        <label class="ai-permission-row"><span><strong>Plugin de bases de dados</strong><small>Permite à IA consultar a conta de base de dados ligada e usar as operações que forem autorizadas e implementadas. Não concede acesso automático ao código dos projectos.</small></span><input type="checkbox" id="aiPermissionDatabase" data-ai-permission="database"></label>
+        <label class="ai-permission-row"><span><strong>Plugin de Deploy</strong><small>Permite à IA consultar a conta de publicação ligada e usar as operações de Deploy que forem activadas. O acesso aos ficheiros de um projecto continua a depender de permissões próprias.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy"></label>
       </section>
     </div>
     <div class="ai-permissions-safety"><strong>Limites de segurança</strong><p>A IA de um projecto não pode aceder a outros projectos. Palavras-passe, tokens e chaves privadas nunca são partilhados com o modelo. Alterações em ficheiros, commits, branches e Deploys exigem confirmação. A permissão de base de dados permite apenas consultar a ligação nesta fase.</p></div>
@@ -528,18 +528,13 @@ console.log(saudar());</pre>
 <div id="aiPluginsModal" class="ai-permissions-modal ai-plugins-modal" hidden>
   <button type="button" class="ai-modal-backdrop" data-ai-close-plugins aria-label="Fechar Plugins"></button>
   <section class="ai-permissions-card ai-plugins-card ai-plugins-hub" role="dialog" aria-modal="true" aria-labelledby="aiPluginsTitle">
-    <header><div><span class="eyebrow">CENTRO DE INTEGRAÇÕES</span><h2 id="aiPluginsTitle">Plugins</h2><p>Conecte os serviços que pretende utilizar nos seus projectos. Cada ligação continua associada ao projecto seleccionado.</p></div><button type="button" class="provider-modal-close" data-ai-close-plugins aria-label="Fechar">×</button></header>
-    <div class="ai-plugins-project-select">
-      <label for="aiPluginTargetProject">Projecto onde pretende utilizar os serviços</label>
-      <select id="aiPluginTargetProject"><option value="">Seleccione um projecto</option></select>
-      <small>As credenciais são guardadas de forma cifrada no servidor e nunca são enviadas à IA.</small>
-    </div>
-    <div class="ai-plugins-info"><strong>Como funciona</strong><p>Escolha um serviço e ligue uma conta ou credencial que já tenha. A ligação é testada e fica disponível apenas no projecto escolhido.</p><small>As ligações de bases de dados verificam acesso e estado; ainda não executam SQL nem criam tabelas. O Deploy por IA suporta pré-visualizações em Cloudflare Pages, Netlify e Vercel. Render continua a usar o repositório Git já ligado ao serviço e deve ser publicado manualmente.</small></div>
+    <header><div><span class="eyebrow">CENTRO DE INTEGRAÇÕES</span><h2 id="aiPluginsTitle">Plugins</h2><p>Conecte a IA principal às suas contas existentes. Cada ligação fica associada à sua conta LUZACODE e pode ser reutilizada em qualquer projecto.</p></div><button type="button" class="provider-modal-close" data-ai-close-plugins aria-label="Fechar">×</button></header>
+    <div class="ai-plugins-info"><strong>Uma ligação por conta, não por projecto</strong><p>O botão «Conectar» valida o acesso à sua conta no próprio serviço. Depois de ligada, a conta pode ser reutilizada nos projectos sem voltar a introduzir credenciais.</p><small>As credenciais são cifradas no servidor e nunca são enviadas ao modelo. A ligação da conta não dá automaticamente à IA acesso ao código de todos os projectos; as permissões de projectos continuam separadas. As operações reais de criação, gestão de bases de dados e publicação serão activadas por serviço depois de testes específicos.</small></div>
     <div class="ai-plugins-provider-groups">
       <section><div class="ai-plugins-group-heading"><div><span class="eyebrow">BASES DE DADOS</span><h3>Conecte a sua base de dados</h3></div><span>4 serviços</span></div><div id="aiPluginDatabaseGrid" class="ai-plugin-provider-grid"></div></section>
       <section><div class="ai-plugins-group-heading"><div><span class="eyebrow">DEPLOY</span><h3>Conecte o serviço de publicação</h3></div><span>4 serviços</span></div><div id="aiPluginDeployGrid" class="ai-plugin-provider-grid"></div></section>
     </div>
-    <div id="aiPluginsStatus" class="ai-plugins-status" role="status" aria-live="polite">Seleccione um projecto para consultar as ligações.</div>
+    <div id="aiPluginsStatus" class="ai-plugins-status" role="status" aria-live="polite">A consultar as ligações da conta…</div>
     <footer><button type="button" class="secondary" data-ai-close-plugins>Fechar</button></footer>
   </section>
 </div>
