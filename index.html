@@ -6,10 +6,8 @@
 <meta name="description" content="LUZACODE V1 — aprender, criar, testar e guardar projetos de programação.">
 <title>LUZACODE V1</title>
 <link rel="stylesheet" href="style.css">
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script src="supabase-client.js"></script>
 </head>
 <body class="auth-required">
 <div id="authGate" class="auth-screen" role="main" aria-labelledby="authGateTitle">
@@ -27,6 +25,20 @@
       <p class="auth-error" id="authError" role="alert" aria-live="polite"></p>
       <p class="auth-status" id="authStatus" aria-live="polite">A verificar o serviço de contas…</p>
     </form>
+    <button id="forgotPasswordBtn" class="auth-local-btn" type="button">Esqueci-me da palavra-passe</button>
+    <section id="passwordRecoveryPanel" class="auth-recovery-panel" hidden aria-labelledby="passwordRecoveryTitle">
+      <h2 id="passwordRecoveryTitle">Criar nova palavra-passe</h2>
+      <p class="auth-status">Escolha uma nova palavra-passe para a sua conta LUZACODE.</p>
+      <form id="passwordRecoveryForm" novalidate>
+        <label for="authNewPassword">Nova palavra-passe</label>
+        <input id="authNewPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres" required>
+        <label for="authConfirmPassword">Confirmar palavra-passe</label>
+        <input id="authConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Repita a nova palavra-passe" required>
+        <div class="auth-actions"><button class="primary" id="saveNewPasswordBtn" type="submit">Guardar nova palavra-passe</button></div>
+      </form>
+      <p id="passwordRecoveryStatus" class="auth-status" role="status" aria-live="polite"></p>
+      <button id="cancelPasswordRecoveryBtn" class="auth-local-btn" type="button">Voltar ao início de sessão</button>
+    </section>
     <button id="localModeBtn" class="auth-local-btn" type="button" hidden>Continuar sem conta (modo local)</button>
     <p class="auth-footnote">Os projectos e o progresso são separados por conta.</p>
   </div>
@@ -542,6 +554,6 @@ console.log(saudar());</pre>
 </div>
 <script src="app.js"></script>
 <script src="fase8.js"></script>
-<script src="supabase-migration.js"></script>
+
 </body>
 </html>
