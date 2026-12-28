@@ -95,6 +95,115 @@
     }
   },true);
 
+  /* Editor: zona explícita para a raiz e arrastar/soltar compatível com toque. */
+  const baseRenderFileTree=renderFileTree;
+  renderFileTree=function(){
+    baseRenderFileTree();
+    const tree=$id("fileTree");
+    if(!tree||!editorProject)return;
+    const previous=tree.querySelector(".file-root-drop");
+    if(previous)previous.remove();
+    const root=document.createElement("div");
+    root.className="file-root-drop";
+    root.dataset.dropTarget="root";
+    root.setAttribute("role","region");
+    root.setAttribute("aria-label","Raiz do projecto. Largue aqui para retirar um ficheiro de uma pasta.");
+    root.innerHTML=luzaIcon("folder-open",15)+"<span>Raiz do projecto</span><small>Largue aqui para retirar da pasta</small>";
+    tree.prepend(root);
+  };
+  const fileTree=$id("fileTree");
+  if(fileTree&&editorProject)renderFileTree();
+  let touchFileDrag=null,touchFileDragTimer=null,touchFileDragGhost=null,touchClickBlockedUntil=0;
+  function clearTouchFileDrag(){
+    if(touchFileDragTimer){clearTimeout(touchFileDragTimer);touchFileDragTimer=null;}
+    if(touchFileDragGhost){touchFileDragGhost.remove();touchFileDragGhost=null;}
+    $id("fileTree")?.classList.remove("touch-dragging");
+    $id("fileTree")?.querySelectorAll(".drop-target,.drop-active").forEach(node=>node.classList.remove("drop-target","drop-active"));
+  }
+  function touchDropTargetAt(x,y){
+    const target=document.elementFromPoint(x,y);
+    const folder=target?.closest?.('.folder-node[data-drop-target="folder"]');
+    if(folder)return {type:"folder",id:String(folder.dataset.nodeId),node:folder};
+    const root=target?.closest?.(".file-root-drop");
+    if(root)return {type:"root",id:null,node:root};
+    return null;
+  }
+  fileTree?.addEventListener("pointerdown",event=>{
+    if(event.pointerType!=="touch"&&event.pointerType!=="pen")return;
+    const node=event.target.closest('.file-node[data-node-type="file"][data-node-id]');
+    if(!node||event.target.closest("[data-node-action]"))return;
+    const id=String(node.dataset.nodeId);
+    if(!getFileById(id))return;
+    touchFileDrag={id,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,active:false};
+    touchFileDragTimer=setTimeout(()=>{
+      if(!touchFileDrag||touchFileDrag.id!==id)return;
+      touchFileDrag.active=true;
+      const label=node.querySelector(".file-name")?.textContent?.trim()||"Ficheiro";
+      touchFileDragGhost=document.createElement("div");
+      touchFileDragGhost.className="file-drag-ghost";
+      touchFileDragGhost.textContent=label;
+      document.body.appendChild(touchFileDragGhost);
+      $id("fileTree")?.classList.add("touch-dragging");
+      node.classList.add("dragging");
+      touchFileDragGhost.style.left=touchFileDrag.x+"px";
+      touchFileDragGhost.style.top=touchFileDrag.y+"px";
+      event.preventDefault();
+    },420);
+  },{passive:false});
+  document.addEventListener("pointermove",event=>{
+    if(!touchFileDrag)return;
+    touchFileDrag.x=event.clientX;touchFileDrag.y=event.clientY;
+    const distance=Math.hypot(event.clientX-touchFileDrag.startX,event.clientY-touchFileDrag.startY);
+    if(!touchFileDrag.active&&distance>12){
+      clearTouchFileDrag();touchFileDrag=null;return;
+    }
+    if(!touchFileDrag.active)return;
+    event.preventDefault();
+    if(touchFileDragGhost){
+      touchFileDragGhost.style.left=event.clientX+"px";
+      touchFileDragGhost.style.top=event.clientY+"px";
+    }
+    const tree=$id("fileTree");
+    tree?.querySelectorAll(".drop-target,.drop-active").forEach(node=>node.classList.remove("drop-target","drop-active"));
+    const target=touchDropTargetAt(event.clientX,event.clientY);
+    if(target)target.node.classList.add(target.type==="folder"?"drop-target":"drop-active");
+  },{passive:false});
+  function finishTouchFileDrag(event){
+    if(!touchFileDrag)return;
+    const drag=touchFileDrag;
+    const active=drag.active;
+    const target=active?touchDropTargetAt(event.clientX,event.clientY):null;
+    touchFileDrag=null;
+    clearTouchFileDrag();
+    if(active){
+      touchClickBlockedUntil=Date.now()+650;
+      if(target){
+        moveFileToFolder(drag.id,target.type==="folder"?target.id:null);
+      }else{
+        toast("Largue o ficheiro sobre uma pasta ou na zona «Raiz do projecto».");
+      }
+    }
+  }
+  document.addEventListener("pointerup",finishTouchFileDrag);
+  document.addEventListener("pointercancel",()=>{
+    touchFileDrag=null;clearTouchFileDrag();
+  });
+  fileTree?.addEventListener("click",event=>{
+    if(Date.now()<touchClickBlockedUntil){
+      event.preventDefault();event.stopImmediatePropagation();touchClickBlockedUntil=0;
+    }
+  },true);
+  fileTree?.addEventListener("dragover",event=>{
+    const isInternal=!!document.querySelector("#fileTree .file-node.dragging");
+    const root=fileTree.querySelector(".file-root-drop");
+    if(!root)return;
+    if(isInternal&&!event.target.closest('.folder-node[data-drop-target="folder"]'))root.classList.add("drop-active");
+    else root.classList.remove("drop-active");
+  });
+  fileTree?.addEventListener("dragleave",event=>{
+    if(event.relatedTarget&&fileTree.contains(event.relatedTarget))return;
+    fileTree.querySelector(".file-root-drop")?.classList.remove("drop-active");
+  });
   /* Permissões: configuração independente para IA principal e IA de cada projecto. */
   aiDefaultPermissions=function(){
     return {projectList:true,allProjects:false,readFiles:false,attachments:true,editFiles:false,
