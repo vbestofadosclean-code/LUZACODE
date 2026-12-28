@@ -312,7 +312,7 @@
   }
 
   class SupabaseFirestoreCompat {
-    collection(name) { return new CompatCollectionRef(["users", String(name)]); }
+    collection(name) { return new CompatCollectionRef([String(name)]); }
     batch() { return new CompatBatch(); }
   }
 
