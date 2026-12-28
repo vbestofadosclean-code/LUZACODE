@@ -857,7 +857,7 @@
   }
 
   window.luzaSupabaseData = {
-    createFirestoreAdapter: createAdapter,
+    createDataAdapter: createAdapter,
     version: "1.0.0"
   };
 })();
