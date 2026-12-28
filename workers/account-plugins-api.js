@@ -1,4 +1,3 @@
-const FIREBASE_PROJECT_ID = "luzacode-5ed59";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const PROVIDERS = {
@@ -11,12 +10,10 @@ const PROVIDERS = {
   vercel:{category:"deploy",label:"Vercel"},
   render:{category:"deploy",label:"Render"}
 };
-let jwksCache=null,jwksCachedAt=0;
-
 function json(data,status=200,headers={}) {
   return new Response(JSON.stringify(data),{status,headers:{
-    "content-type":"application/json; charset=utf-8",
-    "cache-control":"no-store","x-content-type-options":"nosniff",...headers
+    "content-type":"application/json; charset=utf-8","cache-control":"no-store",
+    "x-content-type-options":"nosniff",...headers
   }});
 }
 function corsHeaders(request) {
@@ -34,35 +31,30 @@ function fromB64(value) {
   const s=String(value),padded=s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4);
   const raw=atob(padded);return Uint8Array.from(raw,char=>char.charCodeAt(0));
 }
-function decodeJwtPart(value){return JSON.parse(decoder.decode(fromB64(value)));}
 function safeText(value,max=200){return String(value??"").replace(/\u0000/g,"").trim().slice(0,max);}
 function randomId(){return crypto.randomUUID();}
-
-async function getFirebaseJwks(){
-  if(jwksCache&&Date.now()-jwksCachedAt<45*60*1000)return jwksCache;
-  const response=await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
-    {headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});
-  if(!response.ok)throw new Error("Não foi possível validar a sessão do LUZACODE.");
-  const data=await response.json();if(!Array.isArray(data.keys))throw new Error("Não foi possível validar a sessão do LUZACODE.");
-  jwksCache=data.keys;jwksCachedAt=Date.now();return jwksCache;
+async function verifySupabaseToken(request,env){
+  const header=request.headers.get("Authorization")||"";
+  const token=header.startsWith("Bearer ")?header.slice(7).trim():"";
+  if(!token||token.length>8192)throw new Error("Inicie sessão novamente no LUZACODE.");
+  const base=String(env?.SUPABASE_URL||"").trim().replace(/\/+$/,"");
+  const key=String(env?.SUPABASE_PUBLISHABLE_KEY||"").trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base)||!key.startsWith("sb_publishable_"))
+    throw new Error("A autenticação Supabase deste serviço ainda não está configurada.");
+  let response;
+  try{
+    response=await fetch(base+"/auth/v1/user",{
+      method:"GET",headers:{"apikey":key,"Authorization":"Bearer "+token,"Accept":"application/json"},
+      signal:AbortSignal.timeout(10000)
+    });
+  }catch(_){throw new Error("O serviço de autenticação Supabase não respondeu.");}
+  if(response.status===401||response.status===403)throw new Error("A sessão expirou ou não é válida. Entre novamente no LUZACODE.");
+  if(!response.ok)throw new Error("Não foi possível validar a sessão no Supabase.");
+  const user=await response.json().catch(()=>null),uid=String(user?.id||"");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid))
+    throw new Error("A resposta de autenticação do Supabase não contém uma conta válida.");
+  return uid;
 }
-async function verifyFirebaseToken(request){
-  const header=request.headers.get("Authorization")||"",token=header.startsWith("Bearer ")?header.slice(7).trim():"";
-  if(!token||token.length>5000)throw new Error("Inicie sessão novamente no LUZACODE.");
-  const pieces=token.split(".");if(pieces.length!==3)throw new Error("A sessão da conta não é válida.");
-  const jwtHeader=decodeJwtPart(pieces[0]),claims=decodeJwtPart(pieces[1]),now=Math.floor(Date.now()/1000);
-  if(jwtHeader.alg!=="RS256"||!jwtHeader.kid||claims.aud!==FIREBASE_PROJECT_ID||
-    claims.iss!=="https://securetoken.google.com/"+FIREBASE_PROJECT_ID||!claims.sub||claims.sub.length>128||
-    !claims.exp||claims.exp<now-30||!claims.iat||claims.iat>now+60||!claims.auth_time||claims.auth_time>now+60)
-    throw new Error("A sessão expirou. Entre novamente no LUZACODE.");
-  const jwks=await getFirebaseJwks(),jwk=jwks.find(item=>item.kid===jwtHeader.kid);
-  if(!jwk){jwksCache=null;throw new Error("A chave de sessão mudou. Entre novamente no LUZACODE.");}
-  const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
-  const valid=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,fromB64(pieces[2]),encoder.encode(pieces[0]+"."+pieces[1]));
-  if(!valid)throw new Error("A sessão da conta não é válida.");
-  return claims.sub;
-}
-
 function validateCredentialShape(provider,input){
   if(!input||typeof input!=="object"||Array.isArray(input))throw new Error("Preencha os dados de ligação.");
   const c={};
@@ -270,11 +262,12 @@ export default {
     const cors=corsHeaders(request);
     if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
     const url=new URL(request.url);
-    if(url.pathname==="/health"&&request.method==="GET")return json({status:"ok",connectionsEnabled:!!env.DB&&!!env.PLUGIN_ENCRYPTION_KEY},200,cors);
+    if(url.pathname==="/health"&&request.method==="GET")return json({status:"ok",connectionsEnabled:!!env.DB&&!!env.PLUGIN_ENCRYPTION_KEY&&!!env.SUPABASE_URL&&!!env.SUPABASE_PUBLISHABLE_KEY},200,cors);
     if(request.headers.get("Origin")&&!cors["Access-Control-Allow-Origin"])return json({error:"Origem não autorizada."},403,cors);
     try{
-      if(!env.DB)return json({error:"A base de dados de Plugins não está ligada."},503,cors);
-      const userId=await verifyFirebaseToken(request);
+      if(!env.DB||!env.PLUGIN_ENCRYPTION_KEY)return json({error:"O armazenamento seguro de Plugins não está configurado."},503,cors);
+      if(!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return json({error:"A autenticação Supabase de Plugins não está configurada."},503,cors);
+      const userId=await verifySupabaseToken(request,env);
       if(url.pathname==="/api/connections"&&request.method==="GET")
         return json({connections:await listConnections(env,userId)},200,cors);
       if(url.pathname==="/api/connections"&&request.method==="POST"){
@@ -299,8 +292,8 @@ export default {
       return json({error:"Endpoint não encontrado."},404,cors);
     }catch(error){
       const message=safeText(error?.message,240)||"Não foi possível concluir a operação.";
-      const status=/Inicie sessão|sessão expirou|sessão da conta|chave de sessão/i.test(message)?401:500;
-      return json({error:message},status,cors);
+      const status=/Inicie sessão|sessão expirou|não é válida/i.test(message)?401:500;
+      return json({error:message},/autenticação Supabase|armazenamento seguro|não respondeu|não foi possível validar a sessão/i.test(message)?503:status,cors);
     }
   }
 };
