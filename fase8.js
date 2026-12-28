@@ -18,6 +18,7 @@
   ];
   const DB_API="https://luzacode-database-api.vbestofadosclean.workers.dev/api/database";
   const DEPLOY_API="https://luzacode-database-api.vbestofadosclean.workers.dev/api/deploy";
+  const ACCOUNT_PLUGIN_API="https://luzacode-account-plugins-preview.vbestofadosclean.workers.dev";
   const $id=id=>document.getElementById(id);
   const providerLabel=id=>[...DB_SERVICES,...DEPLOY_SERVICES].find(x=>x.id===id)?.name||id;
   const safeError=(e,fallback)=>String(e&&e.message||fallback||"Não foi possível concluir a operação.");
@@ -107,7 +108,6 @@
       return {...defaults,...saved,projectList:false,allProjects:false,runCode:false};
     }
     const saved={...defaults,...(aiPermissionStore.global||{})};
-    if(!saved.allProjects){saved.database=false;saved.deploy=false;}
     return saved;
   };
   aiOpenPermissions=function(scope){
@@ -129,9 +129,8 @@
       if(node)node.checked=!!value;
     });
     const db=$id("aiPermissionDatabase"),deploy=$id("aiPermissionDeploy");
-    const globalEnabled=!!p.allProjects;
-    if(db)db.disabled=scope==="global"&&!globalEnabled;
-    if(deploy)deploy.disabled=scope==="global"&&!globalEnabled;
+    if(db)db.disabled=scope!=="global";
+    if(deploy)deploy.disabled=scope!=="global";
     const modal=$id("aiPermissionsModal");if(modal)modal.hidden=false;
   };
   aiSavePermissions=function(reset){
@@ -160,8 +159,8 @@
           projectList:!!$id("aiPermissionProjectList")?.checked,
           readFiles:!!$id("aiPermissionReadFiles")?.checked,
           attachments:!!$id("aiPermissionAttachments")?.checked,
-          editFiles:false,database:all&&!!$id("aiPermissionDatabase")?.checked,
-          deploy:all&&!!$id("aiPermissionDeploy")?.checked,
+          editFiles:false,database:!!$id("aiPermissionDatabase")?.checked,
+          deploy:!!$id("aiPermissionDeploy")?.checked,
           commits:false,branches:false,runCode:false
         };
       }
@@ -171,106 +170,170 @@
     aiRenderScope(scope);
     toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
   };
-  $id("aiPermissionAllProjects")?.addEventListener("change",event=>{
-    const enabled=!!event.target.checked;
-    ["aiPermissionDatabase","aiPermissionDeploy"].forEach(id=>{const box=$id(id);if(box){box.disabled=!enabled;if(!enabled)box.checked=false;}});
-  });
-
-  /* Centro de Plugins com os oito fornecedores e estado da ligação por projecto. */
+  /* Plugins globais: ligação validada à conta do utilizador, sem selector de projecto. */
+  const PLUGIN_FIELDS={
+    supabase:[{name:"accessToken",label:"Personal Access Token",type:"password",required:true,help:"Token da Management API. Use o menor conjunto de permissões necessário."}],
+    firebase:[{name:"serviceAccountJson",label:"JSON da conta de serviço Google",type:"textarea",required:true,help:"Cole o JSON da conta de serviço. A chave privada será cifrada no servidor; nunca a envie na conversa com a IA."}],
+    neon:[{name:"apiKey",label:"API key",type:"password",required:true},{name:"orgId",label:"ID da organização (opcional)",type:"text",required:false}],
+    mongodb:[{name:"clientId",label:"Service Account Client ID",type:"text",required:true},{name:"clientSecret",label:"Service Account Client Secret",type:"password",required:true,help:"A Atlas recomenda Service Accounts OAuth em vez das API keys legadas."}],
+    cloudflare:[{name:"apiToken",label:"API Token",type:"password",required:true,help:"Crie um token com as permissões mínimas para gerir Pages."},{name:"accountId",label:"Account ID",type:"text",required:true}],
+    netlify:[{name:"accessToken",label:"Personal Access Token",type:"password",required:true}],
+    vercel:[{name:"accessToken",label:"Access Token",type:"password",required:true},{name:"teamId",label:"Team ID (opcional)",type:"text",required:false}],
+    render:[{name:"apiKey",label:"API Key",type:"password",required:true}]
+  };
+  const pluginName=id=>[...DB_SERVICES,...DEPLOY_SERVICES].find(service=>service.id===id)?.name||id;
+  function aiPluginUser(){
+    return firebaseAuth?.currentUser||currentUser||null;
+  }
+  function aiPluginToken(){
+    const user=aiPluginUser();
+    if(!user||typeof user.getIdToken!=="function")throw new Error("Inicie sessão para gerir as ligações.");
+    return user.getIdToken();
+  }
+  function ensurePluginCredentialModal(){
+    let modal=$id("aiPluginCredentialModal");
+    if(modal)return modal;
+    modal=document.createElement("div");
+    modal.id="aiPluginCredentialModal";
+    modal.className="ai-permissions-modal ai-plugins-modal";
+    modal.hidden=true;
+    modal.innerHTML=
+      '<button type="button" class="ai-modal-backdrop" data-plugin-credential-close aria-label="Fechar ligação"></button>'+
+      '<section class="ai-permissions-card ai-plugin-credential-card" role="dialog" aria-modal="true" aria-labelledby="aiPluginCredentialTitle">'+
+        '<header><div><span class="eyebrow">LIGAÇÃO SEGURA À CONTA</span><h2 id="aiPluginCredentialTitle">Conectar serviço</h2><p id="aiPluginCredentialDescription">A ligação será validada antes de ser guardada.</p></div><button type="button" class="provider-modal-close" data-plugin-credential-close aria-label="Fechar">×</button></header>'+
+        '<form id="aiPluginCredentialForm" autocomplete="off"><div id="aiPluginCredentialFields" class="ai-plugin-credential-fields"></div>'+
+          '<p class="ai-plugin-credential-note">Os dados são enviados directamente para o Worker seguro do LUZACODE por HTTPS. Não são guardados neste dispositivo nem enviados ao modelo de IA.</p>'+
+          '<div id="aiPluginCredentialError" class="ai-plugins-status" role="status" aria-live="polite"></div>'+
+          '<footer><button type="button" class="secondary" data-plugin-credential-close>Cancelar</button><button type="submit" class="primary" id="aiPluginCredentialSubmit">Validar e conectar</button></footer>'+
+        '</form>'+
+      '</section>';
+    document.body.appendChild(modal);
+    modal.addEventListener("click",event=>{
+      if(event.target.closest("[data-plugin-credential-close]"))modal.hidden=true;
+    });
+    modal.querySelector("#aiPluginCredentialForm").addEventListener("submit",aiSubmitPluginCredentials);
+    return modal;
+  }
+  let aiPluginEditingProvider="";
+  function aiOpenPluginCredentialForm(provider){
+    const fields=PLUGIN_FIELDS[provider];
+    if(!fields)return;
+    const modal=ensurePluginCredentialModal();
+    aiPluginEditingProvider=provider;
+    $id("aiPluginCredentialTitle").textContent="Conectar "+pluginName(provider);
+    $id("aiPluginCredentialDescription").textContent="Liga a IA principal à tua conta existente de "+pluginName(provider)+". Esta ligação fica disponível para qualquer projecto, sem dar automaticamente acesso ao código dos projectos.";
+    const target=$id("aiPluginCredentialFields");
+    target.innerHTML=fields.map(field=>{
+      const id="aiPluginField-"+field.name;
+      const control=field.type==="textarea"
+        ?'<textarea id="'+id+'" data-plugin-field="'+field.name+'" rows="6" spellcheck="false" autocomplete="off" '+(field.required?"required":"")+'></textarea>'
+        :'<input id="'+id+'" data-plugin-field="'+field.name+'" type="'+field.type+'" autocomplete="off" autocapitalize="off" '+(field.required?"required":"")+' />';
+      return '<label class="ai-plugin-credential-field" for="'+id+'"><span>'+escapeHtml(field.label)+(field.required?' <em>Obrigatório</em>':'')+'</span>'+control+(field.help?'<small>'+escapeHtml(field.help)+'</small>':'')+'</label>';
+    }).join("");
+    $id("aiPluginCredentialError").textContent="";
+    $id("aiPluginCredentialSubmit").disabled=false;
+    $id("aiPluginCredentialSubmit").textContent="Validar e conectar";
+    modal.hidden=false;
+    modal.querySelector("input,textarea")?.focus();
+  }
+  async function aiSubmitPluginCredentials(event){
+    event.preventDefault();
+    const provider=aiPluginEditingProvider;
+    if(!provider)return;
+    const button=$id("aiPluginCredentialSubmit"),error=$id("aiPluginCredentialError");
+    const credentials={};
+    document.querySelectorAll("#aiPluginCredentialFields [data-plugin-field]").forEach(field=>{
+      credentials[field.dataset.pluginField]=field.value.trim();
+    });
+    button.disabled=true;button.textContent="A validar…";error.textContent="A validar a conta no próprio serviço…";
+    try{
+      const token=await aiPluginToken();
+      const response=await fetch(ACCOUNT_PLUGIN_API+"/api/connections",{
+        method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({provider,credentials})
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Não foi possível validar esta ligação.");
+      document.querySelectorAll("#aiPluginCredentialFields input,#aiPluginCredentialFields textarea").forEach(field=>field.value="");
+      $id("aiPluginCredentialModal").hidden=true;
+      toast(pluginName(provider)+" conectado e validado.");
+      await aiRefreshPluginStatuses();
+    }catch(err){
+      error.textContent=safeError(err,"Não foi possível concluir a ligação.");
+      button.disabled=false;button.textContent="Tentar novamente";
+    }
+  }
   function renderProviderCards(kind){
     const services=kind==="database"?DB_SERVICES:DEPLOY_SERVICES;
     const target=$id(kind==="database"?"aiPluginDatabaseGrid":"aiPluginDeployGrid");
     if(!target)return;
     target.innerHTML=services.map(service=>
       '<article class="ai-plugin-provider-card" data-plugin-card="'+service.kind+'" data-provider="'+service.id+'">'+
-        '<div class="ai-plugin-provider-top"><span class="ai-plugin-provider-mark">'+escapeHtml(service.mark)+'</span><span class="ai-plugin-provider-state" data-plugin-state="'+service.id+'">Não ligado</span></div>'+
+        '<div class="ai-plugin-provider-top"><span class="ai-plugin-provider-mark">'+escapeHtml(service.mark)+'</span><span class="ai-plugin-provider-state" data-plugin-state="'+service.id+'">A verificar</span></div>'+
         '<strong>'+escapeHtml(service.name)+'</strong><p>'+escapeHtml(service.description)+'</p>'+
-        '<button type="button" class="secondary" data-ai-plugin-connect="'+service.kind+'" data-provider="'+service.id+'" disabled>Seleccione um projecto</button>'+
+        '<div class="ai-plugin-provider-actions"><button type="button" class="secondary" data-ai-plugin-connect="'+service.kind+'" data-provider="'+service.id+'">Conectar</button>'+
+        '<button type="button" class="secondary ai-plugin-disconnect" data-ai-plugin-disconnect="'+service.id+'" hidden>Desligar</button></div>'+
       '</article>'
     ).join("");
   }
-  function renderPluginProjectOptions(){
-    const select=$id("aiPluginTargetProject");if(!select)return;
-    const previous=select.value;
-    select.innerHTML='<option value="">Seleccione um projecto</option>'+projects.map(project=>
-      '<option value="'+escapeHtml(project.id)+'">'+escapeHtml(project.name||"Projecto sem nome")+'</option>'
-    ).join("");
-    if(projects.some(project=>String(project.id)===String(previous)))select.value=previous;
-    else if(projects.length===1)select.value=String(projects[0].id);
-  }
   aiRenderPlugins=function(){
-    renderPluginProjectOptions();renderProviderCards("database");renderProviderCards("deploy");
-    const id=$id("aiPluginTargetProject")?.value||"";
-    document.querySelectorAll("[data-ai-plugin-connect]").forEach(button=>button.disabled=!id);
+    renderProviderCards("database");renderProviderCards("deploy");
     const status=$id("aiPluginsStatus");
-    if(!id){if(status)status.textContent=projects.length?"Seleccione um projecto para consultar as ligações e activar os botões de conexão.":"Crie primeiro um projecto para poder associar serviços.";return;}
+    if(status)status.textContent="A consultar as ligações globais da conta…";
     void aiRefreshPluginStatuses();
   };
   async function aiRefreshPluginStatuses(){
-    const projectId=$id("aiPluginTargetProject")?.value||"";
-    if(!projectId)return;
     const status=$id("aiPluginsStatus");
-    if(status)status.textContent="A consultar o estado das ligações deste projecto…";
     try{
-      const user=firebaseAuth?.currentUser||currentUser;
-      if(!user||typeof user.getIdToken!=="function")throw new Error("Inicie sessão para consultar as ligações.");
-      const token=await user.getIdToken();
-      const headers={Authorization:"Bearer "+token,Accept:"application/json"};
-      const [dbResponse,deployResponse]=await Promise.all([
-        fetch(DB_API+"?projectId="+encodeURIComponent(projectId),{headers}),
-        fetch(DEPLOY_API+"?projectId="+encodeURIComponent(projectId),{headers})
-      ]);
-      const [dbData,deployData]=await Promise.all([dbResponse.json().catch(()=>({})),deployResponse.json().catch(()=>({}))]);
-      if(!dbResponse.ok)throw new Error(dbData.error||"Não foi possível consultar as bases de dados.");
-      if(!deployResponse.ok)throw new Error(deployData.error||"Não foi possível consultar os serviços de Deploy.");
-      const connected=new Map();
-      (Array.isArray(dbData.connections)?dbData.connections:[]).forEach(item=>connected.set("database:"+item.provider,item));
-      (Array.isArray(deployData.connections)?deployData.connections:[]).forEach(item=>connected.set("deploy:"+item.provider,item));
-      [...DB_SERVICES,...DEPLOY_SERVICES].forEach(service=>{
-        const item=connected.get(service.kind+":"+service.id);
-        const state=$id("aiPluginState-"+service.id)||document.querySelector('[data-plugin-state="'+service.id+'"]');
-        const button=document.querySelector('[data-ai-plugin-connect="'+service.kind+'"][data-provider="'+service.id+'"]');
-        if(state){state.textContent=item?(item.status==="connected"?"Ligado":"Verificar ligação"):"Não ligado";state.classList.toggle("is-connected",!!item&&item.status==="connected");}
-        if(button){button.textContent=item?"Gerir ligação":"Conectar";button.disabled=false;}
+      const token=await aiPluginToken();
+      const response=await fetch(ACCOUNT_PLUGIN_API+"/api/connections",{
+        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
       });
-      if(status)status.textContent="Estado actualizado para "+(projects.find(p=>String(p.id)===String(projectId))?.name||"o projecto")+". As ligações continuam separadas por projecto.";
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Não foi possível consultar as ligações.");
+      const connected=new Map((Array.isArray(data.connections)?data.connections:[]).map(item=>[item.provider,item]));
+      [...DB_SERVICES,...DEPLOY_SERVICES].forEach(service=>{
+        const item=connected.get(service.id),state=document.querySelector('[data-plugin-state="'+service.id+'"]');
+        const button=document.querySelector('[data-ai-plugin-connect][data-provider="'+service.id+'"]');
+        const disconnect=document.querySelector('[data-ai-plugin-disconnect="'+service.id+'"]');
+        if(state){
+          state.textContent=item?.status==="connected"?"Ligado à conta":"Não ligado";
+          state.classList.toggle("is-connected",item?.status==="connected");
+        }
+        if(button)button.textContent=item?.status==="connected"?"Gerir ligação":"Conectar";
+        if(disconnect)disconnect.hidden=item?.status!=="connected";
+      });
+      if(status)status.textContent="As ligações são globais da conta e podem ser reutilizadas entre projectos. A IA só pode executar as operações que já estejam activadas e autorizadas.";
     }catch(error){
-      if(status)status.textContent=safeError(error,"Não foi possível actualizar o estado. Pode abrir a área do projecto para tentar novamente.");
-      document.querySelectorAll("[data-ai-plugin-connect]").forEach(button=>button.disabled=!projectId);
+      if(status)status.textContent=safeError(error,"Não foi possível consultar as ligações.");
+      document.querySelectorAll("[data-plugin-state]").forEach(state=>state.textContent="Estado indisponível");
     }
+  }
+  async function aiDisconnectPlugin(provider){
+    if(!confirm("Desligar "+pluginName(provider)+" da IA principal? A credencial cifrada será removida do armazenamento de Plugins."))return;
+    try{
+      const token=await aiPluginToken();
+      const response=await fetch(ACCOUNT_PLUGIN_API+"/api/connections/"+encodeURIComponent(provider),{
+        method:"DELETE",headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Não foi possível desligar o serviço.");
+      toast(pluginName(provider)+" desligado.");
+      await aiRefreshPluginStatuses();
+    }catch(error){toast(safeError(error,"Não foi possível desligar o serviço."));}
   }
   function aiOpenPluginsPhase8(){
     if(!aiLoadAccountState()){toast("Inicie sessão para gerir os Plugins.");return;}
     aiSetMenuOpen("global",false);aiRenderPlugins();
     if($id("aiPluginsModal"))$id("aiPluginsModal").hidden=false;
   }
-  async function aiOpenProjectPluginPhase8(projectId,kind,provider){
-    const project=projects.find(item=>String(item.id)===String(projectId));
-    if(!project||!["database","deploy"].includes(kind))return;
-    if($id("aiPluginsModal"))$id("aiPluginsModal").hidden=true;
-    const opened=await enterProjectWorkspace(String(project.id),"projects");
-    if(!opened)return;
-    projectWorkspaceReturnPage="ai";
-    setProjectArea(kind,{skipSave:true});
-    window.setTimeout(()=>{
-      const selector=kind==="database"?'[data-database-provider="'+provider+'"]':'[data-deploy-provider="'+provider+'"]';
-      const button=document.querySelector(selector);
-      if(button)button.click();
-      else toast("Abra a área "+(kind==="database"?"Base de dados":"Deploy")+" para concluir a ligação.");
-    },180);
-  }
-  const selectProject=$id("aiPluginTargetProject");
-  selectProject?.addEventListener("change",()=>{document.querySelectorAll("[data-ai-plugin-connect]").forEach(button=>button.disabled=!selectProject.value);void aiRefreshPluginStatuses();});
   aiOpenPlugins=aiOpenPluginsPhase8;
   document.addEventListener("click",event=>{
-    const plugin=event.target.closest("[data-ai-plugin-connect]");
-    if(plugin){
-      const projectId=$id("aiPluginTargetProject")?.value||"";
-      if(!projectId){toast("Seleccione primeiro o projecto onde pretende usar este serviço.");return;}
-      void aiOpenProjectPluginPhase8(projectId,plugin.dataset.aiPluginConnect,plugin.dataset.provider);
-    }
+    const connect=event.target.closest("[data-ai-plugin-connect]");
+    if(connect){aiOpenPluginCredentialForm(connect.dataset.provider);return;}
+    const disconnect=event.target.closest("[data-ai-plugin-disconnect]");
+    if(disconnect)void aiDisconnectPlugin(disconnect.dataset.aiPluginDisconnect);
   });
-
   /* Mensagens: cartões de confirmação para deploy, branches e commits. */
   aiRenderMessageContent=function(message,scope){
     const text=String(message?.content||""),blocks=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
