@@ -261,7 +261,7 @@ create table if not exists public.repository_commit_folders (
     references public.repository_commit_folders(id, commit_id, repository_id, owner_id) on delete cascade
 );
 create unique index if not exists repository_commit_folders_sibling_name_idx
-  on public.repository_commit_folders (commit_id, owner_id, coalesce(parent_folder_id, ''));
+  on public.repository_commit_folders (commit_id, owner_id, coalesce(parent_folder_id, ''), lower(name));
 create index if not exists repository_commit_folders_owner_fk_idx
   on public.repository_commit_folders (owner_id);
 create index if not exists repository_commit_folders_commit_fk_idx
@@ -289,7 +289,7 @@ create table if not exists public.repository_commit_files (
     references public.repository_commit_folders(id, commit_id, repository_id, owner_id) on delete cascade
 );
 create unique index if not exists repository_commit_files_sibling_name_idx
-  on public.repository_commit_files (commit_id, owner_id, coalesce(parent_folder_id, ''));
+  on public.repository_commit_files (commit_id, owner_id, coalesce(parent_folder_id, ''), lower(name));
 create index if not exists repository_commit_files_owner_fk_idx
   on public.repository_commit_files (owner_id);
 create index if not exists repository_commit_files_commit_fk_idx
