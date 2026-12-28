@@ -253,12 +253,12 @@
       mime_type: asText(file.mimeType || (file.binary ? "application/octet-stream" : "text/plain")).slice(0, 255),
       size_bytes: Math.max(0, Number(file.size) || new TextEncoder().encode(content).byteLength),
       sort_order: Number(file.order) || 0,
-      updated_at: asText(file.updatedAt || now())
     };
     if (commitId) {
       row.commit_id = commitId;
     } else {
       row.branch_id = branchId;
+      row.updated_at = asText(file.updatedAt || now());
     }
     return row;
   }
@@ -270,13 +270,13 @@
       owner_id: uid,
       name: asText(folder.name || "Pasta").slice(0, 255),
       parent_folder_id: folder.parentId == null ? null : asText(folder.parentId),
-      sort_order: Number(folder.order) || 0,
-      updated_at: asText(folder.updatedAt || now())
+      sort_order: Number(folder.order) || 0
     };
     if (commitId) {
       row.commit_id = commitId;
     } else {
       row.branch_id = branchId;
+      row.updated_at = asText(folder.updatedAt || now());
     }
     return row;
   }
@@ -646,12 +646,19 @@
       }
 
       if (p.type === "repository") {
+        const requestedSlug = slugify(data.slug || data.name);
+        const slugConflict = await readOne(client, TABLE.repositories, {
+          owner_id: p.uid, slug: requestedSlug
+        });
+        const safeSlug = slugConflict && String(slugConflict.id) !== p.repositoryId
+          ? (requestedSlug.slice(0, 72) + "-" + p.repositoryId.slice(-6).toLowerCase())
+          : requestedSlug;
         const row = {
           id: p.repositoryId,
           owner_id: p.uid,
           project_id: p.projectId,
           name: asText(data.name || "Novo repositório").slice(0, 120),
-          slug: slugify(data.slug || data.name),
+          slug: safeSlug,
           description: asText(data.description).slice(0, 2000),
           visibility: data.visibility === "public" ? "public" : "private",
           default_branch: asText(data.default_branch || data.defaultBranch || "main").slice(0, 120),
