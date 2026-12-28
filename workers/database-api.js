@@ -1216,7 +1216,7 @@ async function handleRequest(context) {
     const auth = await verifySupabaseToken(request,env);
     if (request.method === "GET") {
       const projectId = new URL(request.url).searchParams.get("projectId") || "";
-      await verifyProjectOwnership(auth.uid, projectId, auth.token);
+      await verifyProjectOwnership(auth.uid, projectId, auth.token, env);
       const connections = await listConnections(env, auth.uid, projectId);
       return json({ connections: connections }, 200, cors);
     }
@@ -1229,7 +1229,7 @@ async function handleRequest(context) {
     try { body = JSON.parse(bodyText); } catch (_) { return json({ error: "O pedido não contém JSON válido." }, 400, cors); }
     const projectId = String(body.projectId || "");
     const provider = String(body.provider || "");
-    await verifyProjectOwnership(auth.uid, projectId, auth.token);
+    await verifyProjectOwnership(auth.uid, projectId, auth.token, env);
     if (body.action === "connect") {
       const result = await connectProvider(env, auth.uid, projectId, provider, body.credentials || {});
       return json({ connection: result, connections: await listConnections(env, auth.uid, projectId) }, 200, cors);
