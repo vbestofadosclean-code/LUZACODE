@@ -2277,7 +2277,7 @@ function initSupabaseAuth(){
   }
   cloudReady=true;
   firebaseApp=null;firebaseAuth=null;
-  cloudDataDb=window.luzaSupabaseData?.createFirestoreAdapter(supabaseClient)||null;
+  cloudDataDb=window.luzaSupabaseData?.createDataAdapter(supabaseClient)||null;
   if(!cloudDataDb)throw new Error("A camada de dados Supabase não foi carregada.");
   $("#localModeBtn").hidden=true;
   setAuthBusy(true);
