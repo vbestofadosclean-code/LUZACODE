@@ -179,6 +179,57 @@ async function encryptCredentials(env,credentials){
   const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,encoder.encode(JSON.stringify(credentials)));
   return {iv:b64url(iv),ciphertext:b64url(new Uint8Array(encrypted))};
 }
+async function decryptCredentials(env,ciphertext,ivValue){
+  const key=await getEncryptionKey(env);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromB64(ivValue)},key,fromB64(ciphertext));
+  return JSON.parse(decoder.decode(plain));
+}
+async function loadConnectionCredentials(env,userId,provider){
+  const row=await env.DB.prepare("SELECT credentials_ciphertext,credentials_iv,status FROM account_plugin_connections WHERE user_id=? AND provider=?")
+    .bind(userId,provider).first();
+  if(!row||row.status!=="connected")throw new Error("Este serviço ainda não está conectado à conta.");
+  return decryptCredentials(env,row.credentials_ciphertext,row.credentials_iv);
+}
+async function listProviderResources(provider,c){
+  let items=[];
+  if(provider==="supabase"){
+    const data=await requestJson("https://api.supabase.com/v1/projects",{headers:{authorization:"Bearer "+c.accessToken}});
+    items=(Array.isArray(data)?data:data.projects||[]).map(x=>({id:safeText(x.id,100),name:safeText(x.name,120),region:safeText(x.region,80),status:safeText(x.status,40)}));
+  }else if(provider==="firebase"){
+    const token=await googleServiceAccountToken(c.serviceAccountJson);
+    const data=await requestJson("https://firebase.googleapis.com/v1beta1/projects?pageSize=100",{headers:{authorization:"Bearer "+token}});
+    items=(Array.isArray(data.results)?data.results:[]).map(x=>({id:safeText(x.projectId,120),name:safeText(x.displayName||x.projectId,120),number:safeText(x.projectNumber,40),state:safeText(x.state,40)}));
+  }else if(provider==="neon"){
+    const url=new URL("https://console.neon.tech/api/v2/projects");url.searchParams.set("limit","20");
+    if(c.orgId)url.searchParams.set("org_id",c.orgId);
+    const data=await requestJson(url.toString(),{headers:{authorization:"Bearer "+c.apiKey}});
+    items=(Array.isArray(data.projects)?data.projects:[]).map(x=>({id:safeText(x.id,100),name:safeText(x.name,120),region:safeText(x.region_id||x.region?.id,80)}));
+  }else if(provider==="mongodb"){
+    const token=await mongoServiceAccountToken(c.clientId,c.clientSecret);
+    const data=await requestJson("https://cloud.mongodb.com/api/atlas/v2/orgs?itemsPerPage=20",
+      {headers:{authorization:"Bearer "+token,accept:"application/vnd.atlas.2025-03-12+json"}});
+    items=(Array.isArray(data.results)?data.results:[]).map(x=>({id:safeText(x.id,100),name:safeText(x.name,120)}));
+  }else if(provider==="cloudflare"){
+    const data=await requestJson("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(c.accountId)+"/pages/projects?per_page=20",
+      {headers:{authorization:"Bearer "+c.apiToken}});
+    items=(Array.isArray(data.result)?data.result:[]).map(x=>({id:safeText(x.id||x.name,100),name:safeText(x.name,120),subdomain:safeText(x.subdomain,160),productionBranch:safeText(x.production_branch,100)}));
+  }else if(provider==="netlify"){
+    const data=await requestJson("https://api.netlify.com/api/v1/sites?per_page=20",{headers:{authorization:"Bearer "+c.accessToken}});
+    items=(Array.isArray(data)?data:[]).map(x=>({id:safeText(x.id,100),name:safeText(x.name,120),url:safeText(x.ssl_url||x.url,200),state:safeText(x.state,40)}));
+  }else if(provider==="vercel"){
+    const url=new URL("https://api.vercel.com/v9/projects");url.searchParams.set("limit","20");
+    if(c.teamId)url.searchParams.set("teamId",c.teamId);
+    const data=await requestJson(url.toString(),{headers:{authorization:"Bearer "+c.accessToken}});
+    items=(Array.isArray(data.projects)?data.projects:[]).map(x=>({id:safeText(x.id,100),name:safeText(x.name,120),framework:safeText(x.framework,60),updatedAt:safeText(x.updatedAt,50)}));
+  }else if(provider==="render"){
+    const data=await requestJson("https://api.render.com/v1/services?limit=20",{headers:{authorization:"Bearer "+c.apiKey}});
+    items=(Array.isArray(data)?data:[]).map(entry=>{
+      const x=entry.service||entry;
+      return {id:safeText(x.id,100),name:safeText(x.name,120),type:safeText(x.type,60),suspended:safeText(x.suspended,30)};
+    });
+  }
+  return items.filter(item=>item.id||item.name).slice(0,100);
+}
 async function audit(env,userId,provider,action,outcome){
   await env.DB.prepare("INSERT INTO account_plugin_audit_log (id,user_id,provider,action,outcome,created_at) VALUES (?,?,?,?,?,?)")
     .bind(randomId(),userId,provider,action,outcome,new Date().toISOString()).run();
@@ -230,6 +281,14 @@ export default {
         const response=await saveConnection(request,env,userId),headers=new Headers(response.headers);
         for(const [key,value] of Object.entries(cors))headers.set(key,value);
         return new Response(response.body,{status:response.status,headers});
+      }
+      if(url.pathname.startsWith("/api/connections/")&&url.pathname.endsWith("/resources")&&request.method==="GET"){
+        const provider=decodeURIComponent(url.pathname.split("/")[3]||"").toLowerCase();
+        if(!PROVIDERS[provider])return json({error:"Fornecedor não reconhecido."},400,cors);
+        const credentials=await loadConnectionCredentials(env,userId,provider);
+        const resources=await listProviderResources(provider,credentials);
+        await audit(env,userId,provider,"list_resources","completed");
+        return json({provider,resources},200,cors);
       }
       if(url.pathname.startsWith("/api/connections/")&&request.method==="DELETE"){
         const provider=decodeURIComponent(url.pathname.split("/").pop()||"").toLowerCase();
