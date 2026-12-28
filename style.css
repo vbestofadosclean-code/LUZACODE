@@ -1799,3 +1799,11 @@ body.dark .ai-permissions-safety{background:#27234a}
   .ai-plugin-provider-actions{grid-template-columns:1fr}
   .ai-plugin-provider-actions .ai-plugin-disconnect{width:100%}
 }
+
+/* Supabase Auth — recuperação de acesso */
+.auth-recovery-panel{margin-top:14px;padding-top:4px}
+.auth-recovery-panel[hidden]{display:none!important}
+.auth-recovery-panel h2{font-size:21px;letter-spacing:-.4px;margin:4px 0 8px;color:var(--text)}
+.auth-recovery-panel .auth-actions{grid-template-columns:1fr}
+.auth-recovery-panel .auth-actions button{width:100%}
+.auth-recovery-panel .auth-local-btn{margin-top:12px}
