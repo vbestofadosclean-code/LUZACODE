@@ -1,121 +1,57 @@
 import { connect } from "cloudflare:sockets";
 
-const FIREBASE_PROJECT_ID = "luzacode-5ed59";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-let jwksCache = null;
-let jwksCachedAt = 0;
+const LEGACY_FIREBASE_PROVIDER_PROJECT_ID = "luzacode-5ed59";
 let mongoRequestId = 1;
 
-function json(data, status, cors) {
-  return new Response(JSON.stringify(data), {
-    status: status || 200,
-    headers: Object.assign({
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff"
-    }, cors || {})
-  });
+function supabaseAuthConfig(env){
+  const base=String(env?.SUPABASE_URL||"").trim().replace(/\/+$/,"");
+  const key=String(env?.SUPABASE_PUBLISHABLE_KEY||"").trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base)||!key.startsWith("sb_publishable_"))
+    throw new Error("A autenticação Supabase deste serviço ainda não está configurada.");
+  return {base:base,key:key};
 }
-
-function corsHeaders(request) {
-  const origin = request.headers.get("Origin") || "";
-  const allowed = origin === "https://luzacode-preview.pages.dev" ||
-    origin === "https://fase-4-bases-dados.luzacode-preview.pages.dev" ||
-    origin.endsWith(".luzacode-preview.pages.dev") ||
-    origin === "http://localhost:8788" ||
-    origin === "http://127.0.0.1:8788";
-  if (!origin || !allowed) return { "Vary": "Origin" };
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
-    "Access-Control-Max-Age": "600",
-    "Vary": "Origin"
-  };
+async function verifySupabaseToken(request,env){
+  const header=request.headers.get("Authorization")||"";
+  const token=header.startsWith("Bearer ")?header.slice(7).trim():"";
+  if(!token||token.length>8192)throw new Error("Inicie sessão novamente no LUZACODE.");
+  const config=supabaseAuthConfig(env);
+  let response;
+  try{
+    response=await fetch(config.base+"/auth/v1/user",{
+      method:"GET",headers:{"apikey":config.key,"Authorization":"Bearer "+token,"Accept":"application/json"},
+      signal:AbortSignal.timeout(10000)
+    });
+  }catch(_){throw new Error("O serviço de autenticação Supabase não respondeu.");}
+  if(response.status===401||response.status===403)throw new Error("A sessão expirou ou não é válida. Entre novamente no LUZACODE.");
+  if(!response.ok)throw new Error("Não foi possível validar a sessão no Supabase.");
+  const user=await response.json().catch(()=>null),uid=String(user?.id||"");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid))
+    throw new Error("A resposta de autenticação do Supabase não contém uma conta válida.");
+  return {uid:uid,token:token};
 }
-
-function b64urlToBytes(value) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
-  const raw = atob(padded);
-  const out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-function bytesToB64(value) {
-  let raw = "";
-  for (let i = 0; i < value.length; i++) raw += String.fromCharCode(value[i]);
-  return btoa(raw);
-}
-
-function decodeJwtPart(value) {
-  return JSON.parse(decoder.decode(b64urlToBytes(value)));
-}
-
-async function getFirebaseJwks() {
-  if (jwksCache && Date.now() - jwksCachedAt < 45 * 60 * 1000) return jwksCache;
-  const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com", {
-    headers: { "accept": "application/json" },
-    cf: { cacheTtl: 2400, cacheEverything: true }
-  });
-  if (!response.ok) throw new Error("Não foi possível validar a sessão da conta.");
-  const data = await response.json();
-  if (!Array.isArray(data.keys)) throw new Error("Não foi possível validar a sessão da conta.");
-  jwksCache = data.keys;
-  jwksCachedAt = Date.now();
-  return jwksCache;
-}
-
-async function verifyFirebaseToken(request) {
-  const header = request.headers.get("Authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!token || token.length > 5000) throw new Error("Inicie sessão novamente no LUZACODE.");
-  const pieces = token.split(".");
-  if (pieces.length !== 3) throw new Error("A sessão da conta não é válida.");
-  const jwtHeader = decodeJwtPart(pieces[0]);
-  const claims = decodeJwtPart(pieces[1]);
-  if (jwtHeader.alg !== "RS256" || !jwtHeader.kid) throw new Error("A sessão da conta não é válida.");
-  const now = Math.floor(Date.now() / 1000);
-  if (claims.aud !== FIREBASE_PROJECT_ID ||
-      claims.iss !== "https://securetoken.google.com/" + FIREBASE_PROJECT_ID ||
-      !claims.sub || claims.sub.length > 128 ||
-      !claims.exp || claims.exp < now - 30 ||
-      !claims.iat || claims.iat > now + 60 ||
-      !claims.auth_time || claims.auth_time > now + 60) {
-    throw new Error("A sessão expirou. Entre novamente no LUZACODE.");
-  }
-  const jwks = await getFirebaseJwks();
-  const jwk = jwks.find(function (item) { return item.kid === jwtHeader.kid; });
-  if (!jwk) {
-    jwksCache = null;
-    throw new Error("A chave de sessão mudou. Entre novamente no LUZACODE.");
-  }
-  const key = await crypto.subtle.importKey(
-    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
-  );
-  const verified = await crypto.subtle.verify(
-    "RSASSA-PKCS1-v1_5", key, b64urlToBytes(pieces[2]), encoder.encode(pieces[0] + "." + pieces[1])
-  );
-  if (!verified) throw new Error("A sessão da conta não é válida.");
-  return { uid: claims.sub, token: token };
-}
-
-async function verifyProjectOwnership(uid, projectId, token) {
-  if (!projectId || projectId.length > 160 || /[\/?#]/.test(projectId)) {
+async function verifyProjectOwnership(uid,projectId,token,env){
+  if(!projectId||projectId.length>160||/[\\/?#]/.test(projectId))
     throw new Error("O projecto seleccionado não é válido.");
-  }
-  const path = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT_ID +
-    "/databases/(default)/documents/users/" + encodeURIComponent(uid) +
-    "/projects/" + encodeURIComponent(projectId);
-  const response = await fetch(path, {
-    headers: { "Authorization": "Bearer " + token, "accept": "application/json" },
-    signal: AbortSignal.timeout(9000)
-  });
-  if (response.status === 404) throw new Error("Este projecto ainda não está sincronizado com a sua conta.");
-  if (response.status === 401 || response.status === 403) throw new Error("O Firebase não autorizou o acesso a este projecto. Verifique as regras do Firestore.");
-  if (!response.ok) throw new Error("Não foi possível confirmar a propriedade deste projecto.");
+  const config=supabaseAuthConfig(env),url=new URL(config.base+"/rest/v1/projects");
+  url.searchParams.set("select","id");
+  url.searchParams.set("id","eq."+projectId);
+  url.searchParams.set("owner_id","eq."+uid);
+  url.searchParams.set("limit","1");
+  let response;
+  try{
+    response=await fetch(url.toString(),{
+      method:"GET",headers:{"apikey":config.key,"Authorization":"Bearer "+token,"Accept":"application/json"},
+      signal:AbortSignal.timeout(10000)
+    });
+  }catch(_){throw new Error("Não foi possível confirmar a propriedade do projecto no Supabase.");}
+  if(response.status===401||response.status===403)
+    throw new Error("O Supabase não autorizou o acesso a este projecto. Verifique a sessão e as políticas RLS.");
+  if(!response.ok)throw new Error("Não foi possível confirmar a propriedade do projecto no Supabase.");
+  const rows=await response.json().catch(()=>null);
+  if(!Array.isArray(rows)||rows.length!==1||String(rows[0]?.id)!==String(projectId))
+    throw new Error("Este projecto não está associado à conta autenticada.");
   return true;
 }
 
@@ -172,7 +108,7 @@ function validateFirebaseConfig(config) {
   const apiKey = String(config.apiKey || "").trim();
   if (!/^[a-z0-9][a-z0-9-]{3,29}$/.test(projectId)) throw new Error("O ID do projecto Firebase não parece válido.");
   if (!/^AIza[0-9A-Za-z_-]{20,}$/.test(apiKey)) throw new Error("A chave Web do Firebase não parece válida.");
-  if (projectId === FIREBASE_PROJECT_ID) throw new Error("Este é o Firebase interno do LUZACODE. Escolha outro projecto para evitar misturar dados.");
+  if (projectId === LEGACY_FIREBASE_PROVIDER_PROJECT_ID) throw new Error("Este é o Firebase interno do LUZACODE. Escolha outro projecto para evitar misturar dados.");
   return {
     apiKey: apiKey,
     projectId: projectId,
@@ -1207,13 +1143,13 @@ async function handleDeployRequest(context,cors){
   const request=context.request,env=context.env;
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
   if(request.headers.get("Origin")&&!cors["Access-Control-Allow-Origin"])return json({error:"Origem não autorizada."},403,cors);
-  if(!env.CONNECTIONS||!env.DATABASE_ENCRYPTION_KEY)return json({error:"O serviço seguro de Deploy ainda não está configurado."},503,cors);
+  if(!env.CONNECTIONS||!env.DATABASE_ENCRYPTION_KEY||!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return json({error:"O serviço seguro de Deploy ainda não está configurado."},503,cors);
   try{
-    const auth=await verifyFirebaseToken(request);
+    const auth=await verifySupabaseToken(request,env);
     const url=new URL(request.url);
     if(request.method==="GET"){
       const projectId=url.searchParams.get("projectId")||"";
-      await verifyProjectOwnership(auth.uid,projectId,auth.token);
+      await verifyProjectOwnership(auth.uid,projectId,auth.token,env);
       return json({connections:await listDeployConnections(env,auth.uid,projectId),history:await listProjectDeploymentHistory(env,auth.uid,projectId)},200,cors);
     }
     if(request.method!=="POST")return json({error:"Método não permitido."},405,cors);
@@ -1225,7 +1161,7 @@ async function handleDeployRequest(context,cors){
     try{body=JSON.parse(raw);}catch(_){return json({error:"O pedido não contém JSON válido."},400,cors);}
     const projectId=String(body.projectId||"");
     const provider=String(body.provider||"");
-    await verifyProjectOwnership(auth.uid,projectId,auth.token);
+    await verifyProjectOwnership(auth.uid,projectId,auth.token,env);
     if(!["cloudflare","netlify","vercel","render"].includes(provider))return json({error:"Fornecedor de Deploy inválido."},400,cors);
     if(body.action==="connect"){
       const credentials=deployValidateTarget(provider,body.credentials||{});
@@ -1262,7 +1198,7 @@ async function handleDeployRequest(context,cors){
   }catch(error){
     const message=String(error&&error.message||"");
     const status=/Inicie sessão|sessão expirou|sessão da conta/i.test(message)?401:
-      /não está sincronizado|não autorizou|não é válido|propriedade/i.test(message)?403:400;
+      /não está associado|não autorizou|não é válido|propriedade/i.test(message)?403:400;
     return json({error:message||"Não foi possível concluir a operação de Deploy."},status,cors);
   }
 }
@@ -1275,9 +1211,9 @@ async function handleRequest(context) {
   const cors = corsHeaders(request);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (request.headers.get("Origin") && !cors["Access-Control-Allow-Origin"]) return json({ error: "Origem não autorizada." }, 403, cors);
-  if (!env.CONNECTIONS || !env.DATABASE_ENCRYPTION_KEY) return json({ error: "O serviço seguro de bases de dados ainda não foi configurado." }, 503, cors);
+  if (!env.CONNECTIONS || !env.DATABASE_ENCRYPTION_KEY || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return json({ error: "O serviço seguro de bases de dados ainda não foi configurado." }, 503, cors);
   try {
-    const auth = await verifyFirebaseToken(request);
+    const auth = await verifySupabaseToken(request,env);
     if (request.method === "GET") {
       const projectId = new URL(request.url).searchParams.get("projectId") || "";
       await verifyProjectOwnership(auth.uid, projectId, auth.token);
@@ -1313,7 +1249,7 @@ async function handleRequest(context) {
   } catch (error) {
     const message = String(error && error.message || "");
     const status = /Inicie sessão|sessão expirou|sessão da conta/i.test(message) ? 401 :
-      /não está sincronizado|não autorizou|não é válido|propriedade/i.test(message) ? 403 : 400;
+      /não está associado|não autorizou|não é válido|propriedade/i.test(message) ? 403 : 400;
     return json({ error: message || "Não foi possível concluir a operação." }, status, cors);
   }
 }
