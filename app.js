@@ -2133,12 +2133,12 @@ async function syncProjectSnapshotToCloud(project,uid,isLatest){
   const id=String(project.id);
   updateProjectIdList("luzacode_pending_projects",id,true,uid);
   const payload={name:project.name||"Meu projeto",description:String(project.description||""),language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
-  // Firestore documents are limited to 1 MiB. Reject oversized snapshots before sending them,
-  // while retaining the locally saved copy and pending marker for a future storage upgrade.
+  // Limite provisório do pedido enquanto os ficheiros binários não são transferidos para Supabase Storage.
+  // A cópia local e o marcador de sincronização pendente são mantidos.
   const payloadBytes=new TextEncoder().encode(JSON.stringify(payload)).byteLength;
   if(payloadBytes>850*1024){
     console.warn("Projecto acima do limite provisório de sincronização:",payloadBytes);
-    if(currentUser?.uid===uid&&isLatest())toast("Projecto guardado localmente, mas demasiado grande para sincronizar num documento da nuvem. A cópia local foi preservada; exporte um ZIP de segurança.");
+    if(currentUser?.uid===uid&&isLatest())toast("Projecto guardado localmente, mas acima do limite provisório de sincronização da nuvem. A cópia local foi preservada; exporte um ZIP de segurança.");
     return false;
   }
   try{
@@ -2275,10 +2275,17 @@ function initSupabaseAuth(){
     $("#authStatus").textContent="O modo local guarda os dados apenas neste navegador.";
     return;
   }
-  cloudReady=true;
   firebaseApp=null;firebaseAuth=null;
   cloudDataDb=window.luzaSupabaseData?.createDataAdapter(supabaseClient)||null;
-  if(!cloudDataDb)throw new Error("A camada de dados Supabase não foi carregada.");
+  if(!cloudDataDb){
+    cloudReady=false;
+    $("#localModeBtn").hidden=false;
+    setAuthBusy(false);
+    setAuthFeedback("A camada de dados Supabase não foi carregada. Pode continuar em modo local.",true);
+    $("#authStatus").textContent="Os dados na nuvem estão indisponíveis nesta instalação.";
+    return;
+  }
+  cloudReady=true;
   $("#localModeBtn").hidden=true;
   setAuthBusy(true);
   setAuthFeedback("");
