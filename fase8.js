@@ -16,8 +16,8 @@
     {id:"vercel",name:"Vercel",mark:"▲",description:"Deploy de aplicações e frontends.",kind:"deploy"},
     {id:"render",name:"Render",mark:"R",description:"Publicação de serviço ligado a um repositório Git.",kind:"deploy"}
   ];
-  const DB_API="https://luzacode-database-api.vbestofadosclean.workers.dev/api/database";
-  const DEPLOY_API="https://luzacode-database-api.vbestofadosclean.workers.dev/api/deploy";
+  const DB_API="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/database";
+  const DEPLOY_API="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/deploy";
   const ACCOUNT_PLUGIN_API="https://luzacode-account-plugins-preview.vbestofadosclean.workers.dev";
   const $id=id=>document.getElementById(id);
   const providerLabel=id=>[...DB_SERVICES,...DEPLOY_SERVICES].find(x=>x.id===id)?.name||id;
