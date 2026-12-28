@@ -1877,7 +1877,7 @@ function translateAuthError(error){
   const code=String(error?.code||error?.error_code||"");
   const message=String(error?.message||"");
   if(code==="over_email_send_rate_limit"||/for security purposes, you can only request this after/i.test(message)){
-    const match=message.match(/after\\s+(\\d+)\\s+seconds?/i);
+    const match=message.match(/after\s+(\d+)\s+seconds?/i);
     if(match)return "Foi solicitado recentemente um email de confirmação para este endereço. Aguarde "+match[1]+" segundos antes de reenviar e verifique também a pasta de Spam.";
     return "O serviço de email atingiu o limite de envios. A conta pode já estar criada; verifique o seu email e tente reenviar a confirmação mais tarde.";
   }
@@ -2025,7 +2025,7 @@ async function authenticate(mode){
     const message=String(error?.message||"");
     if(mode!=="login"&&(code==="over_email_send_rate_limit"||/for security purposes, you can only request this after/i.test(message))){
       signupConfirmationPendingEmail=email;
-      const match=message.match(/after\\s+(\\d+)\\s+seconds?/i);
+      const match=message.match(/after\s+(\d+)\s+seconds?/i);
       signupCooldownSeconds=match?Number(match[1]):60;
     }
     setAuthFeedback(translateAuthError(error),true);
