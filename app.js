@@ -1644,22 +1644,12 @@ function navigatePreviewHistory(direction){
   if(file){previewPageRouteState=normalizePreviewRouteState(entry);runCode(String(file.id),true,"history",entry);}
 }
 
-// Firebase: contas e sincronização na nuvem (mantém o modo local como fallback).
-let firebaseApp=null;
-let firebaseAuth=null;
-let firestoreDb=null;
-let cloudReady=false;
-
-try{
-  if(window.firebase && window.firebaseConfig && window.firebaseConfig.apiKey){
-    firebaseApp=window.firebase.initializeApp(window.firebaseConfig);
-    firebaseAuth=window.firebase.auth();
-    firestoreDb=window.firebase.firestore();
-    cloudReady=true;
-  }
-}catch(error){
-  console.error("Erro ao iniciar Firebase:",error);
-}
+// Supabase Auth é o único fornecedor de identidade do LUZACODE.
+let firebaseApp=null;       // Compatibilidade temporária com módulos ainda não migrados.
+let firebaseAuth=null;      // Mantido null: não inicializar nem chamar Firebase Auth.
+let firestoreDb=null;       // A camada Firestore será substituída na Fase 4.
+const supabaseClient=window.luzaSupabase||null;
+let cloudReady=!!supabaseClient;
 
 function activeAccountId(){
   return currentUser?.uid || (localOnlyMode ? "guest" : null);
@@ -1807,9 +1797,11 @@ function setAuthFeedback(message,isError=false){
   if(statusEl&&!isError)statusEl.textContent=String(message||"");
 }
 function setAuthBusy(busy){
-  const login=$("#loginAuth"),signup=$("#signupAuth");
+  const login=$("#loginAuth"),signup=$("#signupAuth"),forgot=$("#forgotPasswordBtn"),reset=$("#saveNewPasswordBtn");
   if(login){login.disabled=!!busy;login.textContent=busy?"A aguardar…":"Entrar";}
   if(signup){signup.disabled=!!busy;signup.textContent=busy?"A aguardar…":"Criar conta";}
+  if(forgot)forgot.disabled=!!busy;
+  if(reset)reset.disabled=!!busy;
 }
 function updateAccountUI(){
   const status=$("#accountStatus");
@@ -1843,36 +1835,188 @@ function showAuthModal(){
   const email=$("#authEmail");if(email)email.focus();
 }
 function translateAuthError(error){
+  const code=String(error?.code||"");
+  const message=String(error?.message||"");
   const messages={
-    "auth/email-already-in-use":"Este email já tem uma conta.",
-    "auth/invalid-email":"O email não é válido.",
-    "auth/weak-password":"A palavra-passe deve ter pelo menos 6 caracteres.",
-    "auth/invalid-credential":"Email ou palavra-passe incorretos.",
-    "auth/user-not-found":"Não existe uma conta com este email.",
-    "auth/wrong-password":"Palavra-passe incorreta.",
-    "auth/too-many-requests":"Muitas tentativas. Tente novamente mais tarde.",
-    "auth/network-request-failed":"Falha de ligação. Verifique a internet e tente novamente.",
-    "auth/operation-not-allowed":"Este método de autenticação ainda não está activado no Firebase."
+    "invalid_credentials":"Email ou palavra-passe incorrectos.",
+    "email_not_confirmed":"Confirme o seu endereço de email antes de iniciar sessão.",
+    "user_already_exists":"Não foi possível criar a conta com estes dados. Verifique o email utilizado.",
+    "weak_password":"A palavra-passe deve ter pelo menos 6 caracteres.",
+    "validation_failed":"Os dados introduzidos não são válidos.",
+    "over_request_rate_limit":"Foram feitas demasiadas tentativas. Aguarde um pouco e tente novamente.",
+    "signup_disabled":"A criação de contas está temporariamente desactivada.",
+    "email_address_invalid":"O endereço de email não é válido.",
+    "request_timeout":"A ligação demorou demasiado tempo. Verifique a internet e tente novamente."
   };
-  return messages[error?.code]||error?.message||"Não foi possível concluir a operação.";
+  if(messages[code])return messages[code];
+  if(/invalid login credentials/i.test(message))return "Email ou palavra-passe incorrectos.";
+  if(/email not confirmed/i.test(message))return "Confirme o seu endereço de email antes de iniciar sessão.";
+  if(/password should be at least/i.test(message))return "A palavra-passe deve ter pelo menos 6 caracteres.";
+  if(/fetch|network/i.test(message))return "Falha de ligação. Verifique a internet e tente novamente.";
+  return message||"Não foi possível concluir a operação.";
 }
+function adaptSupabaseUser(user){
+  if(!user)return null;
+  const displayName=String(user.user_metadata?.display_name||user.user_metadata?.full_name||user.email?.split("@")[0]||"A sua conta");
+  return {
+    ...user,
+    uid:String(user.id),
+    displayName,
+    getIdToken:async forceRefresh=>{
+      if(!supabaseClient)throw new Error("O serviço de contas não está disponível.");
+      if(forceRefresh){
+        const refreshed=await supabaseClient.auth.refreshSession();
+        if(refreshed.error)throw refreshed.error;
+      }
+      const result=await supabaseClient.auth.getSession();
+      if(result.error)throw result.error;
+      const token=result.data.session?.access_token;
+      if(!token)throw new Error("A sessão terminou. Entre novamente no LUZACODE.");
+      return token;
+    }
+  };
+}
+let authTransitionId=0;
+let passwordRecoveryMode=false;
+
+async function syncSupabaseSession(session,eventName){
+  const user=session?.user||null;
+  if(!user){
+    if(currentUser){currentUser=null;localOnlyMode=false;clearActiveAccountMemory();}
+    if(passwordRecoveryMode)return;
+    $("#localModeBtn").hidden=true;
+    showAuthGate("Entre na sua conta para continuar.");
+    $("#authStatus").textContent="A sessão não está iniciada.";
+    return;
+  }
+  if(passwordRecoveryMode)return;
+  const uid=String(user.id||"");
+  if(!uid)return;
+  if(currentUser?.uid===uid&&eventName!=="INITIAL_SESSION"){
+    currentUser=adaptSupabaseUser(user);
+    updateAccountUI();
+    return;
+  }
+  const transition=++authTransitionId;
+  currentUser=adaptSupabaseUser(user);
+  localOnlyMode=false;
+  updateAccountUI();
+  setAuthFeedback("");
+  $("#authStatus").textContent="A recuperar os dados locais desta conta…";
+  await restoreAccountBackupFromIndexedDB(uid);
+  if(transition!==authTransitionId||currentUser?.uid!==uid)return;
+  loadAccountCache(uid);
+  updateAccountUI();
+  $("#authStatus").textContent="A preparar a sua área de trabalho…";
+  // A ligação de dados será substituída pelo PostgreSQL na Fase 4.
+  // Nesta fase, os dados locais e a recuperação continuam activos.
+  try{await loadCloudData(uid);}catch(error){console.error(error);}
+  if(transition!==authTransitionId||currentUser?.uid!==uid)return;
+  resetEditor(!starterProjectAlreadyCreated&&projects.length===0);
+  renderProjects();renderManual();renderCourses();renderChallenges();
+  document.body.classList.remove("auth-required");
+  updateAccountUI();
+  showPage("home");
+  $("#authPassword").value="";
+  setAuthFeedback("");
+  await restoreRecoveryDraft(uid);
+  if(transition!==authTransitionId||currentUser?.uid!==uid)return;
+  showLegacyImportPrompt(uid);
+}
+
 async function authenticate(mode){
-  if(!cloudReady||!firebaseAuth){setAuthFeedback("O serviço de contas não está disponível. Verifique a configuração do Firebase.",true);return;}
-  const email=$("#authEmail")?.value.trim()||"",password=$("#authPassword")?.value||"";
+  if(!supabaseClient){setAuthFeedback("O serviço de contas Supabase não está disponível nesta instalação.",true);return;}
+  const email=$("#authEmail")?.value.trim()||"";
+  const password=$("#authPassword")?.value||"";
   setAuthFeedback("");
   if(!email||!password){setAuthFeedback("Preencha o email e a palavra-passe.",true);return;}
   if(password.length<6){setAuthFeedback("A palavra-passe deve ter pelo menos 6 caracteres.",true);return;}
-  setAuthBusy(true);setAuthFeedback(mode==="login"?"A iniciar sessão…":"A criar a conta…");
+  setAuthBusy(true);
+  setAuthFeedback(mode==="login"?"A iniciar sessão…":"A criar a sua conta…");
   try{
-    if(mode==="login")await firebaseAuth.signInWithEmailAndPassword(email,password);
-    else await firebaseAuth.createUserWithEmailAndPassword(email,password);
-    // A tela é fechada pelo observador de autenticação só depois de os dados da conta serem carregados.
-    setAuthFeedback("Autenticação concluída. A preparar os seus projectos…");
-  }catch(error){console.error(error);setAuthFeedback(translateAuthError(error),true);}
+    if(mode==="login"){
+      const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+      if(error)throw error;
+      setAuthFeedback("Sessão iniciada. A preparar a sua área de trabalho…");
+    }else{
+      const {data,error}=await supabaseClient.auth.signUp({
+        email,password,
+        options:{
+          data:{display_name:email.split("@")[0].slice(0,80)},
+          emailRedirectTo:window.location.origin+window.location.pathname
+        }
+      });
+      if(error)throw error;
+      if(!data.session){
+        setAuthFeedback("Conta criada. Verifique o seu email e confirme o endereço antes de iniciar sessão.");
+      }else{
+        setAuthFeedback("Conta criada. A preparar a sua área de trabalho…");
+      }
+    }
+  }catch(error){console.error("Supabase Auth:",error);setAuthFeedback(translateAuthError(error),true);}
+  finally{setAuthBusy(false);}
+}
+async function requestPasswordRecovery(){
+  if(!supabaseClient){setAuthFeedback("O serviço de contas não está disponível.",true);return;}
+  const email=$("#authEmail")?.value.trim()||"";
+  if(!email){setAuthFeedback("Introduza primeiro o email da sua conta.",true);$("#authEmail")?.focus();return;}
+  setAuthBusy(true);setAuthFeedback("A preparar o pedido de recuperação…");
+  try{
+    const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{
+      redirectTo:window.location.origin+window.location.pathname
+    });
+    if(error)throw error;
+    setAuthFeedback("Se este endereço estiver associado a uma conta, receberá um email com as instruções para redefinir a palavra-passe.");
+  }catch(error){console.error("Supabase password recovery:",error);setAuthFeedback(translateAuthError(error),true);}
+  finally{setAuthBusy(false);}
+}
+function showPasswordRecovery(){
+  passwordRecoveryMode=true;
+  document.body.classList.add("auth-required");
+  $("#authForm").hidden=true;
+  $("#forgotPasswordBtn").hidden=true;
+  $("#passwordRecoveryPanel").hidden=false;
+  $("#localModeBtn").hidden=true;
+  $("#passwordRecoveryStatus").textContent="O link foi validado. Defina uma nova palavra-passe.";
+  $("#authNewPassword")?.focus();
+}
+async function completePasswordRecovery(event){
+  event.preventDefault();
+  const password=$("#authNewPassword")?.value||"";
+  const confirmPassword=$("#authConfirmPassword")?.value||"";
+  const status=$("#passwordRecoveryStatus");
+  if(password.length<6){status.textContent="A palavra-passe deve ter pelo menos 6 caracteres.";return;}
+  if(password!==confirmPassword){status.textContent="As palavras-passe não coincidem.";return;}
+  setAuthBusy(true);status.textContent="A actualizar a palavra-passe…";
+  try{
+    const {error}=await supabaseClient.auth.updateUser({password});
+    if(error)throw error;
+    const {data,error:sessionError}=await supabaseClient.auth.getSession();
+    if(sessionError)throw sessionError;
+    passwordRecoveryMode=false;
+    $("#passwordRecoveryPanel").hidden=true;
+    $("#authForm").hidden=false;
+    $("#forgotPasswordBtn").hidden=false;
+    $("#authNewPassword").value="";
+    $("#authConfirmPassword").value="";
+    status.textContent="";
+    await syncSupabaseSession(data.session,"USER_UPDATED");
+    toast("Palavra-passe actualizada com sucesso.");
+  }catch(error){console.error("Supabase password update:",error);status.textContent=translateAuthError(error);}
   finally{setAuthBusy(false);}
 }
 $("#authForm")?.addEventListener("submit",event=>{event.preventDefault();authenticate("login");});
 $("#signupAuth")?.addEventListener("click",()=>authenticate("signup"));
+$("#forgotPasswordBtn")?.addEventListener("click",requestPasswordRecovery);
+$("#passwordRecoveryForm")?.addEventListener("submit",completePasswordRecovery);
+$("#cancelPasswordRecoveryBtn")?.addEventListener("click",async()=>{
+  if(supabaseClient)await supabaseClient.auth.signOut();
+  passwordRecoveryMode=false;
+  $("#passwordRecoveryPanel").hidden=true;
+  $("#authForm").hidden=false;
+  $("#forgotPasswordBtn").hidden=false;
+  showAuthGate("Entre na sua conta para continuar.");
+});
 $("#authPassword")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();authenticate("login");}});
 
 function userCollection(name,uid=currentUser?.uid){
@@ -2121,47 +2265,44 @@ async function enterLocalMode(){
 }
 $("#localModeBtn")?.addEventListener("click",enterLocalMode);
 
-let authTransitionId=0;
-function initFirebase(){
-  document.body.classList.add("auth-required");updateAccountUI();
-  if(!firebaseAuth||!firestoreDb||!cloudReady){
+function initSupabaseAuth(){
+  document.body.classList.add("auth-required");
+  updateAccountUI();
+  if(!supabaseClient){
+    cloudReady=false;
     $("#localModeBtn").hidden=false;
-    setAuthFeedback("O serviço de contas não está disponível nesta instalação. Pode continuar em modo local.",true);
-    $("#authStatus").textContent="Os dados do modo local ficam neste navegador e não são sincronizados entre contas.";
+    setAuthFeedback(window.luzaSupabaseError||"O serviço Supabase não está disponível. Pode continuar em modo local.",true);
+    $("#authStatus").textContent="O modo local guarda os dados apenas neste navegador.";
     return;
   }
+  cloudReady=true;
+  firebaseApp=null;firebaseAuth=null;firestoreDb=null;
   $("#localModeBtn").hidden=true;
-  setAuthBusy(true);setAuthFeedback("");$("#authStatus").textContent="A preparar uma nova sessão…";
-  // A V1 pede login sempre que é aberta. NONE mantém a sessão apenas em memória; sair ou recarregar exige autenticação novamente.
-  Promise.resolve().then(()=>firebaseAuth.setPersistence(window.firebase.auth.Auth.Persistence.NONE))
-    .then(()=>firebaseAuth.signOut())
-    .catch(error=>{console.warn("Não foi possível limpar a sessão anterior:",error);})
-    .finally(()=>{
-      setAuthBusy(false);$("#authStatus").textContent="Entre ou crie uma conta para abrir o editor.";
-      firebaseAuth.onAuthStateChanged(async user=>{
-        const transition=++authTransitionId;
-        if(!user){
-          currentUser=null;localOnlyMode=false;clearActiveAccountMemory();showAuthGate("Entre na sua conta para continuar.");
-          return;
-        }
-        currentUser=user;localOnlyMode=false;updateAccountUI();
-        setAuthFeedback("");$("#authStatus").textContent="A recuperar os dados locais desta conta…";
-        await restoreAccountBackupFromIndexedDB(user.uid);
-        if(transition!==authTransitionId||currentUser?.uid!==user.uid)return;
-        loadAccountCache(user.uid);updateAccountUI();
-        $("#authStatus").textContent="A carregar os dados da sua conta…";
-        try{await loadCloudData(user.uid);}catch(error){console.error(error);}
-        if(transition!==authTransitionId||currentUser?.uid!==user.uid)return;
-        resetEditor(!starterProjectAlreadyCreated&&projects.length===0);
-        renderProjects();renderManual();renderCourses();renderChallenges();
-        document.body.classList.remove("auth-required");
-        updateAccountUI();showPage("home");
-        $("#authPassword").value="";setAuthFeedback("");
-        await restoreRecoveryDraft(user.uid);
-        if(transition!==authTransitionId||currentUser?.uid!==user.uid)return;
-        showLegacyImportPrompt(user.uid);
-      });
+  setAuthBusy(true);
+  setAuthFeedback("");
+  $("#authStatus").textContent="A verificar a sua sessão Supabase…";
+
+  const {data,error}=supabaseClient.auth.onAuthStateChange((event,session)=>{
+    if(event==="PASSWORD_RECOVERY"){
+      showPasswordRecovery();
+      return;
+    }
+    // O callback do Auth deve ser síncrono; a recuperação de dados corre fora dele.
+    Promise.resolve().then(()=>syncSupabaseSession(session,event)).catch(error=>{
+      console.error("Não foi possível preparar a sessão Supabase:",error);
+      showAuthGate("Não foi possível carregar a sua conta. Tente novamente.",true);
     });
+  });
+  if(error){
+    console.error("Não foi possível observar a sessão Supabase:",error);
+    setAuthBusy(false);
+    $("#localModeBtn").hidden=false;
+    setAuthFeedback("Não foi possível iniciar o serviço de contas. Pode continuar em modo local.",true);
+    return;
+  }
+  window.luzacodeAuthSubscription=data.subscription;
+  setAuthBusy(false);
+  $("#authStatus").textContent="Entre ou crie uma conta para começar.";
 }
 
 async function handleAccountAction(){
@@ -2181,11 +2322,11 @@ async function handleAccountAction(){
       const saved=await saveProject();if(!saved)return;
     }
     await lastProjectSyncPromise;
-    try{await firebaseAuth.signOut();}catch(error){console.error(error);toast("Não foi possível terminar a sessão. Tente novamente.");}
+    try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;}catch(error){console.error(error);toast("Não foi possível terminar a sessão. Tente novamente.");}
   }else showAuthModal();
 }
 document.querySelectorAll(".account-action").forEach(button=>button.addEventListener("click",handleAccountAction));
-initFirebase();
+initSupabaseAuth();
 
 function showPage(id){
   $$(".page").forEach(p=>p.classList.remove("active"));
