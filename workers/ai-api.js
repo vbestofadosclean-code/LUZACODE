@@ -125,7 +125,7 @@ function extractAnswer(result){
   return "";
 }
 
-const DATABASE_API_BASE="https://luzacode-database-api.vbestofadosclean.workers.dev";
+const DATABASE_API_BASE="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev";
 const ACCOUNT_PLUGIN_API="https://luzacode-account-plugins-preview.vbestofadosclean.workers.dev";
 const PLUGIN_PREVIEW_PROVIDERS=["cloudflare","netlify","vercel"];
 function aiPluginTools(scope,permissions){
