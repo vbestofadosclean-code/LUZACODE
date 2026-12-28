@@ -230,11 +230,20 @@ create index if not exists repository_commits_branch_fk_idx
 create index if not exists repository_commits_parent_fk_idx
   on public.repository_commits (parent_commit_id, repository_id, owner_id);
 
-alter table public.repository_branches
-  add constraint repository_branches_head_commit_fk
-  foreign key (head_commit_id, repository_id, owner_id)
-  references public.repository_commits(id, repository_id, owner_id)
-  on delete set null (head_commit_id);
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'repository_branches_head_commit_fk'
+      and conrelid = 'public.repository_branches'::regclass
+  ) then
+    alter table public.repository_branches
+      add constraint repository_branches_head_commit_fk
+      foreign key (head_commit_id, repository_id, owner_id)
+      references public.repository_commits(id, repository_id, owner_id)
+      on delete set null (head_commit_id);
+  end if;
+end $;
 
 create table if not exists public.repository_commit_folders (
   id text primary key default gen_random_uuid()::text,
