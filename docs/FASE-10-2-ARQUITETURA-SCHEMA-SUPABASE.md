@@ -46,6 +46,9 @@ A Fase 2 é uma instalação limpa: não importa dados nem utilizadores Firebase
 - Conteúdo textual fica em PostgreSQL; binários podem ser colocados em Storage com `storage_path` e metadados na tabela.
 
 ## 3. Segurança aplicada
+- **Credenciais dos conectores externos:** continuam guardadas cifradas no cofre D1/Workers existente nesta fase; não são gravadas em texto simples nas tabelas públicas do PostgreSQL.
+- O campo `visibility` do repositório aceita `private` ou `public` como metadado, mas as políticas RLS actuais continuam a restringir o acesso ao proprietário. Repositórios públicos só poderão ser publicados depois de uma política de leitura pública deliberada e testada.
+
 
 - RLS activado em todas as 13 tabelas novas.
 - 52 políticas RLS criadas: SELECT, INSERT, UPDATE e DELETE, sempre limitadas ao `auth.uid()` do proprietário.
