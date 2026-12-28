@@ -305,9 +305,13 @@
     }
     async commit() {
       if (!this.operations.length) return [];
-      const result = await callData({ action: "batch", operations: this.operations });
+      const operations = this.operations.slice();
       this.operations = [];
-      return result;
+      const results = [];
+      for (let i = 0; i < operations.length; i += 100) {
+        results.push(await callData({ action: "batch", operations: operations.slice(i, i + 100) }));
+      }
+      return results;
     }
   }
 
