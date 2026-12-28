@@ -1647,7 +1647,7 @@ function navigatePreviewHistory(direction){
 // Supabase Auth é o único fornecedor de identidade do LUZACODE.
 let firebaseApp=null;       // Compatibilidade temporária com módulos ainda não migrados.
 let firebaseAuth=null;      // Mantido null: não inicializar nem chamar Firebase Auth.
-let firestoreDb=null;       // A camada Firestore será substituída na Fase 4.
+let cloudDataDb=null;       // Adaptador relacional Supabase/PostgreSQL, sujeito a RLS.
 const supabaseClient=window.luzaSupabase||null;
 let cloudReady=!!supabaseClient;
 
@@ -2020,8 +2020,8 @@ $("#cancelPasswordRecoveryBtn")?.addEventListener("click",async()=>{
 $("#authPassword")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();authenticate("login");}});
 
 function userCollection(name,uid=currentUser?.uid){
-  if(!uid||!firestoreDb)throw new Error("Não há uma conta activa para aceder à nuvem.");
-  return firestoreDb.collection("users").doc(String(uid)).collection(name);
+  if(!uid||!cloudDataDb)throw new Error("Não há uma conta activa ligada à base de dados.");
+  return cloudDataDb.collection("users").doc(String(uid)).collection(name);
 }
 function readProjectIdList(base,uid=currentUser?.uid){
   const value=readAccountJSON(base,uid,[]);return Array.isArray(value)?value.map(String):[];
@@ -2035,7 +2035,7 @@ function updateProjectIdList(base,id,add,uid=currentUser?.uid){
 function timestampOf(value){const n=Date.parse(value||"");return Number.isFinite(n)?n:0;}
 
 async function loadCloudData(uid=currentUser?.uid){
-  if(!uid||!firestoreDb)return;
+  if(!uid||!cloudDataDb)return;
   // Cache privada desta conta é a cópia de recuperação se a nuvem estiver temporariamente indisponível.
   const cachedProjects=projects.map(normalizeProject);
   const cachedProgress={...courseProgress};
@@ -2102,7 +2102,7 @@ async function loadCloudData(uid=currentUser?.uid){
     // Se o cache da conta tinha projectos removidos noutro dispositivo, actualizar o cache para reflectir a nuvem.
     renderProjects();renderCourses();renderChallenges();
   }catch(error){
-    console.error("Erro ao carregar dados do Firebase:",error);
+    console.error("Erro ao carregar dados do Supabase:",error);
     if(currentUser?.uid===uid){
       // Não substituir listas locais válidas por arrays vazios quando a rede falha.
       projects=cachedProjects;courseProgress=cachedProgress;completedChallenges=cachedChallenges;
@@ -2116,7 +2116,7 @@ let lastProjectSyncPromise=Promise.resolve(true);
 const projectSyncQueues=new Map();
 function syncProjectToCloud(project){
   const uid=currentUser?.uid;
-  if(!uid||!firestoreDb||!project)return Promise.resolve(false);
+  if(!uid||!cloudDataDb||!project)return Promise.resolve(false);
   let snapshot;
   try{snapshot=normalizeProject(JSON.parse(JSON.stringify(project)));}catch(error){console.error("Não foi possível preparar o projecto para sincronização:",error);return Promise.resolve(false);}
   const id=String(snapshot.id||createNodeId("project"));snapshot.id=id;
@@ -2129,7 +2129,7 @@ function syncProjectToCloud(project){
   return queued;
 }
 async function syncProjectSnapshotToCloud(project,uid,isLatest){
-  if(!uid||!firestoreDb||!project)return false;
+  if(!uid||!cloudDataDb||!project)return false;
   const id=String(project.id);
   updateProjectIdList("luzacode_pending_projects",id,true,uid);
   const payload={name:project.name||"Meu projeto",description:String(project.description||""),language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
@@ -2137,12 +2137,12 @@ async function syncProjectSnapshotToCloud(project,uid,isLatest){
   // while retaining the locally saved copy and pending marker for a future storage upgrade.
   const payloadBytes=new TextEncoder().encode(JSON.stringify(payload)).byteLength;
   if(payloadBytes>850*1024){
-    console.warn("Projecto demasiado grande para um único documento Firestore:",payloadBytes);
+    console.warn("Projecto demasiado grande para um único registo da base de dados:",payloadBytes);
     if(currentUser?.uid===uid&&isLatest())toast("Projecto guardado localmente, mas demasiado grande para sincronizar num documento da nuvem. A cópia local foi preservada; exporte um ZIP de segurança.");
     return false;
   }
   try{
-    const ref=firestoreDb.collection("users").doc(String(uid)).collection("projects").doc(id);
+    const ref=cloudDataDb.collection("users").doc(String(uid)).collection("projects").doc(id);
     await ref.set(payload,{merge:true});
     if(currentUser?.uid===uid){
       const deletedIds=new Set(readProjectIdList("luzacode_deleted_project_ids",uid));
@@ -2159,26 +2159,26 @@ async function syncProjectSnapshotToCloud(project,uid,isLatest){
     }
     return true;
   }catch(error){
-    console.error("Erro ao guardar projecto na nuvem:",error);
+    console.error("Erro ao guardar projecto no Supabase:",error);
     if(currentUser?.uid===uid&&isLatest())toast("O projecto ficou guardado localmente, mas a sincronização falhou. A tentativa permanece pendente e será repetida quando voltar a entrar.");
     return false;
   }
 }
 async function deleteProjectFromCloud(id,uid=currentUser?.uid){
-  if(!uid||!firestoreDb||!id)return false;
+  if(!uid||!cloudDataDb||!id)return false;
   const projectId=String(id),key=String(uid)+":"+projectId;
   try{
-    const ref=firestoreDb.collection("users").doc(String(uid)).collection("projects").doc(projectId);
+    const ref=cloudDataDb.collection("users").doc(String(uid)).collection("projects").doc(projectId);
     await ref.delete();
     const queued=projectSyncQueues.get(key);
     if(queued){try{await queued;}catch{};await ref.delete();}
     updateProjectIdList("luzacode_pending_projects",projectId,false,uid);
     updateProjectIdList("luzacode_deleted_project_ids",projectId,false,uid);
     return true;
-  }catch(error){console.error("Erro ao apagar projecto na nuvem:",error);return false;}
+  }catch(error){console.error("Erro ao apagar projecto no Supabase:",error);return false;}
 }
 async function syncCourseToCloud(id){
-  const uid=currentUser?.uid;if(!uid||!firestoreDb)return false;
+  const uid=currentUser?.uid;if(!uid||!cloudDataDb)return false;
   updateProjectIdList("luzacode_pending_course_progress",id,true,uid);
   try{
     await userCollection("course_progress",uid).doc(String(id)).set({course_id:id,exercises_completed:Number(courseProgress[id])||0,updated_at:new Date().toISOString()},{merge:true});
@@ -2187,7 +2187,7 @@ async function syncCourseToCloud(id){
   }catch(error){console.error("Erro ao guardar progresso do curso:",error);return false;}
 }
 async function syncChallengeToCloud(id,completed){
-  const uid=currentUser?.uid;if(!uid||!firestoreDb)return false;
+  const uid=currentUser?.uid;if(!uid||!cloudDataDb)return false;
   updateProjectIdList("luzacode_pending_challenges",id,true,uid);
   try{
     await userCollection("challenge_progress",uid).doc(String(id)).set({challenge_id:Number(id),completed:!!completed,completed_at:completed?new Date().toISOString():null},{merge:true});
@@ -2276,7 +2276,9 @@ function initSupabaseAuth(){
     return;
   }
   cloudReady=true;
-  firebaseApp=null;firebaseAuth=null;firestoreDb=null;
+  firebaseApp=null;firebaseAuth=null;
+  cloudDataDb=window.luzaSupabaseData?.createFirestoreAdapter(supabaseClient)||null;
+  if(!cloudDataDb)throw new Error("A camada de dados Supabase não foi carregada.");
   $("#localModeBtn").hidden=true;
   setAuthBusy(true);
   setAuthFeedback("");
@@ -5501,7 +5503,7 @@ function repoMarkDetailDirty(){
   if(!repo)return;
   repo.updatedAt=new Date().toISOString();repo.syncState="local";
   repoPending(repo.id,true,currentUser?.uid);
-  if(currentUser?.uid&&firestoreDb&&activeRepositoryDetail?.branchName){
+  if(currentUser?.uid&&cloudDataDb&&activeRepositoryDetail?.branchName){
     updateProjectIdList(repoPendingBranchesBase(repo.id),activeRepositoryDetail.branchName,true,currentUser.uid);
   }
   if(repositoryEditorLoaded&&activeRepositoryId===repo.id&&!editorDirty&&editorProject){
@@ -5537,7 +5539,7 @@ function repoPending(repoId,pending=true,uid=currentUser?.uid){
 }
 function repoRefreshRemoteState(repo,uid=currentUser?.uid){
   if(!repo)return false;
-  if(!uid||!firestoreDb){repo.syncState="local";repoIndexLocal();return false;}
+  if(!uid||!cloudDataDb){repo.syncState="local";repoIndexLocal();return false;}
   repoPending(repo.id,false,uid);
   const pending=readProjectIdList(repoPendingBranchesBase(repo.id),uid).length>0
     ||readProjectIdList(repoPendingCommitsBase(repo.id),uid).length>0;
@@ -5553,7 +5555,7 @@ function repoIsPending(repoId,uid=currentUser?.uid){
     ||readProjectIdList(repoPendingCommitsBase(repoId),uid).length>0;
 }
 function repoFirestoreRef(uid,repoId){
-  if(!uid||!firestoreDb)throw new Error("A conta não está ligada ao Firestore.");
+  if(!uid||!cloudDataDb)throw new Error("A conta não está ligada ao Supabase.");
   return userCollection("repositories",uid).doc(String(repoId));
 }
 function repoMetaPayload(repo){
@@ -5578,13 +5580,16 @@ function repoFromCloud(doc){
   });
 }
 async function repoWriteSnapshotCollection(collectionRef,items){
+  // O adaptador Supabase optimiza a substituição do snapshot com upserts em lote
+  // e remoção apenas dos IDs obsoletos, mantendo a estrutura relacional.
+  if(typeof collectionRef.syncSnapshot==="function")return collectionRef.syncSnapshot(items||[]);
   const existing=await collectionRef.get();
   const desired=new Map((items||[]).map(item=>[String(item.id),item]));
   const operations=[];
   existing.forEach(doc=>{if(!desired.has(String(doc.id)))operations.push({type:"delete",ref:collectionRef.doc(doc.id)});});
   for(const [id,item] of desired)operations.push({type:"set",ref:collectionRef.doc(id),data:item});
   for(let i=0;i<operations.length;i+=400){
-    const batch=firestoreDb.batch();
+    const batch=cloudDataDb.batch();
     operations.slice(i,i+400).forEach(op=>{
       if(op.type==="delete")batch.delete(op.ref);
       else batch.set(op.ref,op.data,{merge:true});
@@ -5595,11 +5600,11 @@ async function repoWriteSnapshotCollection(collectionRef,items){
 function repoValidateCloudSize(items,label){
   for(const item of items||[]){
     const bytes=new TextEncoder().encode(JSON.stringify(item)).byteLength;
-    if(bytes>850*1024)throw new Error("O ficheiro/pasta “"+(item.name||item.id)+"” é demasiado grande para um único documento Firestore. A cópia local foi preservada; o armazenamento de ficheiros grandes será tratado na fase de armazenamento.");
+    if(bytes>850*1024)throw new Error("O ficheiro/pasta “"+(item.name||item.id)+"” é demasiado grande para um único registo PostgreSQL. A cópia local foi preservada; o armazenamento de ficheiros grandes será tratado na fase de armazenamento.");
   }
 }
 async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
-  if(!uid||!firestoreDb)return false;
+  if(!uid||!cloudDataDb)return false;
   const repoRef=repoFirestoreRef(uid,repo.id);
   const branchId=repoBranchId(branchName);
   const branchRef=repoRef.collection("branches").doc(branchId);
@@ -5623,10 +5628,8 @@ async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
     id:branchId,name:branchName,head_commit_id:branch.headCommitId||"",
     created_at:branch.createdAt||repo.createdAt,updated_at:new Date().toISOString()
   },{merge:true});
-  await Promise.all([
-    repoWriteSnapshotCollection(branchRef.collection("files"),files),
-    repoWriteSnapshotCollection(branchRef.collection("folders"),folders)
-  ]);
+  await repoWriteSnapshotCollection(branchRef.collection("folders"),folders);
+  await repoWriteSnapshotCollection(branchRef.collection("files"),files);
   repo.fileCount=files.length;
   repo.updatedAt=new Date().toISOString();
   await repoRef.set(repoMetaPayload(repo),{merge:true});
@@ -5637,7 +5640,7 @@ async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
 function repoPendingCommitsBase(repoId){return "luzacode_pending_repository_commits_"+String(repoId);}
 function repoPendingBranchesBase(repoId){return "luzacode_pending_repository_branches_"+String(repoId);}
 async function repoSyncPendingCommits(repo,uid){
-  if(!uid||!firestoreDb||!repo)return false;
+  if(!uid||!cloudDataDb||!repo)return false;
   const base=repoPendingCommitsBase(repo.id);
   const pending=readProjectIdList(base,uid);
   let allSynced=true;
@@ -5662,10 +5665,8 @@ async function repoSyncPendingCommits(repo,uid){
         message:commit.message,branch:commit.branch,parent_commit_id:commit.parentCommitId||"",
         created_at:commit.createdAt,file_count:commit.fileCount,author:commit.author||"Conta LUZACODE"
       },{merge:true});
-      await Promise.all([
-        repoWriteSnapshotCollection(commitRef.collection("files"),files),
-        repoWriteSnapshotCollection(commitRef.collection("folders"),folders)
-      ]);
+      await repoWriteSnapshotCollection(commitRef.collection("folders"),folders);
+      await repoWriteSnapshotCollection(commitRef.collection("files"),files);
       const branchMeta=(repo.branches||[]).find(item=>item.name===commit.branch);
       if(branchMeta){
         await repoRef.collection("branches").doc(branchMeta.id).set({
@@ -5716,7 +5717,7 @@ repoSaveBranchCloud=async function(repo,branchName,detail,uid=currentUser?.uid){
   return true;
 };
 async function repoLoadIndexFromCloud(uid=currentUser?.uid){
-  if(!uid||!firestoreDb)return false;
+  if(!uid||!cloudDataDb)return false;
   const cached=luzacodeRepositories.map(repoNormalizeMeta);
   try{
     const snap=await userCollection("repositories",uid).get();
@@ -5745,7 +5746,7 @@ async function repoLoadDetail(repoId,branchName){
   const branch=branchName||repo.currentBranch||repo.defaultBranch||"main";
   let detail=repoReadDetailLocal(repoId,branch)||{files:[],folders:[],branchName:branch};
   const uid=currentUser?.uid;
-  if(uid&&firestoreDb&&!repoIsPending(repoId,uid)){
+  if(uid&&cloudDataDb&&!repoIsPending(repoId,uid)){
     try{
       const repoRef=repoFirestoreRef(uid,repoId);
       const [branchSnap,branchesSnap,commitsSnap]=await Promise.all([
@@ -5787,7 +5788,7 @@ async function repoLoadDetail(repoId,branchName){
       activeRepositoryDetail={...detail,branches:repo.branches,commits};
       return activeRepositoryDetail;
     }catch(error){
-      console.warn("A versão em nuvem do repositório não pôde ser carregada; será usada a cópia local.",error);
+      console.warn("A versão do repositório no Supabase não pôde ser carregada; será usada a cópia local.",error);
     }
   }
   const cachedBranches=repo.branches||[{id:"main",name:"main",headCommitId:""}];
@@ -5981,7 +5982,7 @@ async function repoCreateNew(name,description,sourceProjectId){
   activeRepositoryBranch="main";
   activeRepositoryDetail=detail;
   let cloudOk=false;
-  if(currentUser?.uid&&firestoreDb){
+  if(currentUser?.uid&&cloudDataDb){
     try{
       cloudOk=await repoSaveBranchCloud(repo,"main",detail,currentUser.uid);
       if(cloudOk)repo.syncState="synced";
@@ -6021,11 +6022,11 @@ async function repoSaveWorkingTree(repoId,branchName,files,folders){
   if(!repo)return false;
   const detail={files:repoCopy(files||[]),folders:repoCopy(folders||[]),branchName:branchName||"main"};
   repo.fileCount=detail.files.length;repo.updatedAt=new Date().toISOString();
-  if(currentUser?.uid&&firestoreDb)updateProjectIdList(repoPendingBranchesBase(repo.id),detail.branchName,true,currentUser.uid);
+  if(currentUser?.uid&&cloudDataDb)updateProjectIdList(repoPendingBranchesBase(repo.id),detail.branchName,true,currentUser.uid);
   repoSaveDetailLocal(repoId,branchName,detail);
   repoIndexLocal();
   activeRepositoryDetail={...detail,branches:repo.branches,commits:activeRepositoryDetail?.commits||repo.commitList||[]};
-  if(currentUser?.uid&&firestoreDb){
+  if(currentUser?.uid&&cloudDataDb){
     try{
       await repoSaveBranchCloud(repo,branchName,detail,currentUser.uid);
       const synced=repo.syncState==="synced"&&!repoIsPending(repo.id,currentUser.uid);
@@ -6122,7 +6123,7 @@ async function repoCreateCommit(message){
   writeAccountJSON("luzacode_repository_commit_"+repo.id+"_"+id,{files,folders,commit});
   if(currentUser?.uid)updateProjectIdList(repoPendingCommitsBase(repo.id),id,true,currentUser.uid);
   try{
-    if(currentUser?.uid&&firestoreDb){
+    if(currentUser?.uid&&cloudDataDb){
       const repoRef=repoFirestoreRef(currentUser.uid,repo.id);
       const commitRef=repoRef.collection("commits").doc(id);
       const commitFiles=files.map(file=>({
@@ -6136,10 +6137,8 @@ async function repoCreateCommit(message){
         message:commit.message,branch:commit.branch,parent_commit_id:commit.parentCommitId,
         created_at:commit.createdAt,file_count:commit.fileCount,author:commit.author
       });
-      await Promise.all([
-        repoWriteSnapshotCollection(commitRef.collection("files"),commitFiles),
-        repoWriteSnapshotCollection(commitRef.collection("folders"),commitFolders)
-      ]);
+      await repoWriteSnapshotCollection(commitRef.collection("folders"),commitFolders);
+      await repoWriteSnapshotCollection(commitRef.collection("files"),commitFiles);
       branch.headCommitId=id;branch.updatedAt=now;
       await repoRef.collection("branches").doc(branch.id).set({
         id:branch.id,name:branch.name,head_commit_id:id,created_at:branch.createdAt,updated_at:now
@@ -6158,7 +6157,7 @@ async function repoCreateCommit(message){
     branch.headCommitId=id;branch.updatedAt=now;
     repo.commitCount=(repo.commitCount||0)+1;repo.lastCommitMessage=cleanMessage;repo.updatedAt=now;
     repo.syncState="local";repoPending(repo.id,true,currentUser?.uid);
-    toast("Commit local criado; não foi possível sincronizar com a nuvem. Verifique as regras do Firestore.");
+    toast("Commit local criado; não foi possível sincronizar com a nuvem. Verifique a ligação e as políticas de segurança do Supabase.");
   }
   const list=repo.commitList||activeRepositoryDetail.commits||[];
   repo.commitList=[commit,...list.filter(item=>item.id!==id)].slice(0,40);
@@ -6181,11 +6180,11 @@ async function repoCreateBranch(nameOverride){
   const now=new Date().toISOString(),id=repoBranchId(trimmed);
   const branch={id,name:trimmed,headCommitId:(repo.branches.find(item=>item.name===activeRepositoryDetail.branchName)||{}).headCommitId||"",createdAt:now,updatedAt:now};
   repo.branches.push(branch);
-  if(currentUser?.uid&&firestoreDb)updateProjectIdList(repoPendingBranchesBase(repo.id),trimmed,true,currentUser.uid);
+  if(currentUser?.uid&&cloudDataDb)updateProjectIdList(repoPendingBranchesBase(repo.id),trimmed,true,currentUser.uid);
   const detail={files:repoCopy(activeRepositoryDetail.files||[]),folders:repoCopy(activeRepositoryDetail.folders||[]),branchName:trimmed,branches:repo.branches,commits:activeRepositoryDetail.commits||[]};
   repoSaveDetailLocal(repo.id,trimmed,detail);repo.currentBranch=trimmed;repo.updatedAt=now;repoPending(repo.id,true);
   try{
-    if(currentUser?.uid&&firestoreDb){
+    if(currentUser?.uid&&cloudDataDb){
       const repoRef=repoFirestoreRef(currentUser.uid,repo.id);
       await repoRef.collection("branches").doc(id).set({
         id,name:trimmed,head_commit_id:branch.headCommitId,created_at:now,updated_at:now
@@ -6210,7 +6209,7 @@ async function repoSwitchBranch(name){
   activeRepositoryDetail=await repoLoadDetail(repo.id,name);
   repoSaveDetailLocal(repo.id,name,activeRepositoryDetail);
   repoPending(repo.id,true,currentUser?.uid);
-  if(currentUser?.uid&&firestoreDb){
+  if(currentUser?.uid&&cloudDataDb){
     try{
       await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
       repoRefreshRemoteState(repo,currentUser.uid);
@@ -6229,7 +6228,7 @@ async function repoRestoreCommit(commitId){
   if(!repo||!activeRepositoryDetail||!await repoPrepareDetailMutation())return;
   if(!confirm("Restaurar os ficheiros desta versão na branch actual? Será criado um novo commit; o histórico existente não será apagado."))return;
   let snapshot=readAccountJSON("luzacode_repository_commit_"+repo.id+"_"+commitId,currentUser?.uid||"guest",null);
-  if(!snapshot&&currentUser?.uid&&firestoreDb){
+  if(!snapshot&&currentUser?.uid&&cloudDataDb){
     try{
       const commitRef=repoFirestoreRef(currentUser.uid,repo.id).collection("commits").doc(commitId);
       const [filesSnap,foldersSnap,commitSnap]=await Promise.all([
@@ -6370,7 +6369,7 @@ async function repoSaveSettings(event){
   if(luzacodeRepositories.some(item=>item.id!==repo.id&&item.slug.toLowerCase()===slug.toLowerCase())){toast("Já existe outro repositório com esse nome.");return;}
   repo.name=name;repo.slug=slug;repo.description=$("#repositoryEditDescription").value.trim();repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
-  try{if(currentUser?.uid&&firestoreDb){await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});repoRefreshRemoteState(repo,currentUser.uid);}}
+  try{if(currentUser?.uid&&cloudDataDb){await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});repoRefreshRemoteState(repo,currentUser.uid);}}
   catch(error){repo.syncState="local";toast("Definições guardadas localmente; sincronização pendente.");}
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();toast("Definições do repositório actualizadas.");
 }
@@ -6380,7 +6379,7 @@ async function repoArchiveToggle(){
   if(!await repoPrepareDetailMutation())return;
   repo.archived=!repo.archived;repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
-  if(currentUser?.uid&&firestoreDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
+  if(currentUser?.uid&&cloudDataDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
     .then(()=>{repoRefreshRemoteState(repo,currentUser.uid);renderRepositoryList();})
     .catch(error=>{console.warn(error);repo.syncState="local";repoIndexLocal();});
   repoIndexLocal();
@@ -6392,7 +6391,7 @@ function repoStarToggle(){
   if(!repo)return;
   repo.favorite=!repo.favorite;repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
-  if(currentUser?.uid&&firestoreDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
+  if(currentUser?.uid&&cloudDataDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
     .then(()=>{repoRefreshRemoteState(repo,currentUser.uid);})
     .catch(()=>{repo.syncState="local";repoIndexLocal();});
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
@@ -6553,7 +6552,7 @@ repoFromCloud=function(doc){
   return normalized;
 };
 repoFirestoreRef=function(uid,repoId){
-  if(!uid||!firestoreDb)throw new Error("A conta não está ligada ao Firestore.");
+  if(!uid||!cloudDataDb)throw new Error("A conta não está ligada ao Supabase.");
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
   const projectId=String(repo?.projectId||"");
   if(!projectId)throw new Error("Este repositório ainda não está associado a um projecto.");
@@ -6594,7 +6593,7 @@ async function ensureRepositoryForProject(projectValue){
   activeRepositoryDetail=repoReadDetailLocal(repo.id,activeRepositoryBranch)||null;
 
   let cloudMetaExists=false;
-  if(currentUser?.uid&&firestoreDb){
+  if(currentUser?.uid&&cloudDataDb){
     try{
       const metaSnap=await repoFirestoreRef(currentUser.uid,repo.id).get();
       if(metaSnap.exists){
@@ -6646,7 +6645,7 @@ async function ensureRepositoryForProject(projectValue){
   // Um repositório novo recebe a versão inicial do projecto e o seu primeiro commit.
   if(!cloudMetaExists){
     repoSaveDetailLocal(repo.id,activeRepositoryBranch,activeRepositoryDetail);
-    if(currentUser?.uid&&firestoreDb){
+    if(currentUser?.uid&&cloudDataDb){
       try{await repoSaveBranchCloud(repo,activeRepositoryBranch,activeRepositoryDetail,currentUser.uid);}
       catch(error){repo.syncState="local";repoPending(repo.id,true,currentUser.uid);}
     }
@@ -6907,7 +6906,7 @@ $("#projectSettingsForm")?.addEventListener("submit",async event=>{
     repo.description=project.description;repo.updatedAt=project.updated;
     repoPending(repo.id,true,currentUser?.uid);
     try{
-      if(currentUser?.uid&&firestoreDb){
+      if(currentUser?.uid&&cloudDataDb){
         await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
         repoRefreshRemoteState(repo,currentUser.uid);
       }
@@ -7685,7 +7684,7 @@ function aiSafeProjectFilePath(value){
 async function aiLoadProjectFiles(project,limit=80){
   const id=String(project?.id||"");if(!id)return {branch:"main",files:[],truncated:false};
   const repo=projectRepositoryByProject(id),uid=currentUser?.uid||activeAccountId(),branch=String(repo?.currentBranch||repo?.defaultBranch||"main");
-  if(repo&&uid&&firestoreDb&&!repoIsPending(repo.id,uid)){
+  if(repo&&uid&&cloudDataDb&&!repoIsPending(repo.id,uid)){
     try{
       const branchRef=repoFirestoreRef(uid,repo.id).collection("branches").doc(repoBranchId(branch));
       const [fileSnap,folderSnap]=await Promise.all([branchRef.collection("files").limit(limit).get(),branchRef.collection("folders").limit(250).get()]);
