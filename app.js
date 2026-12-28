@@ -2137,7 +2137,7 @@ async function syncProjectSnapshotToCloud(project,uid,isLatest){
   // while retaining the locally saved copy and pending marker for a future storage upgrade.
   const payloadBytes=new TextEncoder().encode(JSON.stringify(payload)).byteLength;
   if(payloadBytes>850*1024){
-    console.warn("Projecto demasiado grande para um único registo da base de dados:",payloadBytes);
+    console.warn("Projecto acima do limite provisório de sincronização:",payloadBytes);
     if(currentUser?.uid===uid&&isLatest())toast("Projecto guardado localmente, mas demasiado grande para sincronizar num documento da nuvem. A cópia local foi preservada; exporte um ZIP de segurança.");
     return false;
   }
@@ -5554,7 +5554,7 @@ function repoIsPending(repoId,uid=currentUser?.uid){
     ||readProjectIdList(repoPendingBranchesBase(repoId),uid).length>0
     ||readProjectIdList(repoPendingCommitsBase(repoId),uid).length>0;
 }
-function repoFirestoreRef(uid,repoId){
+function repoDataRef(uid,repoId){
   if(!uid||!cloudDataDb)throw new Error("A conta não está ligada ao Supabase.");
   return userCollection("repositories",uid).doc(String(repoId));
 }
@@ -5605,7 +5605,7 @@ function repoValidateCloudSize(items,label){
 }
 async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
   if(!uid||!cloudDataDb)return false;
-  const repoRef=repoFirestoreRef(uid,repo.id);
+  const repoRef=repoDataRef(uid,repo.id);
   const branchId=repoBranchId(branchName);
   const branchRef=repoRef.collection("branches").doc(branchId);
   const branch=repo.branches.find(item=>item.id===branchId)||{
@@ -5659,7 +5659,7 @@ async function repoSyncPendingCommits(repo,uid){
     try{
       repoValidateCloudSize(files,"ficheiros do commit pendente");
       repoValidateCloudSize(folders,"pastas do commit pendente");
-      const repoRef=repoFirestoreRef(uid,repo.id);
+      const repoRef=repoDataRef(uid,repo.id);
       const commitRef=repoRef.collection("commits").doc(String(commit.id));
       await commitRef.set({
         message:commit.message,branch:commit.branch,parent_commit_id:commit.parentCommitId||"",
@@ -5691,7 +5691,7 @@ async function repoSyncPendingCommits(repo,uid){
   return allSynced;
 }
 async function repoRefSetMeta(repo,uid){
-  await repoFirestoreRef(uid,repo.id).set(repoMetaPayload(repo),{merge:true});
+  await repoDataRef(uid,repo.id).set(repoMetaPayload(repo),{merge:true});
 }
 const repoOriginalSaveBranchCloud=repoSaveBranchCloud;
 repoSaveBranchCloud=async function(repo,branchName,detail,uid=currentUser?.uid){
@@ -5748,7 +5748,7 @@ async function repoLoadDetail(repoId,branchName){
   const uid=currentUser?.uid;
   if(uid&&cloudDataDb&&!repoIsPending(repoId,uid)){
     try{
-      const repoRef=repoFirestoreRef(uid,repoId);
+      const repoRef=repoDataRef(uid,repoId);
       const [branchSnap,branchesSnap,commitsSnap]=await Promise.all([
         repoRef.collection("branches").doc(repoBranchId(branch)).get(),
         repoRef.collection("branches").get(),
@@ -6124,7 +6124,7 @@ async function repoCreateCommit(message){
   if(currentUser?.uid)updateProjectIdList(repoPendingCommitsBase(repo.id),id,true,currentUser.uid);
   try{
     if(currentUser?.uid&&cloudDataDb){
-      const repoRef=repoFirestoreRef(currentUser.uid,repo.id);
+      const repoRef=repoDataRef(currentUser.uid,repo.id);
       const commitRef=repoRef.collection("commits").doc(id);
       const commitFiles=files.map(file=>({
         id:String(file.id),name:String(file.name),parentId:file.parentId||null,content:String(file.content??""),
@@ -6185,7 +6185,7 @@ async function repoCreateBranch(nameOverride){
   repoSaveDetailLocal(repo.id,trimmed,detail);repo.currentBranch=trimmed;repo.updatedAt=now;repoPending(repo.id,true);
   try{
     if(currentUser?.uid&&cloudDataDb){
-      const repoRef=repoFirestoreRef(currentUser.uid,repo.id);
+      const repoRef=repoDataRef(currentUser.uid,repo.id);
       await repoRef.collection("branches").doc(id).set({
         id,name:trimmed,head_commit_id:branch.headCommitId,created_at:now,updated_at:now
       });
@@ -6211,7 +6211,7 @@ async function repoSwitchBranch(name){
   repoPending(repo.id,true,currentUser?.uid);
   if(currentUser?.uid&&cloudDataDb){
     try{
-      await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
+      await repoDataRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
       repoRefreshRemoteState(repo,currentUser.uid);
     }catch(error){repo.syncState="local";}
   }
@@ -6230,7 +6230,7 @@ async function repoRestoreCommit(commitId){
   let snapshot=readAccountJSON("luzacode_repository_commit_"+repo.id+"_"+commitId,currentUser?.uid||"guest",null);
   if(!snapshot&&currentUser?.uid&&cloudDataDb){
     try{
-      const commitRef=repoFirestoreRef(currentUser.uid,repo.id).collection("commits").doc(commitId);
+      const commitRef=repoDataRef(currentUser.uid,repo.id).collection("commits").doc(commitId);
       const [filesSnap,foldersSnap,commitSnap]=await Promise.all([
         commitRef.collection("files").get(),commitRef.collection("folders").get(),commitRef.get()
       ]);
@@ -6369,7 +6369,7 @@ async function repoSaveSettings(event){
   if(luzacodeRepositories.some(item=>item.id!==repo.id&&item.slug.toLowerCase()===slug.toLowerCase())){toast("Já existe outro repositório com esse nome.");return;}
   repo.name=name;repo.slug=slug;repo.description=$("#repositoryEditDescription").value.trim();repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
-  try{if(currentUser?.uid&&cloudDataDb){await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});repoRefreshRemoteState(repo,currentUser.uid);}}
+  try{if(currentUser?.uid&&cloudDataDb){await repoDataRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});repoRefreshRemoteState(repo,currentUser.uid);}}
   catch(error){repo.syncState="local";toast("Definições guardadas localmente; sincronização pendente.");}
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();toast("Definições do repositório actualizadas.");
 }
@@ -6379,7 +6379,7 @@ async function repoArchiveToggle(){
   if(!await repoPrepareDetailMutation())return;
   repo.archived=!repo.archived;repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
-  if(currentUser?.uid&&cloudDataDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
+  if(currentUser?.uid&&cloudDataDb)repoDataRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
     .then(()=>{repoRefreshRemoteState(repo,currentUser.uid);renderRepositoryList();})
     .catch(error=>{console.warn(error);repo.syncState="local";repoIndexLocal();});
   repoIndexLocal();
@@ -6391,7 +6391,7 @@ function repoStarToggle(){
   if(!repo)return;
   repo.favorite=!repo.favorite;repo.updatedAt=new Date().toISOString();
   repoPending(repo.id,true);
-  if(currentUser?.uid&&cloudDataDb)repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
+  if(currentUser?.uid&&cloudDataDb)repoDataRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true})
     .then(()=>{repoRefreshRemoteState(repo,currentUser.uid);})
     .catch(()=>{repo.syncState="local";repoIndexLocal();});
   repoIndexLocal();renderRepositoryList();renderRepositoryDetail();
@@ -6551,7 +6551,7 @@ repoFromCloud=function(doc){
   normalized.projectId=String(data.project_id||normalized.projectId||"");
   return normalized;
 };
-repoFirestoreRef=function(uid,repoId){
+repoDataRef=function(uid,repoId){
   if(!uid||!cloudDataDb)throw new Error("A conta não está ligada ao Supabase.");
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
   const projectId=String(repo?.projectId||"");
@@ -6595,7 +6595,7 @@ async function ensureRepositoryForProject(projectValue){
   let cloudMetaExists=false;
   if(currentUser?.uid&&cloudDataDb){
     try{
-      const metaSnap=await repoFirestoreRef(currentUser.uid,repo.id).get();
+      const metaSnap=await repoDataRef(currentUser.uid,repo.id).get();
       if(metaSnap.exists){
         cloudMetaExists=true;
         const remote=repoFromCloud(metaSnap);
@@ -6907,7 +6907,7 @@ $("#projectSettingsForm")?.addEventListener("submit",async event=>{
     repoPending(repo.id,true,currentUser?.uid);
     try{
       if(currentUser?.uid&&cloudDataDb){
-        await repoFirestoreRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
+        await repoDataRef(currentUser.uid,repo.id).set(repoMetaPayload(repo),{merge:true});
         repoRefreshRemoteState(repo,currentUser.uid);
       }
     }catch(error){repo.syncState="local";}
@@ -7686,7 +7686,7 @@ async function aiLoadProjectFiles(project,limit=80){
   const repo=projectRepositoryByProject(id),uid=currentUser?.uid||activeAccountId(),branch=String(repo?.currentBranch||repo?.defaultBranch||"main");
   if(repo&&uid&&cloudDataDb&&!repoIsPending(repo.id,uid)){
     try{
-      const branchRef=repoFirestoreRef(uid,repo.id).collection("branches").doc(repoBranchId(branch));
+      const branchRef=repoDataRef(uid,repo.id).collection("branches").doc(repoBranchId(branch));
       const [fileSnap,folderSnap]=await Promise.all([branchRef.collection("files").limit(limit).get(),branchRef.collection("folders").limit(250).get()]);
       const files=[],folders=[];fileSnap.forEach(doc=>files.push({...doc.data(),id:doc.id}));folderSnap.forEach(doc=>folders.push({...doc.data(),id:doc.id}));
       return {branch:branch,files:files.filter(file=>aiSafeProjectFilePath(projectNodePath({folders},file))).map(file=>({path:projectNodePath({folders},file),content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)})),truncated:fileSnap.size>=limit};
