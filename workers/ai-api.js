@@ -1,58 +1,33 @@
-const FIREBASE_PROJECT_ID="luzacode-5ed59";
-const encoder=new TextEncoder(),decoder=new TextDecoder();
-let jwksCache=null,jwksCachedAt=0;
+const encoder=new TextEncoder();
 
-function json(data,status,headers){
-  return new Response(JSON.stringify(data),{status:status||200,headers:Object.assign({
-    "content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"
-  },headers||{})});
-}
-function corsHeaders(request){
-  const origin=request.headers.get("Origin")||"";
-  const allowed=origin.endsWith(".luzacode-preview.pages.dev")||origin==="https://luzacode.pages.dev";
-  if(!origin||!allowed)return {"Vary":"Origin"};
-  return {
-    "Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
-    "Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Max-Age":"600","Vary":"Origin"
-  };
-}
-function b64urlToBytes(value){
-  const normalized=value.replace(/-/g,"+").replace(/_/g,"/");
-  const padded=normalized+"=".repeat((4-normalized.length%4)%4);
-  const raw=atob(padded),out=new Uint8Array(raw.length);
-  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
-  return out;
-}
-function decodeJwtPart(value){return JSON.parse(decoder.decode(b64urlToBytes(value)));}
-async function getFirebaseJwks(){
-  if(jwksCache&&Date.now()-jwksCachedAt<45*60*1000)return jwksCache;
-  const response=await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",{
-    headers:{"accept":"application/json"},cf:{cacheTtl:2400,cacheEverything:true}
-  });
-  if(!response.ok)throw new Error("Não foi possível validar a sessão da conta.");
-  const data=await response.json();
-  if(!Array.isArray(data.keys))throw new Error("Não foi possível validar a sessão da conta.");
-  jwksCache=data.keys;jwksCachedAt=Date.now();return jwksCache;
-}
-async function verifyFirebaseToken(request){
-  const header=request.headers.get("Authorization")||"",token=header.startsWith("Bearer ")?header.slice(7).trim():"";
-  if(!token||token.length>5000)throw new Error("Inicie sessão novamente no LUZACODE.");
-  const pieces=token.split(".");
-  if(pieces.length!==3)throw new Error("A sessão da conta não é válida.");
-  const jwtHeader=decodeJwtPart(pieces[0]),claims=decodeJwtPart(pieces[1]),now=Math.floor(Date.now()/1000);
-  if(jwtHeader.alg!=="RS256"||!jwtHeader.kid||claims.aud!==FIREBASE_PROJECT_ID||
-    claims.iss!=="https://securetoken.google.com/"+FIREBASE_PROJECT_ID||
-    !claims.sub||claims.sub.length>128||!claims.exp||claims.exp<now-30||
-    !claims.iat||claims.iat>now+60||!claims.auth_time||claims.auth_time>now+60){
-    throw new Error("A sessão expirou. Entre novamente no LUZACODE.");
+function supabaseAuthConfig(env){
+  const base=String(env?.SUPABASE_URL||"").trim().replace(/\/+$/,"");
+  const key=String(env?.SUPABASE_PUBLISHABLE_KEY||"").trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base)||!key.startsWith("sb_publishable_")){
+    throw new Error("A autenticação Supabase deste serviço ainda não está configurada.");
   }
-  const jwks=await getFirebaseJwks(),jwk=jwks.find(item=>item.kid===jwtHeader.kid);
-  if(!jwk){jwksCache=null;throw new Error("A chave de sessão mudou. Entre novamente no LUZACODE.");}
-  const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
-  const valid=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,b64urlToBytes(pieces[2]),encoder.encode(pieces[0]+"."+pieces[1]));
-  if(!valid)throw new Error("A sessão da conta não é válida.");
-  return {uid:claims.sub,token:token};
+  return {base:base,key:key};
 }
+async function verifySupabaseToken(request,env){
+  const header=request.headers.get("Authorization")||"";
+  const token=header.startsWith("Bearer ")?header.slice(7).trim():"";
+  if(!token||token.length>8192)throw new Error("Inicie sessão novamente no LUZACODE.");
+  const config=supabaseAuthConfig(env);
+  let response;
+  try{
+    response=await fetch(config.base+"/auth/v1/user",{
+      method:"GET",headers:{"apikey":config.key,"Authorization":"Bearer "+token,"Accept":"application/json"},
+      signal:AbortSignal.timeout(10000)
+    });
+  }catch(_){throw new Error("O serviço de autenticação Supabase não respondeu.");}
+  if(response.status===401||response.status===403)throw new Error("A sessão expirou ou não é válida. Entre novamente no LUZACODE.");
+  if(!response.ok)throw new Error("Não foi possível validar a sessão no Supabase.");
+  const user=await response.json().catch(()=>null),uid=String(user?.id||"");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid))
+    throw new Error("A resposta de autenticação do Supabase não contém uma conta válida.");
+  return {uid:uid,token:token};
+}
+
 function validateProjectReference(projectId){
   if(!projectId||projectId.length>160||/[\/?#]/.test(projectId))throw new Error("O projecto seleccionado não é válido.");
   return true;
@@ -304,8 +279,8 @@ async function executeAIPluginTool(call,context){
   }
   return {ok:false,error:"Plugin desconhecido."};
 }
-async function handlePluginExecute(request,cors){
-  const auth=await verifyFirebaseToken(request);
+async function handlePluginExecute(request,env,cors){
+  const auth=await verifySupabaseToken(request,env);
   const length=Number(request.headers.get("Content-Length")||0);
   if(length>12*1024*1024)return json({error:"O pedido ultrapassa o limite de 12 MB."},413,cors);
   const raw=await request.text();
@@ -344,7 +319,7 @@ async function handlePluginExecute(request,cors){
 }
 
 async function handleChat(request,env,cors){
-  const auth=await verifyFirebaseToken(request);
+  const auth=await verifySupabaseToken(request,env);
   if(!env.AI) return json({error:"O motor de IA ainda não está ligado ao serviço."},503,cors);
   const length=Number(request.headers.get("Content-Length")||0);
   if(length>7*1024*1024)return json({error:"O pedido ultrapassa o limite de 7 MB."},413,cors);
@@ -371,7 +346,7 @@ async function handleChat(request,env,cors){
     validateProjectReference(projectId);
   }
   // O Worker recebe apenas o contexto que o utilizador autorizou no navegador; não lê documentos Firestore.
-  // A autenticação Firebase continua obrigatória. Os IDs são apenas referências de contexto e não dão acesso a dados de terceiros.
+  // A autenticação Supabase é validada pelo serviço Auth. O contexto de ficheiros recebido é tratado como entrada do utilizador e não substitui as verificações de propriedade feitas pelo Worker de dados.
   const projects=cleanProjects(body.projects,scope,projectId,permissions);
   const uniqueIds=[...new Set((scope==="project"?[projectId]:projects.map(item=>item.id)).filter(Boolean))].slice(0,100);
   for(const id of uniqueIds)validateProjectReference(id);
@@ -437,16 +412,16 @@ export default {
     if(path!=="/api/chat"&&path!=="/api/plugins/execute")return json({error:"Endpoint não encontrado."},404,cors);
     if(request.method!=="POST")return json({error:"Método não permitido."},405,cors);
     try{
-      if(path==="/api/plugins/execute")return await handlePluginExecute(request,cors);
+      if(path==="/api/plugins/execute")return await handlePluginExecute(request,env,cors);
       return await handleChat(request,env,cors);
     }
     catch(error){
       const message=String(error?.message||"");
-      const status=/Inicie sessão|sessão expirou|sessão da conta|chave de sessão/i.test(message)?401:
+      const status=/Inicie sessão|sessão expirou|não é válida/i.test(message)?401:
         /Workers Paid plan|paid plan|requires a paid|5035/i.test(message)?403:
         /daily free allocation|free allocation|neurons|out of capacity|429/i.test(message)?429:
-        /não autorizada|Firebase não autorizou|não está sincronizado|propriedade|não é válido/i.test(message)?403:
-        /ultrapassa o limite/i.test(message)?413:400;
+        /não autorizada|não está autorizado|não está associado|propriedade|não é válido/i.test(message)?403:
+        /ultrapassa o limite/i.test(message)?413:/não está configurada|não respondeu|não foi possível validar a sessão/i.test(message)?503:400;
       return json({error:message||"Não foi possível concluir o pedido ao LUZACODE AI."},status,cors);
     }
   }
