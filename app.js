@@ -7046,11 +7046,11 @@ async function projectDatabaseRequest(method,body){
   const send=async forceRefresh=>{
     const token=await user.getIdToken(!!forceRefresh);
     const options={method:method,headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}};
-    let url="https://luzacode-database-api.vbestofadosclean.workers.dev/api/database?projectId="+encodeURIComponent(projectId);
+    let url="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/database?projectId="+encodeURIComponent(projectId);
     if(method==="POST"){
       options.headers["Content-Type"]="application/json";
       options.body=JSON.stringify({...body,projectId:projectId});
-      url="https://luzacode-database-api.vbestofadosclean.workers.dev/api/database";
+      url="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/database";
     }
     return fetch(url,options);
   };
@@ -7294,7 +7294,7 @@ async function projectDeployRequest(method,body){
   if(!user||typeof user.getIdToken!=="function")throw new Error("Inicie sessão novamente no LUZACODE.");
   const projectId=String(activeProjectWorkspaceId||"");
   if(!projectId)throw new Error("Abra primeiro um projecto.");
-  const endpoint="https://luzacode-database-api.vbestofadosclean.workers.dev/api/deploy";
+  const endpoint="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/deploy";
   const send=async forceRefresh=>{
     const token=await user.getIdToken(!!forceRefresh);
     const options={method:method,headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}};
