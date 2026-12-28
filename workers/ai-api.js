@@ -151,12 +151,18 @@ function extractAnswer(result){
 }
 
 const DATABASE_API_BASE="https://luzacode-database-api.vbestofadosclean.workers.dev";
+const ACCOUNT_PLUGIN_API="https://luzacode-account-plugins-preview.vbestofadosclean.workers.dev";
 const PLUGIN_PREVIEW_PROVIDERS=["cloudflare","netlify","vercel"];
 function aiPluginTools(scope,permissions){
   const tools=[];
   const canRead=scope==="project"?(permissions.readFiles===true):(permissions.allProjects===true&&permissions.readFiles===true);
-  const canUseAccountPlugins=scope==="global"&&permissions.allProjects===true;
+  const canUseAccountPlugins=scope==="global"&&(permissions.database===true||permissions.deploy===true);
   const canUseProjectPlugins=scope==="project";
+  if(canUseAccountPlugins)tools.push({type:"function",function:{
+    name:"list_account_plugin_connections",
+    description:"Consulta as contas externas conectadas à conta LUZACODE, sem ler projectos nem devolver credenciais. Só mostra categorias autorizadas nas permissões.",
+    parameters:{type:"object",properties:{},additionalProperties:false}
+  }});
   if(canRead)tools.push({type:"function",function:{
     name:"read_project_files",description:"Lê ficheiros e código apenas do projecto autorizado, para análise.",
     parameters:{type:"object",properties:{projectId:{type:"string",description:"ID do projecto actual ou autorizado."}},required:["projectId"]}
@@ -199,6 +205,26 @@ async function readProjectIntegrations(projectId,auth,permissions){
 async function executeAIPluginTool(call,context){
   const fn=call?.function||{};let args={};
   try{args=JSON.parse(String(fn.arguments||"{}"));}catch{return {ok:false,error:"Argumentos inválidos."};}
+  if(fn.name==="list_account_plugin_connections"){
+    if(context.scope!=="global"||(!context.permissions.database&&!context.permissions.deploy))
+      return {ok:false,error:"Os Plugins globais não estão autorizados nesta conversa."};
+    try{
+      const response=await fetch(ACCOUNT_PLUGIN_API+"/api/connections",{
+        headers:{Authorization:"Bearer "+context.auth.token,Accept:"application/json"},
+        signal:AbortSignal.timeout(12000)
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)return {ok:false,error:"Não foi possível consultar as contas conectadas."};
+      const connections=(Array.isArray(data.connections)?data.connections:[])
+        .filter(item=>(item.category==="database"&&context.permissions.database)||(item.category==="deploy"&&context.permissions.deploy))
+        .map(item=>({provider:safeText(item.provider,40),category:item.category,
+          accountName:safeText(item.metadata?.accountName,120),status:safeText(item.status,30),
+          verifiedAt:safeText(item.verifiedAt,40)}));
+      return {ok:true,scope:"account",connections,message:connections.length?"Estado das contas conectadas consultado.":"Ainda não existem contas conectadas nas categorias autorizadas."};
+    }catch(_){
+      return {ok:false,error:"O serviço seguro de Plugins não respondeu. A ligação precisa de estar publicada e configurada."};
+    }
+  }
   const projectId=safeText(args.projectId||context.projectId,160);
   const isProjectScope=context.scope==="project"&&projectId===context.projectId;
   const isGlobalScope=context.scope==="global"&&context.permissions.allProjects===true&&context.projects.some(item=>String(item.id)===projectId);
@@ -301,8 +327,8 @@ async function handleChat(request,env,cors){
     readFiles:body.permissions?.readFiles===true,
     attachments:body.permissions?.attachments===true,
     editFiles:scope==="project"&&body.permissions?.editFiles===true,
-    database:(scope==="project"&&body.permissions?.database===true)||(scope==="global"&&body.permissions?.allProjects===true&&body.permissions?.database===true),
-    deploy:(scope==="project"&&body.permissions?.deploy===true)||(scope==="global"&&body.permissions?.allProjects===true&&body.permissions?.deploy===true),
+    database:(scope==="project"&&body.permissions?.database===true)||(scope==="global"&&body.permissions?.database===true),
+    deploy:(scope==="project"&&body.permissions?.deploy===true)||(scope==="global"&&body.permissions?.deploy===true),
     commits:scope==="project"&&body.permissions?.commits===true,
     branches:scope==="project"&&body.permissions?.branches===true
   };
@@ -335,6 +361,7 @@ async function handleChat(request,env,cors){
     "Distingue sempre o que foi confirmado, o que é uma proposta e o que ainda precisa de ser testado. Quando houver incerteza, declara-a em vez de adivinhar. Não transformes uma possibilidade numa garantia.",
     "Quando propuseres código, usa blocos de código Markdown e indica o nome do ficheiro no cabeçalho quando souberes qual é. Explica o motivo da mudança e os passos necessários, sem repetir detalhes irrelevantes.",
     "A IA principal só acede a todos os projectos quando allProjects está autorizado. A IA dentro de um projecto só recebe o projecto aberto. Alterações a ficheiros, commits, branches e Deploy exigem permissões próprias e confirmação explícita.",
+    "As ligações globais dos Plugins pertencem à conta externa do utilizador, não a um projecto LUZACODE. As permissões de Bases de dados e Deploy são independentes da permissão de acesso a todos os projectos. Consulta apenas o estado das ligações autorizadas; não afirmes que executaste operações externas que ainda não estejam implementadas e confirmadas.",
     "Plugins de bases de dados apenas consultam fornecedores e estado das ligações; não executam SQL, não criam bases ou tabelas e nunca vêem credenciais.",
     "Plugins de Deploy podem preparar pré-visualizações apenas em Cloudflare Pages, Netlify e Vercel; o Render não é acionado pela IA. Nunca publiques em produção. Cada acção exige confirmação explícita.",
     "Nunca afirmes que alteraste, guardaste, executaste ou publicaste algo antes da confirmação do serviço. Não reveles tokens ou credenciais.",
