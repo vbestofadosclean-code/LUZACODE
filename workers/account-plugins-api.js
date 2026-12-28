@@ -270,7 +270,7 @@ export default {
     const cors=corsHeaders(request);
     if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
     const url=new URL(request.url);
-    if(url.pathname==="/health"&&request.method==="GET")return json({status:"ok"},200,cors);
+    if(url.pathname==="/health"&&request.method==="GET")return json({status:"ok",connectionsEnabled:!!env.DB&&!!env.PLUGIN_ENCRYPTION_KEY},200,cors);
     if(request.headers.get("Origin")&&!cors["Access-Control-Allow-Origin"])return json({error:"Origem não autorizada."},403,cors);
     try{
       if(!env.DB)return json({error:"A base de dados de Plugins não está ligada."},503,cors);
