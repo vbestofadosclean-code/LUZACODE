@@ -1,6 +1,6 @@
 -- LUZACODE — Fase 4: perfil profissional, privacidade e portefólio público.
 -- Requer as migrações das Fases 2 e 3.
--- Não aplicar à base de produção até ser aprovada a activação destas fases.
+-- Migração aditiva aprovada para a instância partilhada de desenvolvimento/Preview; preserva os dados existentes.
 
 begin;
 
@@ -20,6 +20,9 @@ alter table public.profiles
   add column if not exists featured_project_ids text[] not null default '{}';
 
 alter table public.profiles enable row level security;
+
+alter table public.profiles alter column privacy_settings set default
+  '{"profile":"private","display_name":"private","avatar":"private","cover":"private","bio":"private","programming_level":"private","technologies":"private","specialties":"private","goals":"private","links":"private","projects":"private"}'::jsonb;
 
 do $$
 begin
@@ -47,8 +50,6 @@ on conflict (id) do update set
   public=true,
   file_size_limit=excluded.file_size_limit,
   allowed_mime_types=excluded.allowed_mime_types;
-
-alter table storage.objects enable row level security;
 
 do $$
 begin
