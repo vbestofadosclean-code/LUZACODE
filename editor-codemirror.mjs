@@ -58,11 +58,6 @@ if(textarea&&codePanel&&editorWrap){
     let activeLanguage="html";
     let currentFontSize=14;
 
-    const languageCompartment=new Compartment();
-    const editableCompartment=new Compartment();
-    const lineNumbersCompartment=new Compartment();
-    const completionCompartment=new Compartment();
-
     const completionCatalog={
       html:["html","head","body","title","meta","main","header","footer","nav","section","article","div","span","h1","h2","h3","p","a","button","form","label","input","textarea","select","option","ul","li","img","picture","video","audio","script","style","link","table","tr","td","th","aria-label","class","id","href","src","alt","type","name","value"],
       css:["display","position","width","height","max-width","min-width","margin","padding","border","border-radius","background","background-color","color","font-size","font-family","font-weight","line-height","gap","grid-template-columns","align-items","justify-content","flex-direction","flex-wrap","overflow","box-shadow","transition","transform","opacity","z-index","@media",":hover",":focus","::before","::after"],
