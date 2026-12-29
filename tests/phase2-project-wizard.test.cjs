@@ -26,7 +26,7 @@ contains(app, "será activada na Fase 3", "aviso de runtime adiado");
 contains(app, "folderByPath = new Map()", "criação da árvore de pastas dos modelos");
 contains(app, "entryFileId", "ficheiro de entrada seleccionado pelo caminho completo");
 contains(app, "parentId", "estrutura hierárquica de ficheiros");
-contains(app, 'p.runtimeReady=p.runtimeReady===undefined?p.runtimeTarget==="browser":p.runtimeReady;', "normalização compatível com projectos legados");
+contains(app, 'p.runtimeReady=p.runtimeReady===undefined?p.runtimeTarget==="browser":p.runtimeReady===true;', "normalização compatível com projectos legados");
 contains(app, "projectType:project.projectType", "persistência cloud de metadados");
 contains(app, "projectType:x.projectType", "recuperação cloud de metadados");
 contains(css, ".project-wizard-modal[hidden]", "estado hidden do modal");
