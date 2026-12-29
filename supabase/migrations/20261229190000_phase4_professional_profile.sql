@@ -51,31 +51,8 @@ on conflict (id) do update set
   file_size_limit=excluded.file_size_limit,
   allowed_mime_types=excluded.allowed_mime_types;
 
-do $$
-begin
-  if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_media_owner_insert') then
-    create policy profile_media_owner_insert on storage.objects
-      for insert to authenticated
-      with check (bucket_id='profile-media' and (storage.foldername(name))[1]=(select auth.uid())::text);
-  end if;
-  if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_media_owner_select') then
-    create policy profile_media_owner_select on storage.objects
-      for select to authenticated
-      using (bucket_id='profile-media' and (storage.foldername(name))[1]=(select auth.uid())::text);
-  end if;
-  if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_media_owner_update') then
-    create policy profile_media_owner_update on storage.objects
-      for update to authenticated
-      using (bucket_id='profile-media' and (storage.foldername(name))[1]=(select auth.uid())::text)
-      with check (bucket_id='profile-media' and (storage.foldername(name))[1]=(select auth.uid())::text);
-  end if;
-  if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_media_owner_delete') then
-    create policy profile_media_owner_delete on storage.objects
-      for delete to authenticated
-      using (bucket_id='profile-media' and (storage.foldername(name))[1]=(select auth.uid())::text);
-  end if;
-end
-$$;
+-- O bucket público é apenas leitura. Upload e remoção passam pela Edge Function
+-- luzacode-profile-media, que valida JWT, UID e caminho antes de usar a chave Admin.
 
 -- Devolve apenas campos públicos explicitamente autorizados.
 -- Nunca devolve email, preferências internas, ficheiros ou código-fonte.
