@@ -29,6 +29,8 @@ O fluxo antigo de criação directa foi substituído por um assistente de três 
 - Cancelar o assistente não altera o projecto que já estava aberto.
 - Os campos projectType, templateId, framework, runtimeTarget, runtimeReady, templateVersion, setupCommand e packageName são metadados opcionais do projecto.
 - Os metadados são guardados no mesmo documento de projecto já sincronizado. Não foi criada uma tabela nem executada uma migração Supabase.
+- Os caminhos dos modelos (por exemplo `src/App.jsx` ou `app/page.jsx`) são convertidos em pastas e ficheiros reais na árvore do editor; o ficheiro de entrada é seleccionado pelo caminho completo.
+- O modelo SvelteKit inclui `adapter-auto` e a configuração de `kit.adapter`, para preparar os destinos de build suportados.
 - Projectos antigos sem metadados são normalizados como projectos web legados e continuam com a pré-visualização actual.
 - Projectos de frameworks não suportados pelo runtime actual não são enviados para o executor HTML antigo. O painel apresenta uma mensagem clara até à Fase 3.
 - O modal tem suporte a Escape, etiquetas de estado e layout adaptado a telemóveis.
