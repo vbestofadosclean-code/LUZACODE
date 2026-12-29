@@ -370,19 +370,37 @@ async function profileCompressImage(file,kind){
     return {blob,extension,contentType:blob.type||"image/jpeg"};
   }finally{URL.revokeObjectURL(objectUrl);}
 }
+async function profileBlobToBase64(blob){
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000){
+    binary+=String.fromCharCode.apply(null,bytes.subarray(offset,Math.min(bytes.length,offset+0x8000)));
+  }
+  return btoa(binary);
+}
+async function profilePublicMediaRequest(action,path,blob){
+  if(!supabaseClient||!currentUser)throw new Error("Inicia sessão para actualizar a imagem pública.");
+  const body={action,path};
+  if(action==="upload"){
+    if(!blob)throw new Error("A imagem pública não está disponível.");
+    body.contentType=blob.type||"image/webp";
+    body.data=await profileBlobToBase64(blob);
+  }
+  const {data,error}=await supabaseClient.functions.invoke("luzacode-profile-media",{body});
+  if(error)throw error;
+  if(!data||data.ok!==true)throw new Error(data?.error||"Não foi possível actualizar a imagem pública.");
+  return data;
+}
 async function profileSyncPublicMedia(field,privacy){
   const path=professionalProfile[field+"_path"];
   if(!path||!supabaseClient)return;
-  const publicStorage=supabaseClient.storage.from(PROFILE_PUBLIC_BUCKET);
   if(privacy.profile!=="public"||privacy[field]!=="public"){
-    const removed=await publicStorage.remove([path]);
-    if(removed.error&&!/not found|does not exist/i.test(removed.error.message||""))throw removed.error;
+    await profilePublicMediaRequest("delete",path);
     return;
   }
   const downloaded=await supabaseClient.storage.from(PROFILE_PRIVATE_BUCKET).download(path);
   if(downloaded.error)throw downloaded.error;
-  const uploaded=await publicStorage.upload(path,downloaded.data,{upsert:true,contentType:downloaded.data.type||"image/webp",cacheControl:"3600"});
-  if(uploaded.error)throw uploaded.error;
+  await profilePublicMediaRequest("upload",path,downloaded.data);
 }
 async function profileSavePrivacy(input){
   if(profilePublicMode)return;
@@ -455,10 +473,10 @@ async function profileRemoveImage(kind){
   const column=kind==="avatar"?"avatar_path":"cover_path";
   const path=professionalProfile[column];
   if(!path)return;
+  await profilePublicMediaRequest("delete",path);
   const update=await supabaseClient.from("profiles").update({[column]:null}).eq("id",currentUser.uid);
   if(update.error)throw update.error;
   await supabaseClient.storage.from(PROFILE_PRIVATE_BUCKET).remove([path]).catch(()=>{});
-  await supabaseClient.storage.from(PROFILE_PUBLIC_BUCKET).remove([path]).catch(()=>{});
   professionalProfile[column]=null;
   writeAccountJSON("luzacode_professional_profile",professionalProfile,currentUser.uid);
   renderProfessionalProfile();toast(kind==="avatar"?"Fotografia removida.":"Imagem de capa removida.");
