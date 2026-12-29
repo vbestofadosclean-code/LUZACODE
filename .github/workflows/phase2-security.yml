@@ -88,6 +88,9 @@ jobs:
       - name: Validar integração do editor da Fase 1
         run: node tests/phase1-editor-integration.test.cjs
 
+      - name: Validar assistente e modelos de criação da Fase 2
+        run: node tests/phase2-project-wizard.test.cjs
+
       - name: Validar contrato da interface de autenticação
         run: node tests/phase3-auth-ui.test.cjs
 

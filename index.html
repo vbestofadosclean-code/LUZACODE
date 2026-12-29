@@ -818,6 +818,23 @@ console.log(saudar());</pre>
 </div>
 </main>
 </div>
+<div id="projectWizardModal" class="project-wizard-modal" hidden>
+  <button type="button" class="pw-backdrop" data-wizard-close aria-label="Fechar assistente de criação"></button>
+  <section class="pw-dialog" role="dialog" aria-modal="true" aria-labelledby="projectWizardTitle">
+    <header class="pw-header">
+      <div><span class="eyebrow">NOVO PROJECTO</span><h2 id="projectWizardTitle">Criar projecto</h2><p>Escolha o tipo, o modelo e os detalhes iniciais.</p></div>
+      <button type="button" id="projectWizardCancel" class="pw-close" aria-label="Cancelar criação">×</button>
+    </header>
+    <div id="projectWizardContent" class="pw-content"></div>
+    <div id="projectWizardStatus" class="pw-status" role="status" aria-live="polite"></div>
+    <footer class="pw-footer">
+      <button type="button" id="projectWizardBack" class="secondary" hidden>Voltar</button>
+      <span class="pw-footer-spacer"></span>
+      <button type="button" id="projectWizardNext" class="primary" disabled>Continuar</button>
+      <button type="button" id="projectWizardCreate" class="primary" hidden>Criar projecto</button>
+    </footer>
+  </section>
+</div>
 <script src="profile.js"></script>
 <script src="app.js"></script>
 <script src="fase8.js"></script>

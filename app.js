@@ -2219,7 +2219,7 @@ async function loadCloudData(uid=currentUser?.uid){
       rawCloudProjectIds.add(String(doc.id));
       if(deletedIds.has(String(doc.id)))return;
       const x=doc.data();
-      cloudMap.set(String(doc.id),normalizeProject({id:doc.id,name:x.name,description:x.description||"",lang:x.language||"html",code:x.code||"",files:Array.isArray(x.files)?x.files:undefined,folders:Array.isArray(x.folders)?x.folders:[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString()}));
+      cloudMap.set(String(doc.id),normalizeProject({id:doc.id,name:x.name,description:x.description||"",lang:x.language||"html",code:x.code||"",files:Array.isArray(x.files)?x.files:undefined,folders:Array.isArray(x.folders)?x.folders:[],favorite:!!x.favorite,updated:x.updated_at||x.created_at||new Date().toISOString(),created:x.created_at||x.updated_at||new Date().toISOString(),projectType:x.projectType||x.project_type||"",templateId:x.templateId||x.template_id||"",framework:x.framework||"",runtimeTarget:x.runtimeTarget||x.runtime_target||"",runtimeReady:x.runtimeReady}));
     });
     const merged=new Map(cloudMap);
     for(const cached of cachedProjects){
@@ -2294,7 +2294,7 @@ async function syncProjectSnapshotToCloud(project,uid,isLatest){
   if(!uid||!cloudDataDb||!project)return false;
   const id=String(project.id);
   updateProjectIdList("luzacode_pending_projects",id,true,uid);
-  const payload={name:project.name||"Meu projeto",description:String(project.description||""),language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
+  const payload={name:project.name||"Meu projeto",description:String(project.description||""),language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,projectType:project.projectType||"website",templateId:project.templateId||"legacy-html",framework:project.framework||"",runtimeTarget:project.runtimeTarget||"browser",runtimeReady:project.runtimeReady!==false,templateVersion:project.templateVersion||"",setupCommand:project.setupCommand||"",packageName:project.packageName||"",updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
   // Limite provisório do pedido enquanto os ficheiros binários não são transferidos para Supabase Storage.
   // A cópia local e o marcador de sincronização pendente são mantidos.
   const payloadBytes=new TextEncoder().encode(JSON.stringify(payload)).byteLength;
@@ -2575,6 +2575,16 @@ function normalizeProject(project){
   p.name=p.name||"Meu projeto";
   p.description=String(p.description||"");
   p.lang=p.lang||p.language||"html";
+  const allowedProjectTypes=new Set(["website","webapp","mobile","game2d","game3d","legacy"]);
+  const allowedRuntimeTargets=new Set(["browser","node-build","expo-native"]);
+  p.projectType=allowedProjectTypes.has(String(p.projectType||""))?String(p.projectType):"legacy";
+  p.templateId=String(p.templateId||"legacy-html").slice(0,80);
+  p.framework=String(p.framework||"HTML + CSS + JavaScript").slice(0,80);
+  p.runtimeTarget=allowedRuntimeTargets.has(String(p.runtimeTarget||""))?String(p.runtimeTarget):(p.projectType==="legacy"?"browser":"node-build");
+  p.runtimeReady=p.runtimeReady===undefined?p.runtimeTarget==="browser":p.runtimeReady===true;
+  p.templateVersion=String(p.templateVersion||"").slice(0,80);
+  p.setupCommand=String(p.setupCommand||"").slice(0,120);
+  p.packageName=String(p.packageName||"").slice(0,80);
   p.favorite=!!p.favorite;
   p.updated=p.updated||new Date().toISOString();
   p.created=p.created||p.updated;
@@ -3103,22 +3113,298 @@ function ensureEditorProject(){
   window.openFileIds=Array.isArray(window.openFileIds)&&window.openFileIds.length?window.openFileIds.map(String):(activeFileId?[String(activeFileId)]:[]);
 }
 
-async function newProject(){
-  if(!activeAccountId()){showAuthModal();return false;}
-  if(editorDirty){
-    if(!confirm("Existem alterações por guardar. Clique em OK para guardar antes de criar outro projecto; Cancelar mantém o trabalho actual."))return false;
-    if(!await saveProject())return false;
+
+// -----------------------------------------------------------------------------
+// FASE 2 — Assistente de criação de projectos e modelos iniciais.
+// -----------------------------------------------------------------------------
+const PROJECT_WIZARD_TYPES = {
+  website: { label: "Website", icon: "🌐", description: "Sites institucionais, páginas pessoais, portefólios e blogs.", templates: ["static-site","astro-site","sveltekit-site"] },
+  webapp: { label: "Aplicação web", icon: "🧩", description: "Aplicações interactivas, painéis, ferramentas e plataformas.", templates: ["react-vite","vue-vite","nextjs-app"] },
+  mobile: { label: "Aplicação móvel", icon: "📱", description: "Aplicações Android e iOS com uma base de código partilhada.", templates: ["expo-mobile"] },
+  game2d: { label: "Jogo 2D", icon: "🕹️", description: "Jogos 2D para navegador, com cenas, movimento e interacções.", templates: ["phaser-game"] },
+  game3d: { label: "Jogo 3D", icon: "🌌", description: "Experiências 3D para navegador com uma engine gráfica.", templates: ["playcanvas-game"] }
+};
+
+const PROJECT_WIZARD_TEMPLATES = {
+  "static-site": {
+    name: "HTML, CSS e JavaScript", framework: "HTML + CSS + JavaScript",
+    summary: "Comece já a editar e a pré-visualizar no LUZACODE.",
+    runtimeReady: true, runtimeTarget: "browser", language: "html",
+    entryFile: "index.html", version: "nativo",
+    files: () => [
+      ["index.html", ["<!doctype html>",'<html lang="pt-AO">',"<head>",'  <meta charset="UTF-8">','  <meta name="viewport" content="width=device-width, initial-scale=1.0">',"  <title>O meu website</title>",'  <link rel="stylesheet" href="style.css">',"</head>","<body>",'  <main class="container">','    <span class="eyebrow">O MEU PRIMEIRO PROJECTO</span>',"    <h1>Bem-vindo ao meu website!</h1>","    <p>Personalize o texto, as cores e as secções.</p>",'    <button id="welcomeButton" type="button">Experimentar</button>',"  </main>",'  <script src="script.js"></script>',"</body>","</html>"].join("\n")],
+      ["style.css", [":root { font-family: system-ui, sans-serif; color: #172033; background: #f5f7fb; }","* { box-sizing: border-box; }","body { margin: 0; min-height: 100vh; }",".container { width: min(760px, 100% - 32px); margin: 12vh auto; padding: 32px; border-radius: 20px; background: white; box-shadow: 0 16px 48px #17203318; }",".eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }","h1 { margin: 12px 0; font-size: clamp(30px, 6vw, 54px); line-height: 1.05; }","p { color: #566176; line-height: 1.7; }","button { border: 0; border-radius: 12px; padding: 12px 18px; background: #4f46e5; color: white; font: inherit; cursor: pointer; }","button:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 3px; }"].join("\n")],
+      ["script.js", "const button = document.querySelector('#welcomeButton');\nbutton?.addEventListener('click', () => {\n  button.textContent = 'Está a funcionar!';\n});"],
+      ["README.md", "# Website HTML/CSS/JavaScript\n\nAbra index.html no editor do LUZACODE e use Executar para ver a pré-visualização. Este modelo não precisa de instalar dependências.\n"]
+    ]
+  },
+  "astro-site": {
+    name: "Astro", framework: "Astro", summary: "Base moderna para websites rápidos, conteúdo e páginas.",
+    runtimeReady: false, runtimeTarget: "node-build", language: "html", entryFile: "src/pages/index.astro", version: "7.5.4",
+    files: () => [
+      ["package.json", JSON.stringify({name:"meu-website-astro",private:true,type:"module",scripts:{dev:"astro dev",build:"astro build",preview:"astro preview"},dependencies:{astro:"7.5.4"}},null,2)],
+      ["astro.config.mjs", "import { defineConfig } from 'astro/config';\n\nexport default defineConfig({ server: { host: true } });\n"],
+      ["src/pages/index.astro", ["---","const title = 'O meu website Astro';","---","<!doctype html>",'<html lang="pt-AO">',"<head>",'  <meta charset="UTF-8" />','  <meta name="viewport" content="width=device-width" />',"  <title>{title}</title>",'  <link rel="stylesheet" href="/src/styles/global.css" />',"</head>","<body>","  <main>","    <p class=\"eyebrow\">LUZACODE · ASTRO</p>","    <h1>{title}</h1>","    <p>Edite este componente e transforme-o no seu website.</p>","    <a href=\"https://astro.build\">Conhecer Astro</a>","  </main>","</body>","</html>"].join("\n")],
+      ["src/styles/global.css", "body { margin: 0; padding: 48px 20px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\nmain { max-width: 760px; margin: auto; padding: 32px; background: white; border-radius: 20px; }\nh1 { font-size: clamp(2rem, 7vw, 4rem); }\n.eyebrow { color: #4f46e5; font-weight: 800; letter-spacing: .12em; }\na { color: #4f46e5; }\n"],
+      ["README.md", "# Projecto Astro\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: o código e a estrutura estão preparados. A execução de projectos Node/Astro será activada na Fase 3.\n"]
+    ]
+  },
+  "sveltekit-site": {
+    name: "SvelteKit", framework: "SvelteKit", summary: "Website com rotas e componentes Svelte.",
+    runtimeReady: false, runtimeTarget: "node-build", language: "javascript", entryFile: "src/routes/+page.svelte", version: "3.7.0",
+    files: () => [
+      ["package.json", JSON.stringify({name:"meu-website-sveltekit",private:true,type:"module",scripts:{dev:"vite dev --host 0.0.0.0",build:"vite build",preview:"vite preview --host 0.0.0.0"},devDependencies:{"@sveltejs/kit":"3.7.0","@sveltejs/vite-plugin-svelte":"7.4.0","svelte":"5.63.0","vite":"8.4.6","svelte-check":"4.4.2"},engines:{node:">=22.13.0"}},null,2)],
+      ["vite.config.js", "import { sveltekit } from '@sveltejs/kit/vite';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [sveltekit()] });\n"],
+      ["svelte.config.js", "import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';\n\nconst config = { preprocess: vitePreprocess() };\nexport default config;\n"],
+      ["src/routes/+page.svelte", ["<script>","  let count = $state(0);","</script>","","<svelte:head><title>O meu projecto SvelteKit</title></svelte:head>",'<main class="card">','  <p class="eyebrow">LUZACODE · SVELTEKIT</p>',"  <h1>Olá, SvelteKit!</h1>","  <p>Comece por editar este componente.</p>",'  <button onclick={() => count++}>Cliques: {count}</button>',"</main>","","<style>","  :global(body) { margin: 0; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }","  .card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; }","  .eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }","  button { border: 0; border-radius: 10px; padding: 11px 16px; color: white; background: #4f46e5; }","</style>"].join("\n")],
+      ["src/app.html", "<!doctype html>\n<html lang=\"pt-AO\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    %sveltekit.head%\n  </head>\n  <body data-sveltekit-preload-data=\"hover\">\n    <div style=\"display: contents\">%sveltekit.body%</div>\n  </body>\n</html>\n"],
+      ["README.md", "# Projecto SvelteKit\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: o editor guarda os ficheiros. A execução do servidor Vite/SvelteKit será activada na Fase 3.\n"]
+    ]
+  },
+  "react-vite": {
+    name: "React + Vite", framework: "React", summary: "Interface React com Vite e componentes JSX.",
+    runtimeReady: false, runtimeTarget: "node-build", language: "javascript", entryFile: "src/App.jsx", version: "React 19.3.0 · Vite 8.4.6",
+    files: () => [
+      ["package.json", JSON.stringify({name:"minha-app-react",private:true,version:"1.0.0",type:"module",scripts:{dev:"vite --host 0.0.0.0",build:"vite build",preview:"vite preview --host 0.0.0.0"},dependencies:{react:"19.3.0","react-dom":"19.3.0"},devDependencies:{"@vitejs/plugin-react":"6.4.0",vite:"8.4.6"}},null,2)],
+      ["index.html", "<!doctype html>\n<html lang=\"pt-AO\">\n  <head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>Minha aplicação React</title></head>\n  <body><div id=\"root\"></div><script type=\"module\" src=\"/src/main.jsx\"></script></body>\n</html>\n"],
+      ["vite.config.js", "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\nexport default defineConfig({ plugins: [react()] });\n"],
+      ["src/main.jsx", "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './style.css';\ncreateRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);\n"],
+      ["src/App.jsx", "export default function App() {\n  return <main className=\"card\"><p className=\"eyebrow\">LUZACODE · REACT</p><h1>Olá, React!</h1><p>Este é o ponto de partida da sua aplicação.</p><button onClick={() => alert('A sua aplicação React está preparada!')}>Testar botão</button></main>;\n}\n"],
+      ["src/style.css", "body { margin: 0; min-height: 100vh; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\n.card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; box-shadow: 0 16px 48px #17203318; }\nh1 { font-size: clamp(2rem, 7vw, 4rem); }\n.eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }\nbutton { border: 0; border-radius: 10px; padding: 11px 16px; background: #4f46e5; color: white; font: inherit; }\n"],
+      ["README.md", "# Aplicação React + Vite\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: o modelo React está preparado; instalação de dependências, compilação JSX e servidor Vite serão activados na Fase 3.\n"]
+    ]
+  },
+  "vue-vite": {
+    name: "Vue + Vite", framework: "Vue", summary: "Aplicação Vue com componentes Single-File (.vue).",
+    runtimeReady: false, runtimeTarget: "node-build", language: "javascript", entryFile: "src/App.vue", version: "Vue 3.5.48 · Vite 8.4.6",
+    files: () => [
+      ["package.json", JSON.stringify({name:"minha-app-vue",private:true,version:"1.0.0",type:"module",scripts:{dev:"vite --host 0.0.0.0",build:"vite build",preview:"vite preview --host 0.0.0.0"},dependencies:{vue:"3.5.48"},devDependencies:{"@vitejs/plugin-vue":"6.1.2",vite:"8.4.6"}},null,2)],
+      ["index.html", "<!doctype html>\n<html lang=\"pt-AO\">\n  <head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>Minha aplicação Vue</title></head>\n  <body><div id=\"app\"></div><script type=\"module\" src=\"/src/main.js\"></script></body>\n</html>\n"],
+      ["vite.config.js", "import { defineConfig } from 'vite';\nimport vue from '@vitejs/plugin-vue';\nexport default defineConfig({ plugins: [vue()] });\n"],
+      ["src/main.js", "import { createApp } from 'vue';\nimport App from './App.vue';\nimport './style.css';\ncreateApp(App).mount('#app');\n"],
+      ["src/App.vue", "<script setup>\nimport { ref } from 'vue';\nconst count = ref(0);\n</script>\n\n<template>\n  <main class=\"card\"><p class=\"eyebrow\">LUZACODE · VUE</p><h1>Olá, Vue!</h1><p>Comece por editar este componente.</p><button @click=\"count++\">Cliques: {{ count }}</button></main>\n</template>\n"],
+      ["src/style.css", "body { margin: 0; min-height: 100vh; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\n.card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; }\n.eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }\nbutton { border: 0; border-radius: 10px; padding: 11px 16px; color: white; background: #4f46e5; }\n"],
+      ["README.md", "# Aplicação Vue + Vite\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: o modelo Vue está preparado; instalação de dependências, compilação de componentes e servidor Vite serão activados na Fase 3.\n"]
+    ]
+  },
+  "nextjs-app": {
+    name: "Next.js", framework: "Next.js", summary: "Aplicação React com App Router e estrutura full-stack.",
+    runtimeReady: false, runtimeTarget: "node-build", language: "javascript", entryFile: "app/page.jsx", version: "16.5.3",
+    files: () => [
+      ["package.json", JSON.stringify({name:"minha-app-next",private:true,scripts:{dev:"next dev --hostname 0.0.0.0",build:"next build",start:"next start --hostname 0.0.0.0"},dependencies:{next:"16.5.3",react:"19.3.0","react-dom":"19.3.0"}},null,2)],
+      ["next.config.mjs", "const nextConfig = { reactStrictMode: true };\nexport default nextConfig;\n"],
+      ["app/layout.jsx", "import './globals.css';\nexport const metadata = { title: 'Minha aplicação Next.js', description: 'Projecto criado no LUZACODE' };\nexport default function RootLayout({ children }) { return <html lang=\"pt-AO\"><body>{children}</body></html>; }\n"],
+      ["app/page.jsx", "export default function HomePage() {\n  return <main className=\"card\"><p className=\"eyebrow\">LUZACODE · NEXT.JS</p><h1>Olá, Next.js!</h1><p>Comece a construir a sua aplicação com o App Router.</p><a href=\"https://nextjs.org/docs\">Consultar documentação</a></main>;\n}\n"],
+      ["app/globals.css", "body { margin: 0; min-height: 100vh; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\n.card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; }\nh1 { font-size: clamp(2rem, 7vw, 4rem); }\n.eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }\na { color: #4f46e5; }\n"],
+      ["README.md", "# Aplicação Next.js\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: estrutura App Router preparada; servidor Node e compilação serão activados na Fase 3.\n"]
+    ]
+  },
+  "expo-mobile": {
+    name: "React Native + Expo", framework: "React Native + Expo", summary: "Aplicação móvel com componentes nativos para Android e iOS.",
+    runtimeReady: false, runtimeTarget: "expo-native", language: "javascript", entryFile: "App.js", version: "Expo SDK 58 · React Native 0.88",
+    files: () => [
+      ["package.json", JSON.stringify({name:"minha-app-movel",version:"1.0.0",private:true,main:"node_modules/expo/AppEntry.js",scripts:{start:"expo start",android:"expo start --android",ios:"expo start --ios",web:"expo start --web"},dependencies:{expo:"58.0.0",react:"19.3.0","react-native":"0.88.0"}},null,2)],
+      ["app.json", JSON.stringify({expo:{name:"Minha aplicação",slug:"minha-app-movel",version:"1.0.0",orientation:"default",userInterfaceStyle:"automatic",newArchEnabled:true,android:{edgeToEdgeEnabled:true},ios:{supportsTablet:true}}},null,2)],
+      ["App.js", "import { useState } from 'react';\nimport { SafeAreaView, StatusBar, StyleSheet, Text, Pressable, View } from 'react-native';\nexport default function App() {\n  const [count, setCount] = useState(0);\n  return <SafeAreaView style={styles.safe}><StatusBar barStyle=\"dark-content\" /><View style={styles.card}><Text style={styles.eyebrow}>LUZACODE · EXPO</Text><Text style={styles.title}>Olá, aplicação móvel!</Text><Text style={styles.body}>Este é o ponto de partida para Android e iOS.</Text><Pressable style={styles.button} onPress={() => setCount(value => value + 1)}><Text style={styles.buttonText}>Cliques: {count}</Text></Pressable></View></SafeAreaView>;\n}\nconst styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#f5f7fb', justifyContent: 'center', padding: 20 }, card: { padding: 24, borderRadius: 20, backgroundColor: '#fff' }, eyebrow: { color: '#4f46e5', fontWeight: '800', letterSpacing: 2 }, title: { marginTop: 14, fontSize: 28, fontWeight: '800', color: '#172033' }, body: { marginVertical: 14, color: '#566176', lineHeight: 22 }, button: { padding: 13, borderRadius: 10, backgroundColor: '#4f46e5', alignItems: 'center' }, buttonText: { color: '#fff', fontWeight: '700' } });\n"],
+      ["README.md", "# Aplicação móvel Expo\n\nInstalação: npm install\nIniciar: npm start\nAndroid: npm run android\niOS: npm run ios\n\nUsa Expo SDK 58, React Native 0.88 e React 19.3. O ambiente de execução móvel será ligado ao LUZACODE na Fase 3.\n"]
+    ]
+  },
+  "phaser-game": {
+    name: "Phaser", framework: "Phaser", summary: "Jogo 2D com cenas, teclado, canvas e suporte móvel.",
+    runtimeReady: false, runtimeTarget: "node-build", language: "javascript", entryFile: "src/main.js", version: "4.3.0",
+    files: () => [
+      ["package.json", JSON.stringify({name:"meu-jogo-2d",version:"1.0.0",private:true,type:"module",scripts:{dev:"vite --host 0.0.0.0",build:"vite build",preview:"vite preview --host 0.0.0.0"},dependencies:{phaser:"4.3.0"},devDependencies:{vite:"8.4.6"}},null,2)],
+      ["index.html", "<!doctype html>\n<html lang=\"pt-AO\"><head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>Meu jogo 2D</title></head><body><div id=\"game\"></div><script type=\"module\" src=\"/src/main.js\"></script></body></html>\n"],
+      ["src/main.js", "import Phaser from 'phaser';\nimport './style.css';\nclass MainScene extends Phaser.Scene {\n  constructor() { super('main'); }\n  create() {\n    const { width, height } = this.scale;\n    this.add.text(width / 2, height / 2 - 24, 'O meu primeiro jogo!', { fontFamily: 'Arial', fontSize: '28px', color: '#ffffff' }).setOrigin(0.5);\n    this.add.text(width / 2, height / 2 + 22, 'Altere este texto e crie a sua cena.', { fontFamily: 'Arial', fontSize: '15px', color: '#dbeafe' }).setOrigin(0.5);\n    this.input.on('pointerdown', () => this.cameras.main.shake(120, 0.003));\n  }\n}\nnew Phaser.Game({ type: Phaser.AUTO, parent: 'game', backgroundColor: '#172554', scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, scene: [MainScene] });\n"],
+      ["src/style.css", "* { box-sizing: border-box; }\nhtml, body, #game { width: 100%; height: 100%; margin: 0; overflow: hidden; }\nbody { background: #172554; font-family: system-ui, sans-serif; }\n"],
+      ["README.md", "# Jogo 2D com Phaser\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEste projecto usa Phaser 4.3.0. A execução e o servidor Vite serão activados na Fase 3.\n"]
+    ]
+  },
+  "playcanvas-game": {
+    name: "PlayCanvas", framework: "PlayCanvas", summary: "Jogo 3D com engine WebGL/WebGPU para navegador.",
+    runtimeReady: false, runtimeTarget: "node-build", language: "javascript", entryFile: "src/main.js", version: "2.25.0",
+    files: () => [
+      ["package.json", JSON.stringify({name:"meu-jogo-3d",version:"1.0.0",private:true,type:"module",scripts:{dev:"vite --host 0.0.0.0",build:"vite build",preview:"vite preview --host 0.0.0.0"},dependencies:{playcanvas:"2.25.0"},devDependencies:{vite:"8.4.6"}},null,2)],
+      ["index.html", "<!doctype html>\n<html lang=\"pt-AO\"><head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>Meu jogo 3D</title></head><body><canvas id=\"application-canvas\"></canvas><script type=\"module\" src=\"/src/main.js\"></script></body></html>\n"],
+      ["src/main.js", "import * as pc from 'playcanvas';\nimport './style.css';\nconst canvas = document.getElementById('application-canvas');\nconst app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance' } });\napp.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);\napp.setCanvasResolution(pc.RESOLUTION_AUTO);\nconst camera = new pc.Entity('camera');\ncamera.addComponent('camera', { clearColor: new pc.Color(0.04, 0.07, 0.14) });\ncamera.setPosition(0, 1, 7); camera.lookAt(0, 0, 0); app.root.addChild(camera);\nconst light = new pc.Entity('light');\nlight.addComponent('light', { type: 'directional', intensity: 1.2 });\nlight.setEulerAngles(45, 30, 0); app.root.addChild(light);\nconst cube = new pc.Entity('cube'); cube.addComponent('render', { type: 'box' }); app.root.addChild(cube);\napp.on('update', (dt) => cube.rotate(20 * dt, 35 * dt, 0));\napp.start();\n"],
+      ["src/style.css", "* { box-sizing: border-box; }\nhtml, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }\n#application-canvas { display: block; width: 100%; height: 100%; touch-action: none; }\n"],
+      ["README.md", "# Jogo 3D com PlayCanvas\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEste projecto usa PlayCanvas Engine 2.25.0. A execução e a pré-visualização 3D serão ligadas na Fase 3.\n"]
+    ]
   }
-  const withStarter=!starterProjectAlreadyCreated&&!starterTemplateDraftUsed&&projects.length===0;
-  resetEditor(withStarter);
-  if(withStarter) starterTemplateDraftUsed=true;
-  editorDirty=true;
-  showPage("write"); $("#codeEditor").focus(); toast(withStarter?"Primeiro projeto criado com arquivos de teste.":"Novo projeto vazio criado.");
+};
+
+let projectWizardState = { step: 1, type: "", template: "", name: "Meu projecto", description: "" };
+let projectWizardReturnFocus = null;
+function projectWizardElement() { return $("#projectWizardModal"); }
+function getProjectWizardTemplate(id) { return PROJECT_WIZARD_TEMPLATES[String(id || "")] || null; }
+function getProjectWizardType(id) { return PROJECT_WIZARD_TYPES[String(id || "")] || null; }
+function openProjectWizard() {
+  const modal = projectWizardElement();
+  if (!modal) { toast("O assistente de criação não está disponível nesta versão."); return false; }
+  projectWizardReturnFocus = document.activeElement;
+  projectWizardState = { step: 1, type: "", template: "", name: "Meu projecto", description: "" };
+  renderProjectWizardStep();
+  modal.hidden = false;
+  document.body.classList.add("project-wizard-open");
+  $("#projectWizardTypeChoices")?.querySelector("button")?.focus();
+  return true;
+}
+function closeProjectWizard() {
+  const modal = projectWizardElement();
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.classList.remove("project-wizard-open");
+  if (projectWizardReturnFocus && typeof projectWizardReturnFocus.focus === "function") projectWizardReturnFocus.focus();
+}
+function projectWizardStepStatus() {
+  const labels = ["Tipo de projecto", "Modelo inicial", "Detalhes"];
+  return '<div class="pw-steps" aria-label="Etapas do assistente">' +
+    labels.map((label,index) => '<span class="pw-step ' + (projectWizardState.step === index + 1 ? "is-active" : projectWizardState.step > index + 1 ? "is-done" : "") + '"><b>' + (index + 1) + '</b><span>' + label + '</span></span>').join("") + '</div>';
+}
+function renderProjectWizardStep() {
+  const modal = projectWizardElement(), content = $("#projectWizardContent");
+  if (!modal || !content) return;
+  const state = projectWizardState;
+  let html = "";
+  if (state.step === 1) {
+    html = '<div class="pw-intro"><span class="eyebrow">PASSO 1 DE 3</span><h3>O que pretende criar?</h3><p>Escolha o tipo de projecto. O LUZACODE vai sugerir modelos adequados.</p></div><div class="pw-type-grid" id="projectWizardTypeChoices">' +
+      Object.entries(PROJECT_WIZARD_TYPES).map(([id,item]) => '<button type="button" class="pw-type-card ' + (state.type === id ? "is-selected" : "") + '" data-wizard-type="' + id + '" aria-pressed="' + (state.type === id ? "true" : "false") + '"><span class="pw-type-icon" aria-hidden="true">' + item.icon + '</span><strong>' + escapeHtml(item.label) + '</strong><small>' + escapeHtml(item.description) + '</small></button>').join("") + '</div>';
+  } else if (state.step === 2) {
+    const type = getProjectWizardType(state.type);
+    if (!type) { state.step = 1; renderProjectWizardStep(); return; }
+    html = '<div class="pw-intro"><span class="eyebrow">PASSO 2 DE 3</span><h3>Escolha um modelo</h3><p>Comece com uma estrutura pronta e adequada ao tipo de projecto.</p></div><div class="pw-template-grid">' +
+      type.templates.map(id => {
+        const template = getProjectWizardTemplate(id);
+        if (!template) return "";
+        const canRun = template.runtimeReady;
+        return '<button type="button" class="pw-template-card ' + (state.template === id ? "is-selected" : "") + '" data-wizard-template="' + id + '" aria-pressed="' + (state.template === id ? "true" : "false") + '">' +
+          '<span class="pw-template-top"><strong>' + escapeHtml(template.name) + '</strong><span class="pw-template-mark">' + (state.template === id ? "✓" : "+") + '</span></span>' +
+          '<small>' + escapeHtml(template.summary) + '</small><span class="pw-template-framework">' + escapeHtml(template.framework) + '</span>' +
+          '<span class="pw-runtime-state ' + (canRun ? "is-ready" : "is-pending") + '">' + (canRun ? "Pré-visualização disponível agora" : "Estrutura pronta · execução na Fase 3") + '</span></button>';
+      }).join("") + '</div>';
+  } else {
+    const template = getProjectWizardTemplate(state.template);
+    if (!template) { state.step = 2; renderProjectWizardStep(); return; }
+    html = '<div class="pw-intro"><span class="eyebrow">PASSO 3 DE 3</span><h3>Dê uma identidade ao projecto</h3><p>O nome e a descrição podem ser alterados mais tarde.</p></div>' +
+      '<div class="pw-selected-template"><span>MODELO ESCOLHIDO</span><strong>' + escapeHtml(template.name) + '</strong><small>' + escapeHtml(template.summary) + '</small></div>' +
+      '<div class="pw-form"><label for="projectWizardName">Nome do projecto</label><input id="projectWizardName" maxlength="80" value="' + escapeHtml(state.name) + '" placeholder="Ex.: O meu website" autocomplete="off">' +
+      '<label for="projectWizardDescription">Descrição <small>(opcional)</small></label><textarea id="projectWizardDescription" maxlength="500" rows="3" placeholder="O que pretende construir?">' + escapeHtml(state.description) + '</textarea>' +
+      '<p class="pw-form-note">' + (template.runtimeReady ? "Este modelo pode ser executado e pré-visualizado no editor actual." : "O LUZACODE vai criar a estrutura e os ficheiros. A instalação de dependências e a execução deste framework serão activadas na Fase 3.") + '</p></div>';
+  }
+  content.innerHTML = projectWizardStepStatus() + html;
+  const back = $("#projectWizardBack"), next = $("#projectWizardNext"), create = $("#projectWizardCreate");
+  if (back) { back.hidden = state.step === 1; back.disabled = state.step === 1; }
+  if (next) { next.hidden = state.step === 3; next.disabled = state.step === 1 ? !state.type : !state.template; }
+  if (create) create.hidden = state.step !== 3;
+  const status = $("#projectWizardStatus");
+  if (status) status.textContent = "";
+}
+function createWizardFiles(template) {
+  return template.files().map((entry,index) => ({
+    id: createNodeId("file"), name: cleanNodeName(entry[0]), parentId: null,
+    content: String(entry[1] ?? ""), binary: false, mimeType: "text/plain", order: index
+  }));
+}
+function projectWizardSlug(value) {
+  const slug = String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50);
+  return slug || "meu-projecto";
+}
+function createProjectFromWizard() {
+  const status = $("#projectWizardStatus");
+  const name = String($("#projectWizardName")?.value || projectWizardState.name || "").trim();
+  const description = String($("#projectWizardDescription")?.value || "").trim();
+  const template = getProjectWizardTemplate(projectWizardState.template);
+  if (!getProjectWizardType(projectWizardState.type) || !template) {
+    if (status) status.textContent = "Escolha um tipo de projecto e um modelo antes de continuar.";
+    return false;
+  }
+  if (name.length < 2 || name.length > 80) {
+    if (status) status.textContent = "O nome deve ter entre 2 e 80 caracteres.";
+    $("#projectWizardName")?.focus(); return false;
+  }
+  if (description.length > 500) {
+    if (status) status.textContent = "A descrição não pode ultrapassar 500 caracteres.";
+    return false;
+  }
+  projectWizardState.name = name; projectWizardState.description = description;
+  const files = createWizardFiles(template);
+  const preferred = files.find(file => file.name === template.entryFile) || files[0] || null;
+  const now = new Date().toISOString();
+  const project = normalizeProject({
+    id: createNodeId("project"), name, description, lang: template.language || "html",
+    code: preferred?.content || "", files, folders: [], favorite: false,
+    updated: now, created: now,
+    projectType: projectWizardState.type, templateId: projectWizardState.template,
+    framework: template.framework, runtimeTarget: template.runtimeTarget,
+    runtimeReady: template.runtimeReady === true, templateVersion: template.version || "",
+    setupCommand: template.runtimeReady ? "" : "npm install", packageName: projectWizardSlug(name)
+  });
+  resetPreviewHistory();
+  currentProjectId = null; editorProject = project;
+  activeFileId = preferred ? String(preferred.id) : "";
+  selectedFolderId = null; expandedFolderIds.clear();
+  window.openFileIds = activeFileId ? [activeFileId] : [];
+  editorDirty = true; editorRevision++;
+  $("#projectName").value = project.name;
+  $("#language").value = project.lang === "javascript" ? "javascript" : "html";
+  showFileInEditor(preferred);
+  window.LuzaCodeEditor?.setLanguageForFile(preferred?.name || "", project.lang);
+  updateLines(); renderFileSystem();
+  $("#console").textContent = template.runtimeReady
+    ? "Modelo criado. Edite os ficheiros e clique em Executar para pré-visualizar."
+    : "Estrutura criada. Os ficheiros estão prontos para edição. A execução de " + template.framework + " será activada na Fase 3.";
+  resetEditorHistory(); starterTemplateDraftUsed = true;
+  closeProjectWizard(); showPage("write"); $("#codeEditor").focus();
+  toast("Projecto \"" + name + "\" criado com o modelo " + template.name + ".");
   scheduleRecoveryDraft(100);
   return true;
 }
-$("#newBtn").onclick=newProject;
-$("#newProjectFromPage").onclick=newProject;
+function collectProjectWizardFields() {
+  if (projectWizardState.step === 3) {
+    projectWizardState.name = String($("#projectWizardName")?.value || "");
+    projectWizardState.description = String($("#projectWizardDescription")?.value || "");
+  }
+}
+$("#projectWizardBack")?.addEventListener("click", () => {
+  collectProjectWizardFields(); projectWizardState.step = Math.max(1,projectWizardState.step - 1); renderProjectWizardStep();
+});
+$("#projectWizardNext")?.addEventListener("click", () => {
+  collectProjectWizardFields();
+  if (projectWizardState.step === 1 && !getProjectWizardType(projectWizardState.type)) return;
+  if (projectWizardState.step === 2 && !getProjectWizardTemplate(projectWizardState.template)) return;
+  projectWizardState.step = Math.min(3,projectWizardState.step + 1); renderProjectWizardStep();
+  if (projectWizardState.step === 3) $("#projectWizardName")?.focus();
+});
+$("#projectWizardCreate")?.addEventListener("click", createProjectFromWizard);
+$("#projectWizardCancel")?.addEventListener("click", closeProjectWizard);
+$("#projectWizardModal")?.addEventListener("click", event => {
+  if (event.target?.matches?.("[data-wizard-close]")) { closeProjectWizard(); return; }
+  const typeCard = event.target?.closest?.("[data-wizard-type]");
+  if (typeCard) {
+    projectWizardState.type = typeCard.getAttribute("data-wizard-type") || "";
+    projectWizardState.template = ""; renderProjectWizardStep();
+    $("#projectWizardNext")?.focus(); return;
+  }
+  const templateCard = event.target?.closest?.("[data-wizard-template]");
+  if (templateCard) {
+    projectWizardState.template = templateCard.getAttribute("data-wizard-template") || "";
+    renderProjectWizardStep(); $("#projectWizardNext")?.focus();
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && projectWizardElement() && !projectWizardElement().hidden) closeProjectWizard();
+});
+async function newProject() {
+  if (!activeAccountId()) { showAuthModal(); return false; }
+  if (editorDirty) {
+    if (!confirm("Existem alterações por guardar. Clique em OK para guardar antes de criar outro projecto; Cancelar mantém o trabalho actual.")) return false;
+    if (!await saveProject()) return false;
+  }
+  return openProjectWizard();
+}
+$("#newBtn").onclick = newProject;
+$("#newProjectFromPage").onclick = newProject;
+
 
 function updateLines(){
   const count=$("#codeEditor").value.split("\n").length;
@@ -4603,6 +4889,12 @@ function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,r
   activePreviewSessionStorageKey=null;
   ensureEditorProject();
   syncTextareaToActiveFile();
+  if(editorProject?.runtimeReady===false){
+    const framework=String(editorProject.framework||"este modelo");
+    $("#console").textContent="Este projecto usa "+framework+". A estrutura e os ficheiros estão guardados, mas a instalação de dependências, o servidor de desenvolvimento e a compilação serão activados na Fase 3. Para já, pode continuar a editar e guardar o código.";
+    $("#preview").srcdoc='<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:15px system-ui;padding:24px;color:#334155;background:#f8fafc"><h2>Modelo preparado</h2><p>Este projecto está pronto para edição. O ambiente de execução do framework será ligado na Fase 3 do LUZACODE.</p></body></html>';
+    return;
+  }
   if(routeState) previewPageRouteState=normalizePreviewRouteState(routeState);
   else if(!isRouteNavigation) previewPageRouteState={search:"",hash:""};
   if(historyAction!=="history"&&!isRouteNavigation) resetPreviewHistory();
@@ -5003,7 +5295,7 @@ function downloadBlob(content,name,type){
 function projectCard(p){
   return `<article class="project-card">
     <div class="project-icon">${luzaIcon("code",24)}</div>
-    <div class="project-info"><h3>${escapeHtml(p.name)}</h3><p>${p.lang==="javascript"?"JavaScript":"HTML + CSS + JavaScript"} • ${formatDate(p.updated)}</p></div>
+    <div class="project-info"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.framework||"HTML + CSS + JavaScript")} · ${escapeHtml(({website:"Website",webapp:"Aplicação web",mobile:"Aplicação móvel",game2d:"Jogo 2D",game3d:"Jogo 3D"})[p.projectType]||"Projecto")} · ${formatDate(p.updated)}</p></div>
     <div class="project-actions">
       <button type="button" onclick="openProject('${p.id}')" aria-label="Abrir projecto">${luzaIcon("external-link",15)} Abrir</button>
       <button type="button" onclick="downloadProject('${p.id}')" aria-label="Baixar projecto">${luzaIcon("download",15)} Baixar</button>
