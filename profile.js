@@ -186,6 +186,8 @@ function renderProfessionalProfile(){
   profileSetText("#profileStatFavorites",stats.favorites);
   profileSetText("#profileStatFiles",stats.files);
   profileSetText("#profileStatTechnologies",profileNormalizeArray(profile.known_technologies).length);
+  const statsPanel=document.querySelector(".professional-profile-stats");
+  if(statsPanel)statsPanel.classList.toggle("is-public",isPublic);
   const badge=$("#professionalProfileVisibilityBadge");
   if(badge){
     badge.textContent=isPublic?"Perfil público":(profile.privacy_settings?.profile==="public"?"Perfil público":"Perfil privado");
@@ -463,6 +465,7 @@ async function profileRemoveImage(kind){
 }
 async function profileCopyPublicLink(){
   if(profilePublicMode||!professionalProfile.username){toast("Define primeiro o teu nome de utilizador.");return;}
+  if(!currentUser||!supabaseClient||!professionalProfileSchemaReady){toast("A partilha do perfil exige uma sessão ligada e a migração do perfil activa.");return;}
   if(professionalProfile.privacy_settings?.profile!=="public"){toast("Torna o teu perfil público antes de copiares o link.");return;}
   const url=window.location.origin+window.location.pathname+"?profile="+encodeURIComponent(professionalProfile.username);
   try{
