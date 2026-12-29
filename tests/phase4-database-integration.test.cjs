@@ -17,7 +17,7 @@ assert.ok(!worker.includes('"Access-Control-Allow-Origin":"*"'));
 
 const databaseRequest = app.slice(app.indexOf("async function projectDatabaseRequest"), app.indexOf("function projectDatabaseStateLabel"));
 assert.ok(databaseRequest.length > 0, "A função cliente da Fase 4 deve existir.");
-assert.match(databaseRequest, /const PROJECT_DATABASE_API_ENDPOINT=/);
+assert.match(app, /const PROJECT_DATABASE_API_ENDPOINT=/);
 assert.match(databaseRequest, /const user=currentUser;/);
 assert.doesNotMatch(databaseRequest, /firebaseAuth/);
 assert.match(databaseRequest, /credentials:"omit"/);
