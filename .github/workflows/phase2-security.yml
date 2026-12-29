@@ -1,6 +1,7 @@
 name: Fase 2 — segurança e permissões
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - atualizacao/ambiente-seguro
