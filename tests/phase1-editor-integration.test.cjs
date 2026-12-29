@@ -32,6 +32,8 @@ for (const token of [
 assert.match(editor, /nativeValue\.set\.call\(textarea,update\.state\.doc\.toString\(\)\)/);
 assert.match(editor, /textarea\.dispatchEvent\(new Event\("input"/);
 assert.match(editor, /editor compatível permanece disponível/);
+assert.match(editor, /Reflect\.deleteProperty\(textarea,property\)/, "O fallback deve remover sobrescritos parciais da textarea.");
+assert.match(editor, /defaultKeymap/, "O editor deve manter os atalhos de edição padrão do CodeMirror.");
 assert.match(app, /function moveFolderToFolder\(/);
 assert.match(app, /function getDescendantFolderIds\(/);
 assert.match(app, /descendants\.has\(parentId\)/, "O movimento de pastas deve impedir ciclos.");

@@ -35,7 +35,7 @@ if(textarea&&codePanel&&editorWrap){
     const EditorView=viewMod.EditorView,keymap=viewMod.keymap,lineNumbers=viewMod.lineNumbers;
     const highlightActiveLine=viewMod.highlightActiveLine,highlightActiveLineGutter=viewMod.highlightActiveLineGutter,drawSelection=viewMod.drawSelection;
     const syntaxTree=languageMod.syntaxTree,indentOnInput=languageMod.indentOnInput,bracketMatching=languageMod.bracketMatching,foldGutter=languageMod.foldGutter;
-    const indentWithTab=commandMod.indentWithTab;
+    const indentWithTab=commandMod.indentWithTab,defaultKeymap=commandMod.defaultKeymap;
     const autocompletion=autocompleteMod.autocompletion,completionKeymap=autocompleteMod.completionKeymap;
     const closeBrackets=autocompleteMod.closeBrackets,closeBracketsKeymap=autocompleteMod.closeBracketsKeymap;
     const linter=lintMod.linter,lintGutter=lintMod.lintGutter,setDiagnostics=lintMod.setDiagnostics,forceLinting=lintMod.forceLinting;
@@ -270,7 +270,7 @@ if(textarea&&codePanel&&editorWrap){
       oneDark,theme,drawSelection(),highlightActiveLine(),bracketMatching(),closeBrackets(),
       indentOnInput(),foldGutter(),highlightSelectionMatches(),lintGutter(),
       linter(targetView=>collectDiagnostics(targetView),{delay:250}),
-      keymap.of([indentWithTab,...completionKeymap,...closeBracketsKeymap,...searchKeymap]),
+      keymap.of([indentWithTab,...defaultKeymap,...completionKeymap,...closeBracketsKeymap,...searchKeymap]),
       EditorView.contentAttributes.of({"aria-label":"Editor de código","spellcheck":"false","autocapitalize":"off"}),
       EditorView.updateListener.of(update=>{
         if(update.docChanged){
@@ -376,6 +376,10 @@ if(textarea&&codePanel&&editorWrap){
     codePanel.querySelector(".editor-keybar")?.remove();
     codePanel.querySelector(".editor-status-row")?.remove();
     window.LuzaCodeEditor=undefined;
+    // Remove any partial compatibility overrides so the original textarea works normally.
+    for(const property of ["value","readOnly","selectionStart","selectionEnd","focus","setSelectionRange"]){
+      try{Reflect.deleteProperty(textarea,property);}catch{}
+    }
     let status=document.getElementById("editorEngineFallback");
     if(!status){
       status=document.createElement("div");
