@@ -2115,9 +2115,7 @@ async function completePasswordRecovery(event){
     const {data,error:sessionError}=await supabaseClient.auth.getSession();
     if(sessionError)throw sessionError;
     passwordRecoveryMode=false;
-    $("#passwordRecoveryPanel").hidden=true;
-    $("#authForm").hidden=false;
-    $("#forgotPasswordBtn").hidden=false;
+    showAuthLoginView();
     $("#authNewPassword").value="";
     $("#authConfirmPassword").value="";
     status.textContent="";
