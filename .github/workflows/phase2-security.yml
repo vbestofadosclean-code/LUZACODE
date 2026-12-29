@@ -9,6 +9,7 @@ on:
       - "workers/ai-api.js"
       - "supabase-client.js"
       - "supabase/functions/**"
+      - "profile.js"
       - "workers/database-api.js"
       - "workers/database-migrations/**"
       - "app.js"
@@ -195,3 +196,6 @@ jobs:
 
       - name: Validar interface do perfil profissional
         run: node tests/phase4-professional-profile.test.cjs
+
+      - name: Validar publicação segura das imagens do perfil
+        run: node tests/profile-media-security.test.cjs
