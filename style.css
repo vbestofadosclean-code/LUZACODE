@@ -2032,3 +2032,7 @@ body.public-profile-route .profile-menu-wrap,
 body.public-profile-route #accountStatus{display:none!important}
 body.public-profile-route .topbar{justify-content:flex-start}
 body.public-profile-route #profile{min-height:calc(100vh - 78px)}
+
+.professional-profile-stats.is-public{grid-template-columns:repeat(2,minmax(0,1fr))}
+.professional-profile-stats.is-public article:nth-child(2),
+.professional-profile-stats.is-public article:nth-child(3){display:none}
