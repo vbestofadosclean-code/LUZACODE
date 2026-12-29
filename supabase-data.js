@@ -31,6 +31,135 @@
     return id;
   };
   const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
+  const STORAGE_BUCKETS = { project: "project-files", repository: "repository-files" };
+  const STORAGE_INLINE_LIMIT = 512 * 1024;
+  const STORAGE_MAX_BYTES = 100 * 1024 * 1024;
+
+  function decodeBase64(value) {
+    const input = asText(value);
+    if (!input) return new Uint8Array(0);
+    const binary = atob(input);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  function encodeBase64(bytes) {
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.length)));
+    }
+    return btoa(binary);
+  }
+
+  function storagePath(uid, ...segments) {
+    return [asId(uid), ...segments.map(asId)].join("/");
+  }
+
+  async function removeStoragePaths(client, bucket, paths) {
+    const unique = Array.from(new Set((paths || []).filter(Boolean).map(String)));
+    for (let i = 0; i < unique.length; i += 100) {
+      try {
+        const result = await client.storage.from(bucket).remove(unique.slice(i, i + 100));
+        if (result && result.error) throw result.error;
+      } catch (error) {
+        console.warn("Não foi possível limpar alguns ficheiros antigos do Supabase Storage:", error);
+      }
+    }
+  }
+
+  async function downloadStoredBytes(client, bucket, path) {
+    const result = await client.storage.from(bucket).download(path);
+    if (result && result.error) {
+      const error = new Error(result.error.message || "Não foi possível descarregar um ficheiro guardado.");
+      error.code = result.error.statusCode || result.error.status || "";
+      throw error;
+    }
+    if (!result || !result.data) throw new Error("O ficheiro guardado não foi encontrado no Storage.");
+    return new Uint8Array(await result.data.arrayBuffer());
+  }
+
+  async function uploadStoredBytes(client, bucket, path, bytes, file, mimeType) {
+    const type = asText(mimeType || file.mimeType || "application/octet-stream").slice(0, 255);
+    if (bytes.byteLength > STORAGE_MAX_BYTES) {
+      throw new Error("O ficheiro “" + asText(file.name || "sem nome") + "” ultrapassa o limite de 100 MB do armazenamento.");
+    }
+    const blob = new Blob([bytes], { type: type });
+    if (bytes.byteLength > 6 * 1024 * 1024) {
+      if (!window.tus || typeof window.tus.Upload !== "function") {
+        throw new Error("O carregador de ficheiros grandes não está disponível. Actualize a página e tente novamente.");
+      }
+      const sessionResult = await client.auth.getSession();
+      if (sessionResult && sessionResult.error) throw sessionResult.error;
+      const token = sessionResult && sessionResult.data && sessionResult.data.session && sessionResult.data.session.access_token;
+      if (!token) throw new Error("A sessão expirou. Entre novamente para guardar ficheiros grandes.");
+      const uploadFile = new File([blob], asText(file.name || "ficheiro.bin"), {
+        type: type,
+        lastModified: Number(file.lastModified) || Number(file.size) || bytes.byteLength
+      });
+      const endpoint = "https://axamxkavspcyxdjfqgsb.storage.supabase.co/storage/v1/upload/resumable";
+      await new Promise((resolve, reject) => {
+        const upload = new window.tus.Upload(uploadFile, {
+          endpoint: endpoint,
+          retryDelays: [0, 3000, 5000, 10000, 20000],
+          headers: {
+            authorization: "Bearer " + token,
+            "x-upsert": "true"
+          },
+          uploadDataDuringCreation: true,
+          removeFingerprintOnSuccess: true,
+          chunkSize: 6 * 1024 * 1024,
+          metadata: {
+            bucketName: bucket,
+            objectName: path,
+            contentType: type,
+            cacheControl: "3600"
+          },
+          onError: reject,
+          onSuccess: resolve
+        });
+        upload.findPreviousUploads().then(previous => {
+          if (previous && previous.length) upload.resumeFromPreviousUpload(previous[0]);
+          upload.start();
+        }).catch(reject);
+      });
+      return;
+    }
+    const result = await client.storage.from(bucket).upload(path, blob, {
+      cacheControl: "3600",
+      contentType: type,
+      upsert: true
+    });
+    if (result && result.error) {
+      const error = new Error(result.error.message || "Não foi possível enviar o ficheiro para o Storage.");
+      error.code = result.error.statusCode || result.error.status || "";
+      throw error;
+    }
+  }
+
+  async function persistFileContent(client, bucket, targetPath, file) {
+    const content = asText(file.content);
+    const binary = !!file.binary;
+    let bytes;
+    if (file.storagePath && !content) {
+      bytes = await downloadStoredBytes(client, bucket, file.storagePath);
+    } else {
+      bytes = binary ? decodeBase64(content) : new TextEncoder().encode(content);
+    }
+    if (bytes.byteLength > STORAGE_MAX_BYTES) {
+      throw new Error("O ficheiro “" + asText(file.name || "sem nome") + "” ultrapassa o limite de 100 MB.");
+    }
+    const shouldStore = binary || bytes.byteLength > STORAGE_INLINE_LIMIT || (!!file.storagePath && !content);
+    if (!shouldStore) {
+      return { content: content, storagePath: null, sizeBytes: bytes.byteLength };
+    }
+    if (file.storagePath !== targetPath || content || !file.storagePath) {
+      await uploadStoredBytes(client, bucket, targetPath, bytes, file, file.mimeType);
+    }
+    return { content: "", storagePath: targetPath, sizeBytes: bytes.byteLength };
+  }
+
   const ensureResult = result => {
     if (result && result.error) {
       const error = new Error(result.error.message || "A operação Supabase falhou.");
@@ -106,12 +235,12 @@
     return output;
   }
 
-  async function syncRows(client, table, scope, desiredRows, hierarchical) {
+  async function syncRows(client, table, scope, desiredRows, hierarchical, storageBucket) {
     const rows = (desiredRows || []).filter(Boolean);
     const ordered = hierarchical
       ? sortParentsFirst(rows, "id", "parent_folder_id")
       : rows;
-    const existing = await readRows(client, table, scope, "id");
+    const existing = await readRows(client, table, scope, storageBucket ? "id,storage_path" : "id");
     const desiredIds = new Set(ordered.map(row => String(row.id)));
     await upsertRows(client, table, ordered, "id");
     const stale = existing.map(row => String(row.id)).filter(id => !desiredIds.has(id));
@@ -121,21 +250,29 @@
       const result = await query.in("id", stale.slice(i, i + 100));
       ensureResult(result);
     }
+    if (storageBucket) {
+      const currentPaths = new Set(ordered.map(row => row.storage_path).filter(Boolean).map(String));
+      const obsoletePaths = existing.map(row => row.storage_path).filter(path => path && !currentPaths.has(String(path)));
+      await removeStoragePaths(client, storageBucket, obsoletePaths);
+    }
   }
 
-  function mapProjectFile(file, uid, projectId) {
-    const content = asText(file.content);
+  async function mapProjectFile(client, file, uid, projectId) {
+    const id = asId(file.id);
+    const mimeType = asText(file.mimeType || (file.binary ? "application/octet-stream" : "text/plain")).slice(0, 255);
+    const targetPath = storagePath(uid, projectId, "files", id);
+    const stored = await persistFileContent(client, STORAGE_BUCKETS.project, targetPath, file);
     return {
-      id: asId(file.id),
+      id: id,
       project_id: projectId,
       owner_id: uid,
       name: asText(file.name || "ficheiro.txt").slice(0, 255),
       parent_folder_id: file.parentId == null ? null : asText(file.parentId),
-      content: content,
-      storage_path: file.storagePath || null,
+      content: stored.content,
+      storage_path: stored.storagePath,
       is_binary: !!file.binary,
-      mime_type: asText(file.mimeType || (file.binary ? "application/octet-stream" : "text/plain")).slice(0, 255),
-      size_bytes: Math.max(0, Number(file.size) || new TextEncoder().encode(content).byteLength),
+      mime_type: mimeType,
+      size_bytes: Math.max(0, Number(file.size) || stored.sizeBytes),
       sort_order: Number(file.order) || 0,
       updated_at: asText(file.updatedAt || now())
     };
@@ -153,18 +290,25 @@
     };
   }
 
-  function fromProjectFile(row) {
-    return {
+  async function fromProjectFile(client, row) {
+    const file = {
       id: String(row.id),
       name: row.name,
       parentId: row.parent_folder_id || null,
       content: asText(row.content),
+      storagePath: row.storage_path || null,
       binary: !!row.is_binary,
       mimeType: row.mime_type || (row.is_binary ? "application/octet-stream" : "text/plain"),
       size: Number(row.size_bytes) || 0,
       order: Number(row.sort_order) || 0,
       updatedAt: row.updated_at || ""
     };
+    if (file.storagePath) {
+      const bytes = await downloadStoredBytes(client, STORAGE_BUCKETS.project, file.storagePath);
+      file.content = file.binary ? encodeBase64(bytes) : new TextDecoder("utf-8").decode(bytes);
+      file.size = bytes.byteLength;
+    }
+    return file;
   }
 
   function fromProjectFolder(row) {
@@ -179,9 +323,9 @@
 
   async function syncProjectTree(client, uid, projectId, files, folders) {
     const folderRows = (folders || []).map(folder => mapProjectFolder(folder, uid, projectId));
-    const fileRows = (files || []).map(file => mapProjectFile(file, uid, projectId));
+    const fileRows = await Promise.all((files || []).map(file => mapProjectFile(client, file, uid, projectId)));
     await syncRows(client, TABLE.projectFolders, { owner_id: uid, project_id: projectId }, folderRows, true);
-    await syncRows(client, TABLE.projectFiles, { owner_id: uid, project_id: projectId }, fileRows, false);
+    await syncRows(client, TABLE.projectFiles, { owner_id: uid, project_id: projectId }, fileRows, false, STORAGE_BUCKETS.project);
   }
 
   async function loadProjectTree(client, uid, projectId) {
@@ -192,7 +336,7 @@
     files.sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
     folders.sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
     return {
-      files: files.map(fromProjectFile),
+      files: await Promise.all(files.map(row => fromProjectFile(client, row))),
       folders: folders.map(fromProjectFolder)
     };
   }
@@ -219,10 +363,11 @@
     ]);
     const fileMap = new Map();
     const folderMap = new Map();
-    for (const row of files) {
-      const key = String(row.project_id);
+    const loadedFiles = await Promise.all(files.map(row => fromProjectFile(client, row)));
+    for (let i = 0; i < files.length; i++) {
+      const key = String(files[i].project_id);
       if (!fileMap.has(key)) fileMap.set(key, []);
-      fileMap.get(key).push(fromProjectFile(row));
+      fileMap.get(key).push(loadedFiles[i]);
     }
     for (const row of folders) {
       const key = String(row.project_id);
@@ -239,19 +384,24 @@
     });
   }
 
-  function mapRepositoryFile(file, uid, repositoryId, branchId, commitId) {
-    const content = asText(file.content);
+  async function mapRepositoryFile(client, file, uid, repositoryId, branchId, commitId) {
+    const id = asId(file.id);
+    const mimeType = asText(file.mimeType || (file.binary ? "application/octet-stream" : "text/plain")).slice(0, 255);
+    const targetPath = commitId
+      ? storagePath(uid, repositoryId, "commits", commitId, id)
+      : storagePath(uid, repositoryId, "branches", branchId, id);
+    const stored = await persistFileContent(client, STORAGE_BUCKETS.repository, targetPath, file);
     const row = {
-      id: asId(file.id),
+      id: id,
       repository_id: repositoryId,
       owner_id: uid,
       name: asText(file.name || "ficheiro.txt").slice(0, 255),
       parent_folder_id: file.parentId == null ? null : asText(file.parentId),
-      content: content,
-      storage_path: file.storagePath || null,
+      content: stored.content,
+      storage_path: stored.storagePath,
       is_binary: !!file.binary,
-      mime_type: asText(file.mimeType || (file.binary ? "application/octet-stream" : "text/plain")).slice(0, 255),
-      size_bytes: Math.max(0, Number(file.size) || new TextEncoder().encode(content).byteLength),
+      mime_type: mimeType,
+      size_bytes: Math.max(0, Number(file.size) || stored.sizeBytes),
       sort_order: Number(file.order) || 0,
     };
     if (commitId) {
@@ -281,18 +431,25 @@
     return row;
   }
 
-  function fromRepositoryFile(row) {
-    return {
+  async function fromRepositoryFile(client, row) {
+    const file = {
       id: String(row.id),
       name: row.name,
       parentId: row.parent_folder_id || null,
       content: asText(row.content),
+      storagePath: row.storage_path || null,
       binary: !!row.is_binary,
       mimeType: row.mime_type || (row.is_binary ? "application/octet-stream" : "text/plain"),
       size: Number(row.size_bytes) || 0,
       order: Number(row.sort_order) || 0,
       updatedAt: row.updated_at || ""
     };
+    if (file.storagePath) {
+      const bytes = await downloadStoredBytes(client, STORAGE_BUCKETS.repository, file.storagePath);
+      file.content = file.binary ? encodeBase64(bytes) : new TextDecoder("utf-8").decode(bytes);
+      file.size = bytes.byteLength;
+    }
+    return file;
   }
 
   function fromRepositoryFolder(row) {
@@ -572,10 +729,10 @@
           owner_id: p.uid, repository_id: p.repositoryId, branch_id: p.branchId
         });
         rows.sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
-        return rows.map(row => ({
+        return Promise.all(rows.map(async row => ({
           id: String(row.id),
-          data: files ? fromRepositoryFile(row) : fromRepositoryFolder(row)
-        }));
+          data: files ? await fromRepositoryFile(client, row) : fromRepositoryFolder(row)
+        })));
       }
 
       if (p.type === "commitFiles" || p.type === "commitFolders") {
@@ -584,10 +741,10 @@
           owner_id: p.uid, repository_id: p.repositoryId, commit_id: p.commitId
         });
         rows.sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
-        return rows.map(row => ({
+        return Promise.all(rows.map(async row => ({
           id: String(row.id),
-          data: files ? fromRepositoryFile(row) : fromRepositoryFolder(row)
-        }));
+          data: files ? await fromRepositoryFile(client, row) : fromRepositoryFolder(row)
+        })));
       }
       throw new Error("Leitura desta coleção não suportada.");
     }
@@ -755,7 +912,27 @@
       } else {
         throw new Error("Eliminação deste documento não suportada.");
       }
+      let pathsToRemove = [];
+      let bucketToClean = "";
+      if (p.type === "project") {
+        bucketToClean = STORAGE_BUCKETS.project;
+        pathsToRemove = (await readRows(client, TABLE.projectFiles, { owner_id: p.uid, project_id: p.projectId }, "storage_path")).map(row => row.storage_path);
+      } else if (p.type === "repository") {
+        bucketToClean = STORAGE_BUCKETS.repository;
+        const [branchFiles, commitFiles] = await Promise.all([
+          readRows(client, TABLE.files, { owner_id: p.uid, repository_id: p.repositoryId }, "storage_path"),
+          readRows(client, TABLE.commitFiles, { owner_id: p.uid, repository_id: p.repositoryId }, "storage_path")
+        ]);
+        pathsToRemove = branchFiles.concat(commitFiles).map(row => row.storage_path);
+      } else if (p.type === "branch") {
+        bucketToClean = STORAGE_BUCKETS.repository;
+        pathsToRemove = (await readRows(client, TABLE.files, { owner_id: p.uid, repository_id: p.repositoryId, branch_id: p.branchId }, "storage_path")).map(row => row.storage_path);
+      } else if (p.type === "commit") {
+        bucketToClean = STORAGE_BUCKETS.repository;
+        pathsToRemove = (await readRows(client, TABLE.commitFiles, { owner_id: p.uid, repository_id: p.repositoryId, commit_id: p.commitId }, "storage_path")).map(row => row.storage_path);
+      }
       ensureResult(await applyFilters(client.from(table).delete(), filters));
+      if (bucketToClean) await removeStoragePaths(client, bucketToClean, pathsToRemove);
       return true;
     }
 
@@ -764,13 +941,13 @@
       if (p.type === "branchFolders" || p.type === "branchFiles") {
         const files = p.type === "branchFiles";
         const table = files ? TABLE.files : TABLE.folders;
-        const rows = (items || []).map(item => files
-          ? mapRepositoryFile(item, p.uid, p.repositoryId, p.branchId, null)
-          : mapRepositoryFolder(item, p.uid, p.repositoryId, p.branchId, null));
+        const rows = files
+          ? await Promise.all((items || []).map(item => mapRepositoryFile(client, item, p.uid, p.repositoryId, p.branchId, null)))
+          : (items || []).map(item => mapRepositoryFolder(item, p.uid, p.repositoryId, p.branchId, null));
         if (files) {
           await syncRows(client, table, {
             owner_id: p.uid, repository_id: p.repositoryId, branch_id: p.branchId
-          }, rows, false);
+          }, rows, false, STORAGE_BUCKETS.repository);
         } else {
           await syncRows(client, table, {
             owner_id: p.uid, repository_id: p.repositoryId, branch_id: p.branchId
@@ -781,12 +958,12 @@
       if (p.type === "commitFolders" || p.type === "commitFiles") {
         const files = p.type === "commitFiles";
         const table = files ? TABLE.commitFiles : TABLE.commitFolders;
-        const rows = (items || []).map(item => files
-          ? mapRepositoryFile(item, p.uid, p.repositoryId, null, p.commitId)
-          : mapRepositoryFolder(item, p.uid, p.repositoryId, null, p.commitId));
+        const rows = files
+          ? await Promise.all((items || []).map(item => mapRepositoryFile(client, item, p.uid, p.repositoryId, null, p.commitId)))
+          : (items || []).map(item => mapRepositoryFolder(item, p.uid, p.repositoryId, null, p.commitId));
         await syncRows(client, table, {
           owner_id: p.uid, repository_id: p.repositoryId, commit_id: p.commitId
-        }, rows, !files);
+        }, rows, !files, files ? STORAGE_BUCKETS.repository : "");
         return true;
       }
       throw new Error("Sincronização desta coleção não suportada.");
