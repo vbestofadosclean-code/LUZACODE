@@ -7,6 +7,10 @@ on:
       - atualizacao/ambiente-seguro
     paths:
       - "workers/ai-api.js"
+      - "app.js"
+      - "index.html"
+      - "style.css"
+      - "tests/**"
       - "supabase/migrations/**"
       - "supabase/tests/**"
       - ".github/workflows/phase2-security.yml"
@@ -15,6 +19,10 @@ on:
       - main
     paths:
       - "workers/ai-api.js"
+      - "app.js"
+      - "index.html"
+      - "style.css"
+      - "tests/**"
       - "supabase/migrations/**"
       - "supabase/tests/**"
       - ".github/workflows/phase2-security.yml"
@@ -59,6 +67,9 @@ jobs:
 
       - name: Validar sintaxe do frontend
         run: node --check app.js
+
+      - name: Validar contrato da interface de autenticação
+        run: node tests/phase3-auth-ui.test.cjs
 
       - name: Preparar esquema Supabase mínimo de teste
         run: |
