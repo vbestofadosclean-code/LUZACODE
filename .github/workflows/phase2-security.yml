@@ -16,6 +16,7 @@ on:
       - "index.html"
       - "style.css"
       - "tests/**"
+      - "runtime/**"
       - "supabase/migrations/**"
       - "supabase/tests/**"
       - ".github/workflows/phase2-security.yml"
@@ -32,6 +33,7 @@ on:
       - "index.html"
       - "style.css"
       - "tests/**"
+      - "runtime/**"
       - "supabase/migrations/**"
       - "supabase/tests/**"
       - ".github/workflows/phase2-security.yml"
@@ -87,6 +89,15 @@ jobs:
 
       - name: Validar integração do editor da Fase 1
         run: node tests/phase1-editor-integration.test.cjs
+
+      - name: Validar runtime isolado e políticas de segurança da Fase 3
+        run: node tests/phase3-runtime-security.test.cjs
+
+      - name: Validar sintaxe do Worker runtime
+        run: |
+          node --check runtime/worker/src/index.js
+          node --check runtime/worker/container/launch.cjs
+          node --check runtime/worker/container/lsp-bridge.cjs
 
       - name: Validar assistente e modelos de criação da Fase 2
         run: node tests/phase2-project-wizard.test.cjs

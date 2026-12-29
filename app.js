@@ -3040,6 +3040,14 @@ function syncTextareaToActiveFile(){
   if(primary) editorProject.code=primary.content;
 }
 
+
+function updateRuntimeControls(){
+  const supported=!!editorProject&&["node-build","expo-native"].includes(String(editorProject.runtimeTarget||""))&&editorProject.runtimeReady===false;
+  const build=$("#buildBtn"),stop=$("#stopRuntimeBtn");
+  if(build)build.hidden=!supported;
+  if(stop)stop.hidden=!supported;
+}
+
 function showFileInEditor(file){
   const editor=$("#codeEditor");
   if(!editor) return;
@@ -3048,6 +3056,7 @@ function showFileInEditor(file){
     ? `[Ficheiro binário importado: ${file.name}]\nTipo: ${file.mimeType||"desconhecido"}\nEste ficheiro será mantido intacto. Use “Baixar” para o exportar.`
     : (file?.content||"");
   editor.setAttribute("aria-label",file?.binary?`Ficheiro binário ${file.name}, apenas para leitura`:"Editor de código");
+  if(file&&!file.binary) window.LuzaRuntimeLsp?.openFile(getNodePath(file),getFileExtension(file.name),file.content||"");
 }
 
 function loadActiveFile(fileId,focus=false){
@@ -3155,7 +3164,7 @@ const PROJECT_WIZARD_TEMPLATES = {
     files: () => [
       ["package.json", JSON.stringify({name:"meu-website-sveltekit",private:true,type:"module",scripts:{dev:"vite dev --host 0.0.0.0",build:"vite build",preview:"vite preview --host 0.0.0.0"},devDependencies:{"@sveltejs/adapter-auto":"10.0.0","@sveltejs/kit":"3.7.0","@sveltejs/vite-plugin-svelte":"7.4.0","svelte":"5.63.0","vite":"8.4.6","svelte-check":"4.4.2"},engines:{node:">=22.13.0"}},null,2)],
       ["vite.config.js", "import { sveltekit } from '@sveltejs/kit/vite';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [sveltekit()] });\n"],
-      ["svelte.config.js", "import adapter from '@sveltejs/adapter-auto';\nimport { vitePreprocess } from '@sveltejs/vite-plugin-svelte';\n\nconst config = {\n  preprocess: vitePreprocess(),\n  kit: { adapter: adapter() }\n};\n\nexport default config;\n"],
+      ["svelte.config.js", "import adapter from '@sveltejs/adapter-auto';\nimport { vitePreprocess } from '@sveltejs/vite-plugin-svelte';\n\nconst config = {\n  preprocess: vitePreprocess(),\n  kit: { adapter: adapter(), paths: { base: process.env.LUZA_PREVIEW_BASE_PATH || '' } }\n};\n\nexport default config;\n"],
       ["src/routes/+page.svelte", ["<script>","  let count = $state(0);","</script>","","<svelte:head><title>O meu projecto SvelteKit</title></svelte:head>",'<main class="card">','  <p class="eyebrow">LUZACODE · SVELTEKIT</p>',"  <h1>Olá, SvelteKit!</h1>","  <p>Comece por editar este componente.</p>",'  <button onclick={() => count++}>Cliques: {count}</button>',"</main>","","<style>","  :global(body) { margin: 0; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }","  .card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; }","  .eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }","  button { border: 0; border-radius: 10px; padding: 11px 16px; color: white; background: #4f46e5; }","</style>"].join("\n")],
       ["src/app.html", "<!doctype html>\n<html lang=\"pt-AO\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    %sveltekit.head%\n  </head>\n  <body data-sveltekit-preload-data=\"hover\">\n    <div style=\"display: contents\">%sveltekit.body%</div>\n  </body>\n</html>\n"],
       ["README.md", "# Projecto SvelteKit\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: o editor guarda os ficheiros. A execução do servidor Vite/SvelteKit será activada na Fase 3.\n"]
@@ -3192,7 +3201,7 @@ const PROJECT_WIZARD_TEMPLATES = {
     runtimeReady: false, runtimeTarget: "node-build", language: "javascript", entryFile: "app/page.jsx", version: "16.5.3",
     files: () => [
       ["package.json", JSON.stringify({name:"minha-app-next",private:true,scripts:{dev:"next dev --hostname 0.0.0.0",build:"next build",start:"next start --hostname 0.0.0.0"},dependencies:{next:"16.5.3",react:"19.3.0","react-dom":"19.3.0"}},null,2)],
-      ["next.config.mjs", "const nextConfig = { reactStrictMode: true };\nexport default nextConfig;\n"],
+      ["next.config.mjs", "const nextConfig = { reactStrictMode: true, basePath: process.env.NEXT_PUBLIC_BASE_PATH || '' };\nexport default nextConfig;\n"],
       ["app/layout.jsx", "import './globals.css';\nexport const metadata = { title: 'Minha aplicação Next.js', description: 'Projecto criado no LUZACODE' };\nexport default function RootLayout({ children }) { return <html lang=\"pt-AO\"><body>{children}</body></html>; }\n"],
       ["app/page.jsx", "export default function HomePage() {\n  return <main className=\"card\"><p className=\"eyebrow\">LUZACODE · NEXT.JS</p><h1>Olá, Next.js!</h1><p>Comece a construir a sua aplicação com o App Router.</p><a href=\"https://nextjs.org/docs\">Consultar documentação</a></main>;\n}\n"],
       ["app/globals.css", "body { margin: 0; min-height: 100vh; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\n.card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; }\nh1 { font-size: clamp(2rem, 7vw, 4rem); }\n.eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }\na { color: #4f46e5; }\n"],
@@ -3203,7 +3212,7 @@ const PROJECT_WIZARD_TEMPLATES = {
     name: "React Native + Expo", framework: "React Native + Expo", summary: "Aplicação móvel com componentes nativos para Android e iOS.",
     runtimeReady: false, runtimeTarget: "expo-native", language: "javascript", entryFile: "App.js", version: "Expo SDK 58 · React Native 0.88",
     files: () => [
-      ["package.json", JSON.stringify({name:"minha-app-movel",version:"1.0.0",private:true,main:"node_modules/expo/AppEntry.js",scripts:{start:"expo start",android:"expo start --android",ios:"expo start --ios",web:"expo start --web"},dependencies:{expo:"58.0.0",react:"19.3.0","react-native":"0.88.0"}},null,2)],
+      ["package.json", JSON.stringify({name:"minha-app-movel",version:"1.0.0",private:true,main:"node_modules/expo/AppEntry.js",scripts:{start:"expo start",android:"expo start --android",ios:"expo start --ios",web:"expo start --web",build:"expo export --platform web"},dependencies:{expo:"58.0.0",react:"19.3.0","react-native":"0.88.0","react-dom":"19.3.0","react-native-web":"0.21.0","@expo/metro-runtime":"58.0.19"}},null,2)],
       ["app.json", JSON.stringify({expo:{name:"Minha aplicação",slug:"minha-app-movel",version:"1.0.0",orientation:"default",userInterfaceStyle:"automatic",newArchEnabled:true,android:{edgeToEdgeEnabled:true},ios:{supportsTablet:true}}},null,2)],
       ["App.js", "import { useState } from 'react';\nimport { SafeAreaView, StatusBar, StyleSheet, Text, Pressable, View } from 'react-native';\nexport default function App() {\n  const [count, setCount] = useState(0);\n  return <SafeAreaView style={styles.safe}><StatusBar barStyle=\"dark-content\" /><View style={styles.card}><Text style={styles.eyebrow}>LUZACODE · EXPO</Text><Text style={styles.title}>Olá, aplicação móvel!</Text><Text style={styles.body}>Este é o ponto de partida para Android e iOS.</Text><Pressable style={styles.button} onPress={() => setCount(value => value + 1)}><Text style={styles.buttonText}>Cliques: {count}</Text></Pressable></View></SafeAreaView>;\n}\nconst styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#f5f7fb', justifyContent: 'center', padding: 20 }, card: { padding: 24, borderRadius: 20, backgroundColor: '#fff' }, eyebrow: { color: '#4f46e5', fontWeight: '800', letterSpacing: 2 }, title: { marginTop: 14, fontSize: 28, fontWeight: '800', color: '#172033' }, body: { marginVertical: 14, color: '#566176', lineHeight: 22 }, button: { padding: 13, borderRadius: 10, backgroundColor: '#4f46e5', alignItems: 'center' }, buttonText: { color: '#fff', fontWeight: '700' } });\n"],
       ["README.md", "# Aplicação móvel Expo\n\nInstalação: npm install\nIniciar: npm start\nAndroid: npm run android\niOS: npm run ios\n\nUsa Expo SDK 58, React Native 0.88 e React 19.3. O ambiente de execução móvel será ligado ao LUZACODE na Fase 3.\n"]
@@ -4918,15 +4927,86 @@ function showMediaPreview(file){
   else content=`<h2>${escapeHtml(file.name)}</h2><p>O ficheiro foi importado e está guardado no projecto. Para o utilizar, referencie-o a partir de uma página HTML ou de uma folha CSS.</p>`;
   $("#preview").srcdoc=`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px system-ui,Arial;padding:24px;background:#fff;color:#1f2937}</style></head><body>${content}</body></html>`;
 }
+
+async function executeRuntimeProject(action="start"){
+  const framework=String(editorProject?.framework||"este projecto");
+  if(localOnlyMode||!currentUser){
+    $("#console").textContent="O runtime só funciona com uma conta LUZACODE autenticada. O modo local do Preview continua isolado e não inicia contentores.";
+    toast("Entre na sua conta LUZACODE para executar frameworks.");
+    return false;
+  }
+  if(!window.LuzaRuntimeClient?.isConfigured()){
+    $("#console").textContent="O serviço de runtime ainda não está ligado a esta instalação do LUZACODE. Os ficheiros continuam guardados e o modo HTML/CSS/JavaScript mantém-se disponível.";
+    toast("O serviço de execução ainda não está configurado.");
+    return false;
+  }
+  if(!currentProjectId){
+    const saved=await saveProject();
+    if(!saved||!currentProjectId){
+      toast("Guarde primeiro o projecto antes de iniciar o runtime.");
+      return false;
+    }
+  }
+  const projectId=String(currentProjectId);
+  const button=action==="build"?$("#buildBtn"):action==="stop"?$("#stopRuntimeBtn"):$("#runBtn");
+  if(button){button.disabled=true;button.dataset.previousText=button.textContent;button.textContent=action==="start"?"A iniciar…":action==="build"?"A compilar…":"A parar…";}
+  $("#console").textContent=action==="start"?"A preparar o contentor isolado e a instalar dependências…":action==="build"?"A compilar o projecto…":"A terminar o ambiente de execução…";
+  try{
+    const accessToken=await currentUser.getIdToken(true);
+    let result;
+    if(action==="build"){
+      result=await window.LuzaRuntimeClient.build(projectId,accessToken,editorRevision);
+      $("#console").textContent=(result.ok?"Build concluída.":"A build terminou com erros.")+
+        "\nCódigo de saída: "+result.exitCode+
+        "\n\n"+(result.stdout||"")+(result.stderr?"\n"+result.stderr:"");
+      toast(result.ok?"Build concluída.":"A build encontrou erros.");
+      return !!result.ok;
+    }
+    if(action==="stop"){
+      result=await window.LuzaRuntimeClient.stop(projectId,accessToken);
+      window.LuzaRuntimeLsp?.disconnect();
+      $("#preview").srcdoc='<!doctype html><html lang="pt"><meta charset="utf-8"><body style="font:15px system-ui;padding:24px;color:#334155;background:#f8fafc"><h2>Ambiente parado</h2><p>O contentor deste projecto foi encerrado.</p></body></html>';
+      $("#console").textContent="Ambiente de execução encerrado.";
+      toast("Runtime parado.");
+      return true;
+    }
+    result=await window.LuzaRuntimeClient.start(editorProject,projectId,accessToken);
+    $("#preview").src=result.previewUrl;
+    $("#console").textContent="Servidor de desenvolvimento iniciado para "+framework+".\nPré-visualização isolada activa.\n\n"+(result.logs||"")+
+      "\n\nO servidor de linguagem está a ligar…";
+    window.LuzaRuntimeLsp?.connect(result.lspUrl);
+    window.LuzaRuntimeLsp?.openCurrentFile();
+    toast("Projecto iniciado no ambiente isolado.");
+    return true;
+  }catch(error){
+    const message=String(error?.message||"Erro desconhecido");
+    $("#console").textContent="Não foi possível "+(action==="start"?"iniciar":action==="build"?"compilar":"parar")+" "+framework+".\n"+message;
+    toast(message.slice(0,180));
+    return false;
+  }finally{
+    if(button){
+      button.disabled=false;
+      button.textContent=button.dataset.previousText|| (action==="build"?"Build":action==="stop"?"Parar":"Executar");
+      delete button.dataset.previousText;
+    }
+  }
+}
+$("#buildBtn")?.addEventListener("click",()=>void executeRuntimeProject("build"));
+$("#stopRuntimeBtn")?.addEventListener("click",()=>void executeRuntimeProject("stop"));
+
 function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,routeState=null){
   activePreviewStorageKey=null;
   activePreviewSessionStorageKey=null;
   ensureEditorProject();
   syncTextareaToActiveFile();
+  if(editorProject?.runtimeTarget==="node-build"||editorProject?.runtimeTarget==="expo-native"){
+    void executeRuntimeProject("start");
+    return;
+  }
   if(editorProject?.runtimeReady===false){
     const framework=String(editorProject.framework||"este modelo");
-    $("#console").textContent="Este projecto usa "+framework+". A estrutura e os ficheiros estão guardados, mas a instalação de dependências, o servidor de desenvolvimento e a compilação serão activados na Fase 3. Para já, pode continuar a editar e guardar o código.";
-    $("#preview").srcdoc='<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:15px system-ui;padding:24px;color:#334155;background:#f8fafc"><h2>Modelo preparado</h2><p>Este projecto está pronto para edição. O ambiente de execução do framework será ligado na Fase 3 do LUZACODE.</p></body></html>';
+    $("#console").textContent="Este projecto usa "+framework+". O runtime ainda não está configurado para este modelo.";
+    $("#preview").srcdoc='<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:15px system-ui;padding:24px;color:#334155;background:#f8fafc"><h2>Runtime não configurado</h2><p>Configure o serviço de execução para iniciar este modelo.</p></body></html>';
     return;
   }
   if(routeState) previewPageRouteState=normalizePreviewRouteState(routeState);

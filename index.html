@@ -273,6 +273,8 @@ console.log(saudar());</pre>
       <input id="projectName" class="project-name" placeholder="Nome do projeto" value="Meu projeto">
       <select id="language"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
       <button class="secondary" id="saveBtn">Guardar</button>
+      <button class="secondary" id="buildBtn" type="button" hidden>Build</button>
+      <button class="secondary" id="stopRuntimeBtn" type="button" hidden>Parar</button>
       <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-git-commit"></use></svg> Commit</button>
       <button class="primary" id="runBtn"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-play"></use></svg> Executar</button>
     </div>
@@ -836,6 +838,9 @@ console.log(saudar());</pre>
   </section>
 </div>
 <script src="profile.js"></script>
+<script src="runtime-config.js"></script>
+<script src="runtime-client.js"></script>
+<script src="runtime-lsp-client.js"></script>
 <script src="app.js"></script>
 <script src="fase8.js"></script>
 <script type="module" src="editor-codemirror.mjs"></script>

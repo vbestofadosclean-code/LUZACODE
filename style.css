@@ -2155,3 +2155,10 @@ body.project-wizard-open{overflow:hidden}
 }
 body.dark .pw-runtime-state.is-ready{color:#7ee2a4}
 body.dark .pw-runtime-state.is-pending{color:#f3c46f}
+
+/* Runtime controls remain compact and adapt on narrow editor headers. */
+.editor-actions button[hidden]{display:none!important}
+.editor-actions #buildBtn,.editor-actions #stopRuntimeBtn{white-space:nowrap}
+@media(max-width:720px){
+  .editor-actions #buildBtn,.editor-actions #stopRuntimeBtn{padding:8px 10px;font-size:12px}
+}

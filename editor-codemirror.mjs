@@ -278,6 +278,7 @@ if(textarea&&codePanel&&editorWrap){
             nativeValue.set.call(textarea,update.state.doc.toString());
             textarea.dispatchEvent(new Event("input",{bubbles:true}));
             lspDiagnostics=[];
+            window.LuzaRuntimeLsp?.documentChanged(update.state.doc.toString());
           }
           queueMicrotask(()=>{if(view)updateLint(view);});
         }
