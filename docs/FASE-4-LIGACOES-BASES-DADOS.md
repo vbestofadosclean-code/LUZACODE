@@ -1,139 +1,74 @@
 # LUZACODE — Fase 4: ligações de bases de dados
 
-**Data:** 27 de dezembro de 2026  
-**Branch:** `fase-4/bases-dados`  
-**Base:** `fase-3/estrutura-projecto`  
-**Objectivo:** permitir que cada projecto registe, teste e desligue uma ligação própria a Supabase, Firebase, Neon ou MongoDB, sem expor credenciais no navegador.
+**Branch:** `atualizacao/ambiente-seguro`  
+**Objectivo:** permitir que cada projecto ligue, teste, consulte o estado e desligue uma base de dados externa, sem expor credenciais no navegador.
 
-## 1. Arquitectura
+## Serviços suportados
 
-A Fase 4 mantém o Firebase actual do LUZACODE para autenticação e dados dos projectos. As bases externas escolhidas pelos utilizadores são ligações independentes; não ocorre qualquer migração dos dados internos do LUZACODE.
+- **Supabase:** URL do projecto e chave publishable/anon. Chaves `sb_secret_` e `service_role` são recusadas.
+- **Firebase:** configuração Web (Project ID, API Key e campos opcionais). Não aceita service-account JSON nem chaves privadas.
+- **Neon:** connection string PostgreSQL, TLS e autenticação SCRAM-SHA-256.
+- **MongoDB Atlas:** connection string, validação de destino, TLS, autenticação SCRAM e comandos limitados de verificação.
 
-A aplicação continua estática em HTML/CSS/JavaScript. A API segura é implementada num Cloudflare Worker independente, chamado `luzacode-database-api`, para separar as operações com sockets e as credenciais da camada estática da aplicação. O código-fonte principal do Worker fica em `workers/database-api.js`. O cliente comunica com o Worker através de HTTPS; não existe uma rota Pages Function a duplicar a API.
+A interface encontra-se na área **Base de dados** de cada projecto. A janela permite introduzir a ligação, testar e guardar, voltar a testar e desligar.
 
-Endpoint da pré-visualização:
+## Autenticação e propriedade
+
+A autenticação principal do LUZACODE é Supabase Auth. O Worker:
+1. recebe o access token Supabase no cabeçalho `Authorization: Bearer`;
+2. valida a sessão através de `/auth/v1/user`, usando a chave publishable do projecto LUZACODE;
+3. consulta `public.projects` pelo `id` e `owner_id` com o próprio token do utilizador;
+4. depende da política RLS `projects_select_own` para confirmar que o projecto pertence à conta autenticada;
+5. só então lê ou altera os registos D1 dessa conta e projecto.
+
+Não usa Firebase como autenticação do LUZACODE, nem usa a chave `service_role` para validar a propriedade. O Firebase continua disponível como fornecedor externo de base de dados.
+
+## Protecção de credenciais
+
+As credenciais externas são transmitidas por HTTPS ao Worker e cifradas em repouso com AES-256-GCM. A chave `DATABASE_ENCRYPTION_KEY` existe como segredo Cloudflare e não é colocada no repositório. Cada cifra utiliza IV aleatório e dados associados com UID, ID do projecto e fornecedor.
+
+O Worker devolve apenas fornecedor, host de referência, estado, nível de verificação e datas. Não devolve connection strings, API keys ou outros segredos. O cliente não escreve credenciais em localStorage; ao fechar a janela, também remove os campos do DOM.
+
+A política CORS permite apenas o domínio raiz e subdomínios HTTPS do projecto Cloudflare Pages de Preview do LUZACODE, não uma origem global.
+
+## Worker e D1 do ambiente de Preview
+
+O cliente desta branch utiliza:
 
 ```text
-https://luzacode-database-api.vbestofadosclean.workers.dev/api/database
+https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/database
 ```
 
-O Worker tem uma base D1 exclusiva chamada `luzacode-connections-preview`, ligada ao Worker através do binding `CONNECTIONS`. A chave de cifragem `DATABASE_ENCRYPTION_KEY` está configurada como segredo no Worker, não é exposta ao cliente nem está guardada no repositório.
+O Worker `luzacode-database-api-fase5-preview` usa:
+- binding D1 `CONNECTIONS`;
+- D1 `luzacode-connections-fase5-preview`;
+- segredo `DATABASE_ENCRYPTION_KEY`;
+- variáveis `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`.
 
-**Produção:** a branch `main` não recebeu alterações. O ambiente de produção do Pages e o Worker de produção não receberam binding D1 nem segredo nesta fase.
+O mesmo Worker também contém os endpoints do módulo de Deploy da fase anterior; a correcção da Fase 4 preserva essa lógica. O Worker principal `luzacode-database-api` não deve ser substituído por esta implementação de Preview.
 
-## 2. Autenticação e propriedade do projecto
+A estrutura D1 reproduzível está em `workers/database-migrations/0001_project_connections.sql`. As tabelas já existem no D1 remoto do Preview; a migração foi acrescentada ao repositório para controlo de versões e não foi executada sobre a base remota.
 
-Cada pedido da API exige um Firebase ID token no cabeçalho Authorization.
+## API
 
-O Worker:
-1. valida a assinatura RS256 do token com as chaves públicas oficiais do Firebase;
-2. confirma emissor, audiência, UID e validade temporal;
-3. consulta o documento `users/{uid}/projects/{projectId}` através da API Firestore, usando o token da própria conta;
-4. só depois permite consultar ou alterar as ligações desse projecto.
+- `GET /api/database?projectId=...`: lista ligações do projecto, sem segredos.
+- `POST action=connect`: testa e guarda a configuração cifrada se a validação for aceite.
+- `POST action=retest`: volta a testar a configuração já guardada e actualiza o estado.
+- `POST action=disconnect`: remove a configuração cifrada do projecto.
 
-Se o documento do projecto não existir no Firestore ou as regras não permitirem a leitura, a API recusa a operação. Projectos apenas locais, ainda não sincronizados, não podem guardar ligações remotas nesta fase.
+As queries D1 são parametrizadas. Os destinos externos e os dados recebidos são validados por fornecedor; esta API não disponibiliza um executor SQL arbitrário nem leitura/escrita genérica de tabelas externas.
 
-## 3. Protecção das credenciais
+## Estado de verificação
 
-As credenciais nunca são guardadas em localStorage, no HTML, no JavaScript público ou no repositório.
+- O esquema D1 e os respectivos índices foram consultados sem escrita.
+- O Worker de Preview tem o binding D1, as variáveis Supabase e o secret binding configurados.
+- O código da branch declara as funções auxiliares de CORS/JSON/Base64/JWT usadas pela API.
+- O cliente usa a sessão Supabase e limpa credenciais do formulário ao fechar.
+- O teste automático verifica o contrato de segurança, os fornecedores suportados, a estrutura D1 e o layout compacto da personalização.
+- As opções de personalização passam a usar linhas verticais compactas, controlos circulares e uma coluna no telemóvel.
 
-Antes de guardar, a API testa a configuração. Quando o teste é aceite, cifra o documento de credenciais com AES-256-GCM, usando:
-- uma chave de 256 bits guardada como segredo Cloudflare;
-- um IV aleatório novo para cada gravação;
-- dados associados (UID, ID do projecto e fornecedor) para impedir que um registo cifrado seja reutilizado noutro projecto/conta.
+**Limite:** não foram introduzidas credenciais reais de Supabase, Firebase, Neon ou MongoDB de um utilizador. Por isso, o teste de conectividade externa de cada fornecedor permanece por executar. O Preview da aplicação mantém o isolamento de Auth Supabase configurado na Fase 1; pode testar a interface e o comportamento visual, mas não criar uma sessão real nesse Preview.
 
-A D1 guarda apenas o texto cifrado, IV, fornecedor, estado, host de referência e datas. A API nunca devolve o conteúdo secreto ao cliente. Desligar remove a configuração cifrada desse projecto.
+## Produção
 
-## 4. Fornecedores suportados
-
-### Supabase
-
-- Recebe URL do projecto e chave publishable ou a antiga chave anon.
-- Recusa chaves `sb_secret_` e tokens legados cuja role seja `service_role`.
-- Limita o endereço a HTTPS em domínios `.supabase.co`.
-- Consulta a raiz REST com a chave pública e confirma que o endpoint responde.
-
-Este teste confirma a API e a chave pública; o acesso às tabelas continua dependente das grants e das políticas Row Level Security configuradas no próprio Supabase. O Worker não usa uma chave administrativa.
-
-### Firebase
-
-- Recebe a configuração Web: Project ID e API Key, com os restantes campos opcionais.
-- Recusa a configuração do próprio Firebase interno do LUZACODE para evitar misturar os dados dos utilizadores.
-- Faz uma validação não destrutiva da configuração através do serviço Identity Toolkit.
-- Não pede nem aceita service-account JSON, chave privada ou credenciais de administrador.
-
-O estado é apresentado como **Configuração aceite**. O teste não confirma que o Project ID e a chave Web pertencem ao mesmo projecto nem que as regras Firestore permitem operações. A aplicação produzida deve autenticar os seus utilizadores no Firebase de destino e respeitar as respectivas Security Rules.
-
-### Neon
-
-- Recebe uma connection string PostgreSQL.
-- Limita a ligação a hosts `.neon.tech` e às portas 5432/6432.
-- Exige TLS e confirma a autenticação SCRAM-SHA-256 no servidor.
-- Não lê nem altera tabelas; a verificação termina após a autenticação PostgreSQL.
-
-O utilizador deve criar uma role de base de dados com permissões mínimas para a aplicação.
-
-### MongoDB Atlas
-
-- Recebe uma connection string `mongodb+srv://` ou `mongodb://`.
-- Limita os destinos a domínios `.mongodb.net`, porta 27017 e destinos SRV dentro do mesmo domínio.
-- Resolve registos SRV através de DNS-over-HTTPS, exige TLS e verifica SCRAM-SHA-256.
-- Executa apenas o comando `hello` e `ping`; não lê nem altera documentos.
-
-As regras de Network Access do Atlas têm de permitir a origem de saída utilizada pelo Cloudflare. Um bloqueio de rede é apresentado como falha de ligação, não como sucesso.
-
-## 5. API interna
-
-Endpoint: `https://luzacode-database-api.vbestofadosclean.workers.dev/api/database` no ambiente de pré-visualização.
-
-- `GET ?projectId=...` — lista os fornecedores ligados e respectivos estados, sem credenciais.
-- `POST action=connect` — testa e, apenas se aceite, cifra e guarda a configuração.
-- `POST action=retest` — volta a testar uma ligação guardada e actualiza o estado.
-- `POST action=disconnect` — remove a configuração cifrada do projecto.
-
-Todos os pedidos, excepto preflight CORS, exigem token Firebase válido e verificação de propriedade do documento de projecto.
-
-A API limita o tamanho dos pedidos, usa consultas D1 parametrizadas, restringe destinos externos por fornecedor e não executa SQL ou comandos arbitrários fornecidos pelo utilizador.
-
-## 6. Interface
-
-Na área **Base de dados** de cada projecto:
-- o botão Conectar abre o formulário do fornecedor;
-- o botão Testar e conectar só guarda depois da validação;
-- a lista mostra o estado da ligação, o host e a data do último teste;
-- Testar repete a validação sem mostrar as credenciais;
-- Desligar remove os dados cifrados daquele projecto;
-- o tema claro/escuro e o layout mobile mantêm-se.
-
-O formulário não guarda os campos de credenciais no armazenamento local.
-
-## 7. Limites desta fase
-
-Esta fase implementa gestão e validação de ligações, não um explorador de tabelas/colecções nem um editor SQL/NoSQL. Também não faz leitura ou escrita de dados arbitrários das bases externas.
-
-O Firebase recebe uma validação limitada da chave Web e da resposta do Identity Toolkit; não confirma a correspondência exacta entre Project ID e chave, nem o acesso real ao Firestore. Isso depende da autenticação e das regras no projecto de destino. O teste Supabase confirma a chave pública e a API REST, não substitui o teste de RLS para tabelas específicas.
-
-As credenciais reais dos utilizadores ainda não foram introduzidas nem testadas nesta implementação. O teste operacional de cada fornecedor deve ser feito com uma conta de teste, uma role de baixo privilégio e regras de segurança adequadas.
-
-## 8. Verificações feitas
-
-- [x] Base D1 criada para o ambiente preview.
-- [x] Tabela e índices D1 criados.
-- [x] Worker `luzacode-database-api` publicado no ambiente preview.
-- [x] Binding D1 `CONNECTIONS` adicionado ao Worker preview.
-- [x] Segredo de cifragem configurado no Worker como secret binding.
-- [x] API valida token Firebase e propriedade do projecto.
-- [x] Credenciais guardadas com AES-256-GCM.
-- [x] Quatro cartões ligados à interface de formulários e estados.
-- [x] JavaScript principal: verificação de sintaxe aprovada.
-- [x] Worker: verificação de sintaxe aprovada.
-- [x] HTML: sem IDs duplicados; formulários e fornecedores presentes.
-- [x] CSS: chavetas balanceadas.
-- [ ] Confirmar execução do Worker através de um teste HTTP externo autenticado e não autenticado.
-- [ ] Testar com uma conta Firebase real do LUZACODE.
-- [ ] Confirmar regras Firestore com essa conta.
-- [ ] Fazer teste de ligação com credenciais temporárias de Supabase, Firebase, Neon e MongoDB.
-- [ ] Testar isolamento entre duas contas e dois projectos.
-- [ ] Testar a interface no Android, vertical e horizontal.
-
-**Critério de aprovação:** uma conta só pode gerir ligações dos seus próprios projectos; credenciais nunca são devolvidas ao navegador; cada fornecedor apresenta o nível real de verificação; desligar remove a configuração; e a produção permanece inalterada até aprovação explícita.
+Esta implementação é preparada no ramo de desenvolvimento e no Worker de Preview dedicado. Não aplicar as migrações Supabase das Fases 2/3 nesta etapa; não substituir o Worker principal nem publicar a branch em `main` sem autorização.
