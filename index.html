@@ -217,6 +217,9 @@
           <span class="profile-trigger-avatar" id="profileAvatarMenu">L</span>
           <span><strong id="profileMenuName">A sua conta</strong><small id="profileMenuEmail">Sem sessão iniciada</small></span>
         </div>
+        <button class="profile-menu-item" type="button" data-go="profile">
+          <span class="profile-menu-icon">◎</span><span>Ver perfil profissional</span>
+        </button>
         <button class="profile-menu-item" type="button" data-go="settings">
           <span class="profile-menu-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-settings"></use></svg></span><span>Perfil e definições</span>
         </button>
@@ -585,6 +588,128 @@ console.log(saudar());</pre>
   <input id="globalAiFileInput" type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden>
 </section>
 
+<section id="profile" class="page">
+  <div class="professional-profile-shell">
+    <div class="professional-profile-header">
+      <div class="professional-profile-cover">
+        <img id="professionalProfileCoverImage" alt="Imagem de capa do perfil" hidden>
+        <div class="professional-profile-cover-shade"></div>
+        <label class="profile-cover-change" for="profileCoverInput" id="profileCoverChangeLabel">
+          <svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-image"></use></svg><span>Alterar capa</span>
+        </label>
+        <input id="profileCoverInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+      </div>
+      <div class="professional-profile-identity">
+        <div class="professional-profile-avatar-wrap">
+          <img id="professionalProfileAvatarImage" alt="Fotografia do perfil" hidden>
+          <span id="professionalProfileAvatarInitials">L</span>
+          <label class="profile-avatar-change" for="profileAvatarInput" id="profileAvatarChangeLabel" title="Alterar fotografia">⌕</label>
+          <input id="profileAvatarInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+        </div>
+        <div class="professional-profile-name">
+          <span class="eyebrow">PERFIL PROFISSIONAL</span>
+          <h1 id="professionalProfileDisplayName">O teu perfil</h1>
+          <p id="professionalProfileUsername">@utilizador</p>
+          <span class="profile-visibility-badge" id="professionalProfileVisibilityBadge">Perfil privado</span>
+        </div>
+        <div class="professional-profile-actions">
+          <button class="secondary" type="button" id="profileEditBtn">Editar perfil</button>
+          <button class="secondary" type="button" id="profileShareBtn">Copiar link</button>
+          <button class="secondary" type="button" id="profileReturnOwnBtn" hidden>O meu perfil</button>
+          <button class="secondary" type="button" data-go="settings">Definições</button>
+        </div>
+      </div>
+    </div>
+    <p class="professional-profile-status" id="professionalProfileStatus" role="status" aria-live="polite"></p>
+    <section class="professional-profile-stats" aria-label="Estatísticas do perfil">
+      <article><span>Projectos</span><strong id="profileStatProjects">0</strong></article>
+      <article><span>Favoritos</span><strong id="profileStatFavorites">0</strong></article>
+      <article><span>Ficheiros</span><strong id="profileStatFiles">0</strong></article>
+      <article><span>Tecnologias</span><strong id="profileStatTechnologies">0</strong></article>
+    </section>
+    <div class="professional-profile-grid">
+      <div class="professional-profile-main">
+        <section class="profile-content-card">
+          <div class="profile-card-heading"><div><span class="eyebrow">SOBRE</span><h2>Biografia</h2></div></div>
+          <p id="professionalProfileBio" class="profile-bio-text">Adiciona uma breve apresentação ao teu perfil.</p>
+          <div class="profile-fact-row"><span>Nível de programação</span><strong id="professionalProfileLevel">Não definido</strong></div>
+        </section>
+        <section class="profile-content-card">
+          <div class="profile-card-heading"><div><span class="eyebrow">COMPETÊNCIAS</span><h2>Tecnologias</h2></div></div>
+          <div id="professionalProfileTechnologies" class="profile-chip-list"><span class="profile-empty-inline">Ainda não foram adicionadas tecnologias.</span></div>
+        </section>
+        <section class="profile-content-card">
+          <div class="profile-card-heading"><div><span class="eyebrow">ÁREAS DE FOCO</span><h2>Especialidades</h2></div></div>
+          <div id="professionalProfileSpecialties" class="profile-chip-list"><span class="profile-empty-inline">Adiciona as tuas especialidades.</span></div>
+        </section>
+        <section class="profile-content-card">
+          <div class="profile-card-heading"><div><span class="eyebrow">PRÓXIMOS PASSOS</span><h2>Objectivos</h2></div></div>
+          <div id="professionalProfileGoals" class="profile-goal-list"><span class="profile-empty-inline">Ainda não foram definidos objectivos.</span></div>
+        </section>
+        <section class="profile-content-card">
+          <div class="profile-card-heading"><div><span class="eyebrow">PRESENÇA ONLINE</span><h2>Links externos</h2></div></div>
+          <div id="professionalProfileLinks" class="profile-external-links"><span class="profile-empty-inline">Ainda não foram adicionados links.</span></div>
+        </section>
+        <section class="profile-content-card">
+          <div class="profile-card-heading">
+            <div><span class="eyebrow">PORTFÓLIO</span><h2>Os meus projectos</h2><p id="profileProjectsDescription">Escolhe os projectos que queres destacar no teu perfil.</p></div>
+            <button class="secondary profile-small-action" type="button" data-go="projects">Ver todos</button>
+          </div>
+          <div id="professionalProfileProjects" class="professional-profile-projects"><div class="profile-empty-inline">Os teus projectos aparecerão aqui.</div></div>
+        </section>
+      </div>
+      <aside class="professional-profile-sidebar">
+        <section class="profile-content-card profile-privacy-card" id="profilePrivacyPanel">
+          <div class="profile-card-heading"><div><span class="eyebrow">CONTROLO DE VISIBILIDADE</span><h2>Privacidade</h2></div></div>
+          <p class="profile-privacy-intro">Decide o que outras pessoas com conta LUZACODE podem consultar. O email nunca é publicado.</p>
+          <label class="profile-privacy-global">
+            <span><strong>Perfil público</strong><small>Permite encontrar e consultar o teu perfil através do link.</small></span>
+            <input id="profilePrivacyProfile" type="checkbox" data-profile-privacy="profile" role="switch">
+          </label>
+          <div class="profile-privacy-fields">
+            <label><span>Nome de apresentação</span><input type="checkbox" data-profile-privacy="display_name" role="switch"></label>
+            <label><span>Fotografia</span><input type="checkbox" data-profile-privacy="avatar" role="switch"></label>
+            <label><span>Imagem de capa</span><input type="checkbox" data-profile-privacy="cover" role="switch"></label>
+            <label><span>Biografia</span><input type="checkbox" data-profile-privacy="bio" role="switch"></label>
+            <label><span>Nível de programação</span><input type="checkbox" data-profile-privacy="programming_level" role="switch"></label>
+            <label><span>Tecnologias</span><input type="checkbox" data-profile-privacy="technologies" role="switch"></label>
+            <label><span>Especialidades</span><input type="checkbox" data-profile-privacy="specialties" role="switch"></label>
+            <label><span>Objectivos</span><input type="checkbox" data-profile-privacy="goals" role="switch"></label>
+            <label><span>Links externos</span><input type="checkbox" data-profile-privacy="links" role="switch"></label>
+            <label><span>Projectos destacados</span><input type="checkbox" data-profile-privacy="projects" role="switch"></label>
+          </div>
+          <p class="profile-privacy-footnote">Os ficheiros e o código dos projectos nunca são mostrados no perfil público.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+</section>
+<div id="profileEditModal" class="provider-modal profile-edit-modal" hidden>
+  <button class="provider-modal-backdrop" type="button" data-close-profile-modal aria-label="Fechar edição do perfil"></button>
+  <section class="provider-modal-card profile-edit-card" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
+    <div class="provider-modal-heading">
+      <div><span class="eyebrow">PERFIL PROFISSIONAL</span><h2 id="profileEditTitle">Editar perfil</h2><p>Actualiza as informações que queres apresentar.</p></div>
+      <button class="provider-modal-close" type="button" data-close-profile-modal aria-label="Fechar">×</button>
+    </div>
+    <form id="profileEditForm" novalidate>
+      <div class="provider-form-field"><label for="profileEditDisplayName">Nome de apresentação</label><input id="profileEditDisplayName" maxlength="80" placeholder="O teu nome público" required></div>
+      <div class="provider-form-field"><label for="profileEditUsername">Nome de utilizador</label><input id="profileEditUsername" maxlength="24" minlength="3" autocapitalize="none" placeholder="ex.: programador_dev" required><small>3 a 24 caracteres: letras, números, ponto, hífen ou underscore.</small></div>
+      <div class="provider-form-field"><label for="profileEditBio">Biografia</label><textarea id="profileEditBio" maxlength="500" rows="4" placeholder="Conta um pouco sobre o que gostas de desenvolver..."></textarea><small>Máximo de 500 caracteres.</small></div>
+      <div class="provider-form-field"><label for="profileEditLevel">Nível de programação</label><select id="profileEditLevel"><option value="">Não definido</option><option value="beginner">Iniciante</option><option value="intermediate">Intermédio</option><option value="advanced">Avançado</option><option value="professional">Profissional</option></select></div>
+      <div class="provider-form-field"><label for="profileEditTechnologies">Tecnologias que conheces</label><input id="profileEditTechnologies" maxlength="1200" placeholder="HTML, CSS, JavaScript, Python"><small>Separa cada tecnologia por vírgulas.</small></div>
+      <div class="provider-form-field"><label for="profileEditSpecialties">Especialidades</label><input id="profileEditSpecialties" maxlength="1200" placeholder="Frontend, Backend, Desenvolvimento web"><small>Separa cada especialidade por vírgulas.</small></div>
+      <div class="provider-form-field"><label for="profileEditGoals">Objectivos</label><input id="profileEditGoals" maxlength="1200" placeholder="Criar aplicações, aprender Python"><small>Separa cada objectivo por vírgulas.</small></div>
+      <div class="profile-edit-links-heading"><span class="eyebrow">LINKS EXTERNOS</span><strong>Os teus espaços online</strong></div>
+      <div class="provider-form-field"><label for="profileEditWebsite">Website</label><input id="profileEditWebsite" type="url" maxlength="300" placeholder="https://exemplo.com"></div>
+      <div class="provider-form-field"><label for="profileEditGithub">GitHub</label><input id="profileEditGithub" type="url" maxlength="300" placeholder="https://github.com/teu-utilizador"></div>
+      <div class="provider-form-field"><label for="profileEditLinkedin">LinkedIn</label><input id="profileEditLinkedin" type="url" maxlength="300" placeholder="https://www.linkedin.com/in/..."></div>
+      <div class="provider-form-field"><label for="profileEditPortfolio">Portefólio</label><input id="profileEditPortfolio" type="url" maxlength="300" placeholder="https://meu-portfolio.com"></div>
+      <p id="profileEditFeedback" class="provider-modal-feedback" role="status" aria-live="polite"></p>
+      <div class="provider-modal-actions"><button class="secondary" type="button" data-close-profile-modal>Cancelar</button><button class="primary" type="submit" id="profileEditSaveBtn">Guardar perfil</button></div>
+    </form>
+  </section>
+</div>
+
 <section id="settings" class="page">
   <div class="page-head">
     <div><span class="eyebrow">CONTA E PREFERÊNCIAS</span><h1>Perfil e definições</h1><p>Consulte a sua conta e personalize a experiência do LUZACODE.</p></div>
@@ -691,6 +816,7 @@ console.log(saudar());</pre>
 </div>
 </main>
 </div>
+<script src="profile.js"></script>
 <script src="app.js"></script>
 <script src="fase8.js"></script>
 
