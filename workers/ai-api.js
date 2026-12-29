@@ -52,14 +52,15 @@ function normalizeStoredAIPermissions(value,scope){
   const source=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
   const has=(...keys)=>keys.some(key=>source[key]===true);
   const allProjects=scope==="global"&&has("projects.read_all","allProjects");
+  const otherProjectsReadFiles=scope==="project"&&has("projects.read_other_files","otherProjectsReadFiles");
   return {
     allProjects:allProjects,
     projectList:scope==="global"&&(allProjects||has("projects.read_list","projectList")),
-    otherProjectsRead:scope==="project"&&has("projects.read_other_metadata","otherProjectsRead"),
-    otherProjectsReadFiles:scope==="project"&&has("projects.read_other_files","otherProjectsReadFiles"),
+    otherProjectsRead:scope==="project"&&(otherProjectsReadFiles||has("projects.read_other_metadata","otherProjectsRead")),
+    otherProjectsReadFiles:otherProjectsReadFiles,
     readFiles:has("files.read","readFiles"),
     attachments:has("attachments.read","attachments"),
-    editFiles:has("files.update","editFiles"),
+    editFiles:scope==="project"?has("files.update","editFiles"):(allProjects&&has("files.update","editFiles")),
     runCode:has("code.tests.run","runCode"),
     database:has("database.read_connections","database.read_data","database.read_schema","database.modify_schema","database.connect","database.replace","database"),
     deploy:has("deploy.preview","deploy"),
