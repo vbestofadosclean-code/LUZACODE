@@ -1,0 +1,113 @@
+name: Fase 2 — segurança e permissões
+
+on:
+  push:
+    branches:
+      - atualizacao/ambiente-seguro
+    paths:
+      - "workers/ai-api.js"
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/phase2-security.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "workers/ai-api.js"
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/phase2-security.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-phase2:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: luzacode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d luzacode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: luzacode_test
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validar sintaxe do Worker
+        run: node --check workers/ai-api.js
+
+      - name: Preparar esquema Supabase mínimo de teste
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin bypassrls;
+
+          create schema auth;
+          create table auth.users (
+            id uuid primary key
+          );
+          grant usage on schema auth to anon, authenticated;
+          create or replace function auth.uid()
+          returns uuid
+          language sql
+          stable
+          as $$
+            select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+          $$;
+
+          create table public.profiles (
+            id uuid primary key references auth.users(id) on delete cascade,
+            display_name text not null default '',
+            username text,
+            bio text not null default '',
+            avatar_path text,
+            preferences jsonb not null default '{}'::jsonb,
+            created_at timestamptz not null default now(),
+            updated_at timestamptz not null default now()
+          );
+
+          create table public.projects (
+            id text not null,
+            owner_id uuid not null references auth.users(id) on delete cascade,
+            unique (id, owner_id)
+          );
+
+          create or replace function public.set_luzacode_updated_at()
+          returns trigger
+          language plpgsql
+          as $$
+          begin
+            new.updated_at = now();
+            return new;
+          end;
+          $$;
+          SQL
+
+      - name: Aplicar migração da Fase 2 no PostgreSQL temporário
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229153000_phase2_security_foundation.sql
+
+      - name: Verificar RLS, privilégios e isolamento por utilizador
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/phase2_security_foundation.sql
