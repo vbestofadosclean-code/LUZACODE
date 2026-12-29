@@ -13,36 +13,173 @@
 </head>
 <body class="auth-required">
 <div id="authGate" class="auth-screen" role="main" aria-labelledby="authGateTitle">
-  <div class="auth-card">
-    <div class="auth-brand"><div class="logo">&lt;/&gt;</div><div><strong>LUZACODE</strong><small>Aprender • Criar • Testar</small></div></div>
-    <span class="eyebrow">A SUA ÁREA DE PROGRAMAÇÃO</span>
-    <h1 id="authGateTitle">Entre na sua conta</h1>
-    <p class="auth-intro">Inicie sessão ou crie uma conta para aceder aos seus projectos e ao seu progresso.</p>
-    <form id="authForm" novalidate>
-      <label for="authEmail">Email</label>
-      <input id="authEmail" name="email" type="email" autocomplete="username" placeholder="nome@exemplo.com" required>
-      <label for="authPassword">Palavra-passe</label>
-      <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Pelo menos 6 caracteres" required>
-      <div class="auth-actions"><button class="primary" id="loginAuth" type="submit">Entrar</button><button class="secondary" id="signupAuth" type="button">Criar conta</button></div>
-      <p class="auth-error" id="authError" role="alert" aria-live="polite"></p>
-      <p class="auth-status" id="authStatus" aria-live="polite">A verificar o serviço de contas…</p>
-    </form>
-    <button id="forgotPasswordBtn" class="auth-local-btn" type="button">Esqueci-me da palavra-passe</button>
-    <section id="passwordRecoveryPanel" class="auth-recovery-panel" hidden aria-labelledby="passwordRecoveryTitle">
-      <h2 id="passwordRecoveryTitle">Criar nova palavra-passe</h2>
-      <p class="auth-status">Escolha uma nova palavra-passe para a sua conta LUZACODE.</p>
-      <form id="passwordRecoveryForm" novalidate>
-        <label for="authNewPassword">Nova palavra-passe</label>
-        <input id="authNewPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres" required>
-        <label for="authConfirmPassword">Confirmar palavra-passe</label>
-        <input id="authConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Repita a nova palavra-passe" required>
-        <div class="auth-actions"><button class="primary" id="saveNewPasswordBtn" type="submit">Guardar nova palavra-passe</button></div>
-      </form>
-      <p id="passwordRecoveryStatus" class="auth-status" role="status" aria-live="polite"></p>
-      <button id="cancelPasswordRecoveryBtn" class="auth-local-btn" type="button">Voltar ao início de sessão</button>
-    </section>
-    <button id="localModeBtn" class="auth-local-btn" type="button" hidden>Continuar sem conta (modo local)</button>
-    <p class="auth-footnote">Os projectos e o progresso são separados por conta.</p>
+  <div class="auth-layout">
+    <aside class="auth-side-panel" aria-label="Sobre o LUZACODE">
+      <div class="auth-side-brand"><span class="logo">&lt;/&gt;</span><span><strong>LUZACODE</strong><small>Ambiente de desenvolvimento</small></span></div>
+      <div class="auth-side-copy">
+        <span class="eyebrow">APRENDER · CRIAR · EVOLUIR</span>
+        <h2>As tuas ideias merecem tornar-se <em>projectos reais.</em></h2>
+        <p>Um espaço para aprender programação, desenvolver projectos e acompanhar a tua evolução.</p>
+      </div>
+      <div class="auth-side-points">
+        <div><span class="auth-side-point-icon">01</span><span><strong>Aprende ao teu ritmo</strong><small>Consulta o manual e desenvolve novas competências.</small></span></div>
+        <div><span class="auth-side-point-icon">02</span><span><strong>Constrói os teus projectos</strong><small>Organiza ficheiros, código e repositórios num só lugar.</small></span></div>
+        <div><span class="auth-side-point-icon">03</span><span><strong>Conta com apoio inteligente</strong><small>Usa o LUZACODE AI para analisar e melhorar o teu trabalho.</small></span></div>
+      </div>
+      <p class="auth-side-footer">O teu espaço de desenvolvimento começa aqui.</p>
+    </aside>
+
+    <div class="auth-card">
+      <div class="auth-brand"><div class="logo">&lt;/&gt;</div><div><strong>LUZACODE</strong><small>Aprender • Criar • Testar</small></div></div>
+
+      <section id="authLoginView" aria-labelledby="authGateTitle">
+        <span class="eyebrow">BEM-VINDO DE VOLTA</span>
+        <h1 id="authGateTitle">Iniciar sessão</h1>
+        <p class="auth-intro">Entre na sua conta para continuar a trabalhar nos seus projectos.</p>
+        <form id="authForm" novalidate>
+          <label for="authEmail">Email</label>
+          <input id="authEmail" name="email" type="email" autocomplete="username" placeholder="nome@exemplo.com" required>
+          <label for="authPassword">Palavra-passe</label>
+          <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Introduza a sua palavra-passe" required>
+          <button class="primary auth-submit" id="loginAuth" type="submit">Entrar na minha conta</button>
+          <p class="auth-error" id="authError" role="alert" aria-live="polite"></p>
+          <p class="auth-status" id="authStatus" aria-live="polite">A verificar o serviço de contas…</p>
+        </form>
+        <button id="forgotPasswordBtn" class="auth-local-btn auth-forgot-link" type="button">Esqueci-me da palavra-passe</button>
+        <div class="auth-switch-line"><span>Ainda não tens uma conta?</span><button id="showSignupView" class="auth-text-link" type="button">Criar conta</button></div>
+      </section>
+
+      <section id="authSignupView" hidden aria-labelledby="authSignupTitle">
+        <button id="backToLogin" class="auth-back-link" type="button">← Voltar ao início de sessão</button>
+        <span class="eyebrow">JUNTA-TE AO LUZACODE</span>
+        <h1 id="authSignupTitle">Criar conta</h1>
+        <p class="auth-intro">Preencha os seus dados e personalize o seu espaço de desenvolvimento.</p>
+        <form id="signupForm" novalidate>
+          <div class="auth-form-grid">
+            <div class="auth-field">
+              <label for="signupDisplayName">Nome de apresentação</label>
+              <input id="signupDisplayName" name="displayName" type="text" autocomplete="name" maxlength="80" placeholder="Como te devemos chamar?" required>
+            </div>
+            <div class="auth-field">
+              <label for="signupUsername">Nome de utilizador</label>
+              <input id="signupUsername" name="username" type="text" autocomplete="username" minlength="3" maxlength="24" autocapitalize="none" placeholder="ex.: adilson_dev" required>
+              <small class="auth-field-hint">3 a 24 caracteres: letras, números, ponto, hífen ou underscore.</small>
+            </div>
+          </div>
+
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" name="email" type="email" autocomplete="email" placeholder="nome@exemplo.com" required>
+
+          <label for="signupPreferredLanguage">Idioma preferido</label>
+          <select id="signupPreferredLanguage" name="preferredLanguage" class="auth-select">
+            <option value="pt-AO" selected>Português (Angola)</option>
+            <option value="pt-PT">Português (Portugal)</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+          </select>
+
+          <div class="auth-form-grid">
+            <div class="auth-field">
+              <label for="signupPassword">Palavra-passe</label>
+              <input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo de 8 caracteres" required>
+            </div>
+            <div class="auth-field">
+              <label for="signupConfirmPassword">Confirmar palavra-passe</label>
+              <input id="signupConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Repete a palavra-passe" required>
+            </div>
+          </div>
+          <p class="auth-field-hint auth-password-hint">Utilize pelo menos 8 caracteres. Evite palavras-passe que já utiliza noutros serviços.</p>
+
+          <div class="auth-disclosures">
+            <details class="auth-disclosure" id="signupPersonalization">
+              <summary><span><strong>Personalização inicial</strong><small>Escolha única</small></span><span class="auth-disclosure-chevron" aria-hidden="true">⌄</span></summary>
+              <div class="auth-disclosure-content">
+                <fieldset class="auth-choice-field">
+                  <legend>Qual é o teu nível actual de programação?</legend>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="beginner"><span><strong>Iniciante</strong><small>Estou a começar ou ainda tenho pouca experiência.</small></span></label>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="intermediate"><span><strong>Intermédio</strong><small>Já consigo desenvolver projectos com alguma autonomia.</small></span></label>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="advanced"><span><strong>Avançado</strong><small>Tenho experiência e trabalho com várias tecnologias.</small></span></label>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="professional"><span><strong>Profissional</strong><small>Desenvolvo software de forma profissional.</small></span></label>
+                </fieldset>
+                <p class="auth-optional-note">Podes deixar esta escolha em branco e alterá-la mais tarde.</p>
+              </div>
+            </details>
+
+            <details class="auth-disclosure" id="signupDevelopments">
+              <summary><span><strong>O que pretendes desenvolver?</strong><small>Múltiplas escolhas</small></span><span class="auth-disclosure-chevron" aria-hidden="true">⌄</span></summary>
+              <div class="auth-disclosure-content">
+                <fieldset class="auth-choice-field">
+                  <legend>Escolhe os tipos de projectos que te interessam.</legend>
+                  <div class="auth-check-grid">
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="websites"><span>Sites e páginas web</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="web-apps"><span>Aplicações web</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="mobile-apps"><span>Aplicações móveis</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="desktop-apps"><span>Aplicações desktop</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="games"><span>Jogos</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="systems"><span>Sistemas e plataformas</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="apis-backend"><span>APIs e serviços backend</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="ai-tools"><span>Ferramentas com inteligência artificial</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="automation"><span>Automações e ferramentas</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="data-dashboards"><span>Dados e dashboards</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="auth-choice-field auth-sub-choice-field">
+                  <legend>Que tecnologias já conheces?</legend>
+                  <div class="auth-check-grid auth-check-grid-compact">
+                    <label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="HTML"><span>HTML</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="CSS"><span>CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="JavaScript"><span>JavaScript</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="TypeScript"><span>TypeScript</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Python"><span>Python</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="React"><span>React</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Next.js"><span>Next.js</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Vue.js"><span>Vue.js</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Vite"><span>Vite</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Tailwind CSS"><span>Tailwind CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Three.js"><span>Three.js</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Phaser"><span>Phaser</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="SQL"><span>SQL</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="auth-choice-field auth-sub-choice-field">
+                  <legend>Que tecnologias gostarias de aprender?</legend>
+                  <div class="auth-check-grid auth-check-grid-compact">
+                    <label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="HTML"><span>HTML</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="CSS"><span>CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="JavaScript"><span>JavaScript</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="TypeScript"><span>TypeScript</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Python"><span>Python</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="React"><span>React</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Next.js"><span>Next.js</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Vue.js"><span>Vue.js</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Vite"><span>Vite</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Tailwind CSS"><span>Tailwind CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Three.js"><span>Three.js</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Phaser"><span>Phaser</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="SQL"><span>SQL</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="auth-choice-field auth-sub-choice-field">
+                  <legend>Quais são os teus objectivos?</legend>
+                  <div class="auth-check-grid">
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="first-project"><span>Criar o meu primeiro projecto</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="programming-basics"><span>Aprender os fundamentos</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="build-portfolio"><span>Construir um portefólio</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="build-applications"><span>Desenvolver aplicações completas</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="build-games"><span>Criar jogos</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="backend-databases"><span>Aprender backend e bases de dados</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="career"><span>Preparar-me para trabalhar na área</span></label>
+                  </div>
+                </fieldset>
+                <p class="auth-optional-note">Todas estas escolhas são opcionais e podem ser alteradas no teu perfil.</p>
+              </div>
+            </details>
+          </div>
+
+          <button class="primary auth-submit" id="signupAuth" type="submit">Criar a minha conta</button>
+          <p class="auth-error" id="signupError" role="alert" aria-live="polite"></p>
+          <p class="auth-status" id="signupStatus" role="status" aria-live="polite"></p>
+        </form>
+        <div class="auth-switch-line"><span>Já tens uma conta?</span><button id="goToLogin" class="auth-text-link" type="button">Iniciar sessão</button></div>
+      </section>
+
+      <section id="passwordRecoveryPanel" class="auth-recovery-panel" hidden aria-labelledby="passwordRecoveryTitle">
+        <button id="cancelPasswordRecoveryBtn" class="auth-back-link" type="button">← Voltar ao início de sessão</button>
+        <h2 id="passwordRecoveryTitle">Criar nova palavra-passe</h2>
+        <p class="auth-status">Escolha uma nova palavra-passe para a sua conta LUZACODE.</p>
+        <form id="passwordRecoveryForm" novalidate>
+          <label for="authNewPassword">Nova palavra-passe</label>
+          <input id="authNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo de 8 caracteres" required>
+          <label for="authConfirmPassword">Confirmar palavra-passe</label>
+          <input id="authConfirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Repita a nova palavra-passe" required>
+          <div class="auth-actions"><button class="primary" id="saveNewPasswordBtn" type="submit">Guardar nova palavra-passe</button></div>
+        </form>
+        <p id="passwordRecoveryStatus" class="auth-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <button id="localModeBtn" class="auth-local-btn" type="button" hidden>Continuar sem conta (modo local)</button>
+      <p class="auth-footnote">Os projectos e o progresso são separados por conta.</p>
+    </div>
   </div>
 </div>
 <div id="legacyImportPrompt" class="legacy-import-backdrop" hidden>
