@@ -2036,3 +2036,46 @@ body.public-profile-route #profile{min-height:calc(100vh - 78px)}
 .professional-profile-stats.is-public{grid-template-columns:repeat(2,minmax(0,1fr))}
 .professional-profile-stats.is-public article:nth-child(2),
 .professional-profile-stats.is-public article:nth-child(3){display:none}
+
+/* FASE 1 — CodeMirror 6 integrado no painel de código existente. */
+#codePanel.cm-ready .editor-wrap #codeEditor{display:none!important;position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+#codePanel.cm-ready .editor-wrap #lineNums{display:none!important}
+#codeMirrorHost.luzacode-cm-host{display:flex;flex:1 1 0;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;background:#0f1420}
+#codeMirrorHost .cm-editor{width:100%;height:100%;min-width:0;min-height:0}
+#codeMirrorHost .cm-scroller{min-width:0;min-height:0;overscroll-behavior:contain}
+#codeMirrorHost .cm-content{white-space:pre;tab-size:2}
+#codePanel.cm-ready .editor-wrap{min-width:0}
+#codePanel.cm-ready .editor-wrap textarea{display:none!important}
+.editor-status-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 auto;min-height:28px;max-height:64px;padding:4px 10px;background:#111621;color:#9aa8bd;border-top:1px solid #273144;font-size:10px;overflow:auto}
+.editor-diagnostics{display:flex;align-items:center;gap:7px;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.editor-diagnostics-empty{color:#91a0b5}
+.editor-diagnostics-summary{color:#fca5a5;font-weight:800;white-space:nowrap}
+.editor-diagnostic-item{max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:5px;background:transparent;color:#fca5a5;font-size:10px;text-align:left;padding:3px 6px;cursor:pointer}
+.editor-diagnostic-item.warning{color:#fcd34d}
+.editor-diagnostic-item.info,.editor-diagnostic-item.hint{color:#93c5fd}
+.editor-diagnostic-item:hover{background:#243149}
+.editor-cursor-status{flex:0 0 auto;white-space:nowrap;color:#91a0b5}
+.editor-keybar{display:none;align-items:center;gap:5px;padding:6px 7px;background:#111621;border-top:1px solid #273144;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.editor-keybar button{flex:0 0 auto;min-width:34px;height:34px;padding:0 9px;border:1px solid #35445b;border-radius:7px;background:#1b2535;color:#e5edf8;font:12px Consolas,monospace;touch-action:manipulation}
+.editor-keybar button:active{background:#30425e}
+.editor-engine-fallback{padding:7px 11px;background:#4b3b18;color:#ffe4a3;font-size:11px}
+#editorSearchBtn{white-space:nowrap}
+body.dark #codePanel.cm-ready .editor-status-row{background:#0d1420;border-color:#293548;color:#aebbd0}
+body.dark #codePanel.cm-ready .editor-keybar{background:#0d1420;border-color:#293548}
+body.dark #codePanel.cm-ready .editor-keybar button{background:#1b283a;border-color:#3a4a62;color:#e7eef8}
+@media(max-width:760px){
+  #codePanel.cm-ready .editor-wrap{flex:1 1 0;min-height:0;height:auto}
+  #codeMirrorHost.luzacode-cm-host{height:100%;min-height:0}
+  #codeMirrorHost .cm-content{padding:10px 0}
+  #codePanel.cm-ready .editor-keybar{display:flex;flex:0 0 auto;min-height:46px}
+  #codePanel.cm-ready .editor-status-row{flex:0 0 auto;min-height:26px;max-height:48px;padding:3px 7px;font-size:9px}
+  #codePanel.cm-ready .editor-cursor-status{max-width:45%;overflow:hidden;text-overflow:ellipsis}
+  #codePanel.cm-ready .editor-diagnostic-item{max-width:155px}
+  #editorSearchBtn span{display:none}
+}
+@media(max-width:430px){
+  #codePanel.cm-ready .editor-keybar button{min-width:32px;height:32px;padding:0 7px}
+  #codePanel.cm-ready .editor-status-row{gap:5px}
+}
+body.editor-fullscreen #codePanel.cm-ready>.editor-wrap{display:flex!important;flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important}
+body.editor-fullscreen #codePanel.cm-ready #codeMirrorHost{height:100%!important;min-height:0!important}
