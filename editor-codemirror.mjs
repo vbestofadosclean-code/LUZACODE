@@ -7,6 +7,8 @@ const textarea=document.getElementById("codeEditor");
 const codePanel=document.getElementById("codePanel");
 const editorWrap=codePanel?.querySelector(".editor-wrap");
 const searchButton=document.getElementById("editorSearchBtn");
+let host=null;
+let editorViewForCleanup=null;
 
 if(textarea&&codePanel&&editorWrap){
   try{
@@ -79,12 +81,6 @@ if(textarea&&codePanel&&editorWrap){
         .slice(0,40)
         .map(label=>({label,type:activeLanguage==="html"?"tag":activeLanguage==="css"?"property":"keyword"}));
       return options.length?{from,options,validFor:/^[\w$-]*$/}:null;
-    }
-    function completionExtension(){
-      const sources=[];
-      if(typeof lspCompletionProvider==="function")sources.push(lspCompletionProvider);
-      sources.push(localCompletionSource);
-      return autocompletion({override:sources,activateOnTyping:true,maxRenderedOptions:14,closeOnBlur:false});
     }
     function supportForFile(fileName,projectLanguage){
       const name=String(fileName||"");
@@ -234,7 +230,7 @@ if(textarea&&codePanel&&editorWrap){
       codePanel.append(keybar,status);
     }
 
-    const host=document.createElement("div");
+    host=document.createElement("div");
     host.id="codeMirrorHost";
     host.className="luzacode-cm-host";
     host.setAttribute("aria-label","Área de edição de código");
@@ -295,6 +291,8 @@ if(textarea&&codePanel&&editorWrap){
     ];
     const state=EditorState.create({doc:nativeValue.get.call(textarea),extensions});
     view=new EditorView({state:state,parent:host});
+    editorViewForCleanup=view;
+    view.dom.classList.add("luzacode-cm-editor");
 
     Object.defineProperty(textarea,"value",{
       configurable:true,enumerable:true,
@@ -368,12 +366,21 @@ if(textarea&&codePanel&&editorWrap){
       clearLspDiagnostics:()=>{lspDiagnostics=[];updateLint(view);}
     };
     setLanguageForFile(initialFile,initialLanguage);
+    document.getElementById("language")?.addEventListener("change",event=>{
+      setLanguageForFile(document.getElementById("activeFilePath")?.textContent||"",event.target.value);
+    });
     setFontSize(currentFontSize);
     renderDiagnostics(view);
     textarea.setAttribute("data-editor-engine","codemirror6");
     console.info("LUZACODE: CodeMirror 6 iniciado no editor existente.");
   }catch(error){
     console.error("LUZACODE: não foi possível carregar CodeMirror 6; o editor compatível permanece disponível.",error);
+    try{editorViewForCleanup?.destroy();}catch{}
+    codePanel.classList.remove("cm-ready");
+    host?.remove();
+    codePanel.querySelector(".editor-keybar")?.remove();
+    codePanel.querySelector(".editor-status-row")?.remove();
+    window.LuzaCodeEditor=undefined;
     let status=document.getElementById("editorEngineFallback");
     if(!status){
       status=document.createElement("div");

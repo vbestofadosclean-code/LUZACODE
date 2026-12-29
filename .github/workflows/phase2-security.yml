@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - atualizacao/ambiente-seguro
+      - feature/fase-1-editor-profissional
     paths:
       - "workers/ai-api.js"
       - "workers/database-api.js"
@@ -78,7 +79,12 @@ jobs:
         run: node tests/phase4-database-integration.test.cjs
 
       - name: Validar sintaxe do frontend
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check editor-codemirror.mjs
+
+      - name: Validar integração do editor da Fase 1
+        run: node tests/phase1-editor-integration.test.cjs
 
       - name: Validar contrato da interface de autenticação
         run: node tests/phase3-auth-ui.test.cjs
