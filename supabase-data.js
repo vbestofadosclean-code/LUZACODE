@@ -921,10 +921,23 @@
         throw new Error("Eliminação deste documento não suportada.");
       }
       let pathsToRemove = [];
+      let projectPathsToRemove = [];
+      let repositoryPathsToRemove = [];
       let bucketToClean = "";
       if (p.type === "project") {
-        bucketToClean = STORAGE_BUCKETS.project;
-        pathsToRemove = (await readRows(client, TABLE.projectFiles, { owner_id: p.uid, project_id: p.projectId }, "storage_path")).map(row => row.storage_path);
+        const [projectFiles, repositories] = await Promise.all([
+          readRows(client, TABLE.projectFiles, { owner_id: p.uid, project_id: p.projectId }, "storage_path"),
+          readRows(client, TABLE.repositories, { owner_id: p.uid, project_id: p.projectId }, "id")
+        ]);
+        projectPathsToRemove = projectFiles.map(row => row.storage_path);
+        const repositoryIds = repositories.map(row => String(row.id));
+        if (repositoryIds.length) {
+          const [branchFiles, commitFiles] = await Promise.all([
+            readRows(client, TABLE.files, { owner_id: p.uid, repository_id: repositoryIds }, "storage_path"),
+            readRows(client, TABLE.commitFiles, { owner_id: p.uid, repository_id: repositoryIds }, "storage_path")
+          ]);
+          repositoryPathsToRemove = branchFiles.concat(commitFiles).map(row => row.storage_path);
+        }
       } else if (p.type === "repository") {
         bucketToClean = STORAGE_BUCKETS.repository;
         const [branchFiles, commitFiles] = await Promise.all([
@@ -940,7 +953,12 @@
         pathsToRemove = (await readRows(client, TABLE.commitFiles, { owner_id: p.uid, repository_id: p.repositoryId, commit_id: p.commitId }, "storage_path")).map(row => row.storage_path);
       }
       ensureResult(await applyFilters(client.from(table).delete(), filters));
-      if (bucketToClean) await removeStoragePaths(client, bucketToClean, pathsToRemove);
+      if (p.type === "project") {
+        await removeStoragePaths(client, STORAGE_BUCKETS.project, projectPathsToRemove);
+        await removeStoragePaths(client, STORAGE_BUCKETS.repository, repositoryPathsToRemove);
+      } else if (bucketToClean) {
+        await removeStoragePaths(client, bucketToClean, pathsToRemove);
+      }
       return true;
     }
 
