@@ -3300,10 +3300,41 @@ function renderProjectWizardStep() {
   if (status) status.textContent = "";
 }
 function createWizardFiles(template) {
-  return template.files().map((entry,index) => ({
-    id: createNodeId("file"), name: cleanNodeName(entry[0]), parentId: null,
-    content: String(entry[1] ?? ""), binary: false, mimeType: "text/plain", order: index
-  }));
+  const folders = [], files = [], folderByPath = new Map();
+  let entryFileId = "";
+  for (const entry of template.files()) {
+    const rawPath = String(entry[0] || "").replace(/\\\\/g, "/");
+    const parts = rawPath.split("/").filter(Boolean);
+    if (!parts.length) continue;
+    let parentId = null;
+    for (let index = 0; index < parts.length - 1; index++) {
+      const key = parts.slice(0, index + 1).join("/");
+      let folderId = folderByPath.get(key);
+      if (!folderId) {
+        folderId = createNodeId("folder");
+        folders.push({
+          id: folderId,
+          name: cleanNodeName(parts[index]),
+          parentId,
+          order: folders.length
+        });
+        folderByPath.set(key, folderId);
+      }
+      parentId = folderId;
+    }
+    const file = {
+      id: createNodeId("file"),
+      name: cleanNodeName(parts[parts.length - 1]),
+      parentId,
+      content: String(entry[1] ?? ""),
+      binary: false,
+      mimeType: "text/plain",
+      order: files.length
+    };
+    files.push(file);
+    if (rawPath === String(template.entryFile || "")) entryFileId = file.id;
+  }
+  return { files, folders, entryFileId };
 }
 function projectWizardSlug(value) {
   const slug = String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50);
@@ -3327,12 +3358,14 @@ function createProjectFromWizard() {
     return false;
   }
   projectWizardState.name = name; projectWizardState.description = description;
-  const files = createWizardFiles(template);
-  const preferred = files.find(file => file.name === template.entryFile) || files[0] || null;
+  const projectTree = createWizardFiles(template);
+  const files = projectTree.files;
+  const folders = projectTree.folders;
+  const preferred = files.find(file => String(file.id) === projectTree.entryFileId) || files[0] || null;
   const now = new Date().toISOString();
   const project = normalizeProject({
     id: createNodeId("project"), name, description, lang: template.language || "html",
-    code: preferred?.content || "", files, folders: [], favorite: false,
+    code: preferred?.content || "", files, folders, favorite: false,
     updated: now, created: now,
     projectType: projectWizardState.type, templateId: projectWizardState.template,
     framework: template.framework, runtimeTarget: template.runtimeTarget,
@@ -3343,6 +3376,7 @@ function createProjectFromWizard() {
   currentProjectId = null; editorProject = project;
   activeFileId = preferred ? String(preferred.id) : "";
   selectedFolderId = null; expandedFolderIds.clear();
+  if (preferred?.parentId) expandFolderPath(preferred.parentId);
   window.openFileIds = activeFileId ? [activeFileId] : [];
   editorDirty = true; editorRevision++;
   $("#projectName").value = project.name;
