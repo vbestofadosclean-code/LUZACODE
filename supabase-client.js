@@ -7,6 +7,25 @@
   const SUPABASE_URL = "https://axamxkavspcyxdjfqgsb.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ppGEE2k6Vovl0JObhF9Sqw_0wCNURVN";
 
+  // Os previews por branch do Cloudflare Pages nunca devem usar a base de dados real.
+  // O domínio raiz do projecto Pages fica reservado ao deployment da branch de produção.
+  const hostname = String(window.location && window.location.hostname || "").toLowerCase();
+  const pagesProjectHost = "luzacode-preview.pages.dev";
+  const isIsolatedPagesPreview =
+    hostname !== pagesProjectHost &&
+    hostname.endsWith("." + pagesProjectHost);
+
+  window.luzaPreviewMode = isIsolatedPagesPreview;
+  window.luzaEnvironment = isIsolatedPagesPreview ? "preview-local" : "production";
+
+  if (isIsolatedPagesPreview) {
+    window.luzaSupabase = null;
+    window.luzaSupabaseError =
+      "Este Preview está isolado para proteger os dados reais. A autenticação e a sincronização na nuvem estão desativadas. Utilize “Continuar sem conta” para testar a interface; os dados ficam apenas neste navegador.";
+    console.info("LUZACODE: Preview isolado; Supabase remoto não inicializado.");
+    return;
+  }
+
   if (!window.supabase || typeof window.supabase.createClient !== "function") {
     window.luzaSupabase = null;
     window.luzaSupabaseError = "A biblioteca Supabase não foi carregada.";
