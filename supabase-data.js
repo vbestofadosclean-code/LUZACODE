@@ -94,9 +94,17 @@
       if (sessionResult && sessionResult.error) throw sessionResult.error;
       const token = sessionResult && sessionResult.data && sessionResult.data.session && sessionResult.data.session.access_token;
       if (!token) throw new Error("A sessão expirou. Entre novamente para guardar ficheiros grandes.");
-      const uploadFile = new File([blob], asText(file.name || "ficheiro.bin"), {
+      let fingerprintTime = 0;
+      try {
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        for (let i = 0; i < 6; i++) fingerprintTime = fingerprintTime * 256 + digest[i];
+      } catch {
+        fingerprintTime = Number(file.lastModified) || Date.now();
+      }
+      const uploadName = (asText(file.name || "ficheiro.bin") + "__" + path.replace(/\\//g, "_")).slice(0, 240);
+      const uploadFile = new File([blob], uploadName, {
         type: type,
-        lastModified: Number(file.lastModified) || Number(file.size) || bytes.byteLength
+        lastModified: fingerprintTime
       });
       const endpoint = "https://axamxkavspcyxdjfqgsb.storage.supabase.co/storage/v1/upload/resumable";
       await new Promise((resolve, reject) => {
