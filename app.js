@@ -1962,6 +1962,15 @@ async function syncSupabaseSession(session,eventName){
   document.body.classList.remove("auth-required");
   updateAccountUI();
   showPage("home");
+  const sharedProfile=new URLSearchParams(window.location.search).get("profile");
+  if(sharedProfile){
+    try{await loadPublicProfessionalProfile(sharedProfile);showPage("profile");}
+    catch(error){
+      profilePublicMode=false;activePublicProfile=null;
+      showPage("profile");
+      profileShowStatus(error.message||"Não foi possível abrir este perfil.",true);
+    }
+  }
   $("#authPassword").value="";
   setAuthFeedback("");
   await restoreRecoveryDraft(uid);
@@ -2490,6 +2499,10 @@ function showPage(id){
   if(id==="courses") renderCourses();
   if(id==="challenges") renderChallenges();
   if(id==="settings") updateAccountUI();
+  if(id==="profile"){
+    if(profilePublicMode&&activePublicProfile)renderProfessionalProfile();
+    else void loadProfessionalProfile();
+  }
   closeProfileMenu();
   window.scrollTo({top:0,behavior:"smooth"});
 }
