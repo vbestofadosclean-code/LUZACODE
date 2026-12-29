@@ -7,6 +7,8 @@ on:
       - atualizacao/ambiente-seguro
     paths:
       - "workers/ai-api.js"
+      - "workers/database-api.js"
+      - "workers/database-migrations/**"
       - "app.js"
       - "index.html"
       - "style.css"
@@ -19,6 +21,8 @@ on:
       - main
     paths:
       - "workers/ai-api.js"
+      - "workers/database-api.js"
+      - "workers/database-migrations/**"
       - "app.js"
       - "index.html"
       - "style.css"
@@ -62,8 +66,13 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Validar sintaxe do Worker
-        run: node --check workers/ai-api.js
+      - name: Validar sintaxe dos Workers
+        run: |
+          node --check workers/ai-api.js
+          node --check workers/database-api.js
+
+      - name: Validar integrações da Fase 4
+        run: node tests/phase4-database-integration.test.cjs
 
       - name: Validar sintaxe do frontend
         run: node --check app.js
