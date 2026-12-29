@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - atualizacao/ambiente-seguro
+      - integracao/editor-supabase-2026-12-30
       - feature/fase-1-editor-profissional
     paths:
       - "workers/ai-api.js"
