@@ -2865,6 +2865,7 @@ function restoreEditorState(snapshot){
     const file=getFileById(activeFileId);
     editor.value=file?.binary?(snapshot.editorValue||`[Ficheiro binário importado: ${file.name}]`):(snapshot.editorValue??file?.content??"");
     editor.setAttribute("aria-label",file?.binary?`Ficheiro binário ${file.name}, apenas para leitura`:"Editor de código");
+  window.LuzaCodeEditor?.setLanguageForFile(file?.name,$("#language")?.value||"html");
     const start=Math.min(snapshot.selectionStart??0,editor.value.length);
     const end=Math.min(snapshot.selectionEnd??start,editor.value.length);
     try{editor.setSelectionRange(start,end);}catch{}
@@ -2991,7 +2992,7 @@ function renderFileTree(){
     folders.forEach(folder=>{
       const expanded=expandedFolderIds.has(String(folder.id));
       const folderId=escapeHtml(folder.id);
-      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${expanded?luzaIcon("chevron-down",15):luzaIcon("chevron-right",15)}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("upload",14)}</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("pencil",14)}</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("trash-2",14)}</span></span></button>`;
+      html+=`<button class="file-node folder-node ${String(selectedFolderId)===String(folder.id)?"active":""}" style="padding-left:${9+depth*17}px" data-node-type="folder" data-node-id="${folderId}" type="button" draggable="true" title="Arraste para mover esta pasta e todo o seu conteúdo" aria-expanded="${expanded}" data-drop-target="folder"><span class="file-icon">${expanded?luzaIcon("chevron-down",15):luzaIcon("chevron-right",15)}</span><span class="file-name">${escapeHtml(folder.name)}</span><span class="folder-import" role="button" tabindex="0" title="Importar ficheiros para esta pasta" aria-label="Importar ficheiros para ${escapeHtml(folder.name)}" data-node-action="import" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("upload",14)}</span><span class="node-actions"><span role="button" tabindex="0" title="Renomear" data-node-action="rename" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("pencil",14)}</span><span role="button" tabindex="0" title="Apagar" data-node-action="delete" data-node-type="folder" data-node-id="${folderId}">${luzaIcon("trash-2",14)}</span></span></button>`;
       if(expanded) html+=renderLevel(folder.id,depth+1);
     });
     files.forEach(file=>{
@@ -3085,6 +3086,7 @@ function resetEditor(withStarter=false){
   $("#codeEditor").readOnly=false;
   $("#codeEditor").value=editorProject.files[0]?.content||"";
   $("#codeEditor").setAttribute("aria-label","Editor de código");
+  window.LuzaCodeEditor?.setLanguageForFile(editorProject.files[0]?.name||"index.html","html");
   updateLines();
   renderFileSystem();
   $("#console").textContent="Novo projeto pronto. Crie arquivos e pastas e clique em “Executar”.";
@@ -3158,6 +3160,7 @@ function createFile(){
   $("#codeEditor").readOnly=false;
   $("#codeEditor").setAttribute("aria-label","Editor de código");
   $("#codeEditor").value=content;
+  window.LuzaCodeEditor?.setLanguageForFile(name,$("#language")?.value||"html");
   editorDirty=true;
   updateLines();
   renderFileSystem();
@@ -3470,6 +3473,48 @@ function moveFileToFolder(fileId,destinationFolderId){
   toast(renamed?`Ficheiro movido e renomeado para “${file.name}” por existir um nome igual.`:`Ficheiro “${file.name}” movido para ${parentId?`“${getFolderById(parentId)?.name||"pasta"}”`:"a raiz do projeto"}.`);
   return true;
 }
+function uniqueMovedFolderName(folderName,parentId,ignoreId){
+  const dot=folderName.lastIndexOf(".");
+  const base=dot>0?folderName.slice(0,dot):folderName;
+  const ext=dot>0?folderName.slice(dot):"";
+  let candidate=base+" copy"+ext,n=2;
+  while(isNameTaken(candidate,parentId,"folder",ignoreId))candidate=base+" copy "+(n++)+ext;
+  return candidate;
+}
+function getDescendantFolderIds(folderId){
+  const descendants=new Set([String(folderId)]);
+  let changed=true;
+  while(changed){
+    changed=false;
+    for(const folder of editorProject?.folders||[]){
+      if(folder.parentId&&descendants.has(String(folder.parentId))&&!descendants.has(String(folder.id))){descendants.add(String(folder.id));changed=true;}
+    }
+  }
+  return descendants;
+}
+function moveFolderToFolder(folderId,destinationFolderId){
+  ensureEditorProject();
+  const folder=getFolderById(folderId);
+  if(!folder)return false;
+  const parentId=destinationFolderId?String(destinationFolderId):null;
+  if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
+  if(parentId===String(folder.id)){toast("Uma pasta não pode ser movida para dentro de si própria.");return false;}
+  const descendants=getDescendantFolderIds(folder.id);
+  if(parentId&&descendants.has(parentId)){toast("Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.");return false;}
+  if((folder.parentId||null)===(parentId||null)){toast("A pasta já está neste local.");return false;}
+  const historyBefore=beginTrackedEdit();
+  syncTextareaToActiveFile();
+  let renamed=false;
+  if(isNameTaken(folder.name,parentId,"folder",folder.id)){folder.name=uniqueMovedFolderName(folder.name,parentId,folder.id);renamed=true;}
+  folder.parentId=parentId;
+  selectedFolderId=String(folder.id);
+  expandFolderPath(folder.id);
+  editorDirty=true;
+  renderFileSystem();
+  finishTrackedEdit(historyBefore);
+  toast(renamed?"Pasta movida e renomeada para “"+folder.name+"” por já existir uma pasta com esse nome.":"Pasta “"+folder.name+"” e todo o seu conteúdo movidos para "+(parentId?"“"+(getFolderById(parentId)?.name||"pasta")+"”":"a raiz do projecto")+".");
+  return true;
+}
 function copyFileToFolder(fileId,destinationFolderId){
   ensureEditorProject();
   syncTextareaToActiveFile();
@@ -3509,63 +3554,55 @@ function pasteFileClipboard(){
   return true;
 }
 
-let draggingProjectFileId=null;
+let draggingProjectItem=null;
 function clearFileDropHighlights(){
   $("#fileTree").querySelectorAll(".drop-target,.dragging").forEach(node=>node.classList.remove("drop-target","dragging"));
   $("#fileTree").classList.remove("external-file-drop");
 }
 function folderTargetFromDrop(target){return target?.closest?.('.folder-node[data-drop-target="folder"]')||null;}
 $("#fileTree").addEventListener("dragstart",e=>{
-  const fileNode=e.target.closest('.file-node[data-node-type="file"]');
-  if(!fileNode||!getFileById(fileNode.dataset.nodeId)) return;
-  draggingProjectFileId=String(fileNode.dataset.nodeId);
-  e.dataTransfer?.setData("text/plain",`luzacode-file:${draggingProjectFileId}`);
-  if(e.dataTransfer) e.dataTransfer.effectAllowed="move";
-  fileNode.classList.add("dragging");
-  fileClipboard=null;
+  const node=e.target.closest('.file-node[data-node-type][data-node-id]');
+  if(!node)return;
+  const type=node.dataset.nodeType,id=String(node.dataset.nodeId||"");
+  const valid=type==="file"?!!getFileById(id):type==="folder"?!!getFolderById(id):false;
+  if(!valid)return;
+  draggingProjectItem={type,id};
+  e.dataTransfer?.setData("text/plain","luzacode-"+type+":"+id);
+  if(e.dataTransfer)e.dataTransfer.effectAllowed="move";
+  node.classList.add("dragging");fileClipboard=null;
 });
 $("#fileTree").addEventListener("dragover",e=>{
-  const internal=!!(draggingProjectFileId&&getFileById(draggingProjectFileId));
+  const internal=!!draggingProjectItem&&(draggingProjectItem.type==="file"?!!getFileById(draggingProjectItem.id):!!getFolderById(draggingProjectItem.id));
   const externalFiles=Array.from(e.dataTransfer?.types||[]).includes("Files");
-  if(!internal&&!externalFiles) return;
-  e.preventDefault();
-  if(e.dataTransfer) e.dataTransfer.dropEffect=internal?"move":"copy";
+  if(!internal&&!externalFiles)return;
+  e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=internal?"move":"copy";
   $("#fileTree").querySelectorAll(".drop-target").forEach(node=>node.classList.remove("drop-target"));
-  const folderNode=folderTargetFromDrop(e.target);
-  if(folderNode) folderNode.classList.add("drop-target");
+  const folderNode=folderTargetFromDrop(e.target);if(folderNode)folderNode.classList.add("drop-target");
   $("#fileTree").classList.toggle("external-file-drop",!internal&&externalFiles);
 });
-$("#fileTree").addEventListener("dragleave",e=>{
-  if(e.relatedTarget&&$("#fileTree").contains(e.relatedTarget)) return;
-  clearFileDropHighlights();
-});
+$("#fileTree").addEventListener("dragleave",e=>{if(e.relatedTarget&&$("#fileTree").contains(e.relatedTarget))return;clearFileDropHighlights();});
 $("#fileTree").addEventListener("drop",e=>{
-  const internal=!!(draggingProjectFileId&&getFileById(draggingProjectFileId));
+  const internal=!!draggingProjectItem&&(draggingProjectItem.type==="file"?!!getFileById(draggingProjectItem.id):!!getFolderById(draggingProjectItem.id));
   const folderNode=folderTargetFromDrop(e.target);
   if(internal){
-    e.preventDefault();
-    const fileId=draggingProjectFileId;
+    e.preventDefault();const item={...draggingProjectItem};
     const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
-    const actualDestination=folderNode?folderNode.dataset.nodeId:(siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):null);
-    draggingProjectFileId=null;
-    clearFileDropHighlights();
-    moveFileToFolder(fileId,actualDestination);
+    const siblingFolder=e.target.closest('.file-node[data-node-type="folder"]');
+    const destination=folderNode?String(folderNode.dataset.nodeId):siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):siblingFolder?(getFolderById(siblingFolder.dataset.nodeId)?.parentId||null):null;
+    draggingProjectItem=null;clearFileDropHighlights();
+    if(item.type==="file")moveFileToFolder(item.id,destination);else moveFolderToFolder(item.id,destination);
     return;
   }
   const pickedFiles=Array.from(e.dataTransfer?.files||[]);
   if(pickedFiles.length){
-    e.preventDefault();
-    // Arrastar ficheiros do computador importa para a pasta alvo, ou para a raiz ao largar no espaço vazio.
-    const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
-    const destination=folderNode?String(folderNode.dataset.nodeId):(siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):null);
-    pendingImportFolderId=destination;
-    if(destination) expandFolderPath(destination);
-    clearFileDropHighlights();
-    importSelectedFiles(pickedFiles);
+    e.preventDefault();const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
+    const siblingFolder=e.target.closest('.file-node[data-node-type="folder"]');
+    const destination=folderNode?String(folderNode.dataset.nodeId):siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):siblingFolder?(getFolderById(siblingFolder.dataset.nodeId)?.parentId||null):null;
+    pendingImportFolderId=destination;if(destination)expandFolderPath(destination);
+    clearFileDropHighlights();importSelectedFiles(pickedFiles);
   }
 });
-$("#fileTree").addEventListener("dragend",()=>{draggingProjectFileId=null;clearFileDropHighlights();});
-
+$("#fileTree").addEventListener("dragend",()=>{draggingProjectItem=null;clearFileDropHighlights();});
 $("#lineNumbers").onchange=e=>{
   $("#codePanel").classList.toggle("show-lines",e.target.checked); updateLines();
 };
@@ -3576,6 +3613,7 @@ function changeFont(amount){
   let size=parseInt(getComputedStyle($("#codeEditor")).fontSize);
   size=Math.max(10,Math.min(24,size+amount));
   $("#codeEditor").style.fontSize=size+"px"; $("#lineNums").style.fontSize=size+"px";
+  window.LuzaCodeEditor?.setFontSize(size);
 }
 
 let editorFullscreenScrollY=0;
@@ -3627,7 +3665,9 @@ $("#resultExitFullscreenBtn").onclick=exitResultFullscreen;
 $("#fullscreenBtn").onclick=enterFullscreen;
 $("#exitFullscreenBtn").onclick=exitFullscreen;
 function isEditableTarget(target){
-  return !!target&&(target.isContentEditable||target.matches?.("input,textarea,select")&&target.id!=="codeEditor");
+  if(!target)return false;
+  if(target.closest?.("#codePanel .luzacode-cm-editor")||target.id==="codeEditor")return false;
+  return !!(target.isContentEditable||target.matches?.("input,textarea,select"));
 }
 function duplicateEditorSelectionOrLine(){
   const editor=$("#codeEditor");
@@ -3667,7 +3707,7 @@ function handleFileCopyCut(e,mode){
 }
 document.addEventListener("pointerdown",e=>{
   if(e.target.closest?.("#fileTree")||e.target.closest?.("#fileTabs")){lastInteractionZone="fileTree";return;}
-  if(e.target.closest?.("#codeEditor")){lastInteractionZone="editor";return;}
+  if(e.target.closest?.("#codeEditor")||e.target.closest?.("#codePanel .luzacode-cm-editor")){lastInteractionZone="editor";return;}
   lastInteractionZone="app";
 },true);
 document.addEventListener("keydown",e=>{
@@ -3677,7 +3717,7 @@ document.addEventListener("keydown",e=>{
   const ctrl=e.ctrlKey||e.metaKey;
   const key=String(e.key||"").toLowerCase();
   const editor=$("#codeEditor");
-  const editorFocused=e.target===editor;
+  const editorFocused=e.target===editor||!!e.target.closest?.("#codePanel .luzacode-cm-editor");
   const editableElsewhere=isEditableTarget(e.target);
 
   if(ctrl&&key==="c"&&!e.shiftKey&&!e.altKey){
@@ -5444,10 +5484,8 @@ resetEditor(!starterProjectAlreadyCreated&&projects.length===0); renderProjects(
 
 // Ajustes de interação para toque no telemóvel — não alteram as funções do V1.
 (function mobileTouchFix(){
-  const editor = document.getElementById('codeEditor');
-  if(editor){
-    editor.addEventListener('touchstart',()=>{ editor.focus({preventScroll:true}); },{passive:true});
-  }
+  const editor = document.querySelector('#codePanel .luzacode-cm-editor .cm-content') || document.getElementById('codeEditor');
+  if(editor){ editor.addEventListener('touchstart',()=>{ editor.focus({preventScroll:true}); },{passive:true}); }
   const sidebar=document.getElementById('sidebar');
   const menu=document.getElementById('menuBtn');
   if(sidebar && menu){
