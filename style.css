@@ -2022,3 +2022,13 @@ body.dark .profile-visibility-badge.is-public{color:#6bd39a}
   .professional-profile-name h1{font-size:18px}
   .professional-profile-actions{flex-wrap:wrap}
 }
+
+
+/* Perfil público partilhado: apenas conteúdo visível, sem navegação privada da aplicação */
+body.public-profile-route .bottom-nav,
+body.public-profile-route .topbar>.search,
+body.public-profile-route .topbar-new-project,
+body.public-profile-route .profile-menu-wrap,
+body.public-profile-route #accountStatus{display:none!important}
+body.public-profile-route .topbar{justify-content:flex-start}
+body.public-profile-route #profile{min-height:calc(100vh - 78px)}
