@@ -44,15 +44,17 @@
     if(oldCommit)oldCommit.remove();
   };
   async function repoImportSelectedFiles(fileList){
-    if(!activeRepositoryDetail||!activeRepositoryId)return toast("Abra primeiro um repositório.");
-    if(!await repoPrepareDetailMutation())return;
+    // Capturar os File antes de qualquer await: o input é limpo no listener
+    // change e um FileList vivo ficaria vazio depois de limpar o input.
     const selected=Array.from(fileList||[]);
     if(!selected.length)return;
+    if(!activeRepositoryDetail||!activeRepositoryId)return toast("Abra primeiro um repositório.");
+    if(!await repoPrepareDetailMutation())return;
     const conflicts=selected.filter(file=>(activeRepositoryDetail.files||[]).some(item=>
       !item.parentId&&String(item.name).toLowerCase()===String(cleanNodeName(file.name)).toLowerCase()
     ));
     const replace=conflicts.length?confirm("Já existem "+conflicts.length+" ficheiro(s) com o mesmo nome.\n\nOK — substituir os ficheiros existentes.\nCancelar — importar cópias com nomes alternativos."):false;
-    const used=new Set(),created=[];
+    const used=new Set(),created=[],failureMessages=[];
     let failed=0;
     for(const picked of selected){
       try{
@@ -73,25 +75,41 @@
           const file={id:createNodeId("rfile"),name:name,parentId:null,content:content,binary:!isText,mimeType:picked.type||mime,order:Date.now()+created.length};
           activeRepositoryDetail.files.push(file);created.push(file);
         }
-      }catch(error){console.warn("Não foi possível importar",picked&&picked.name,error);failed++;}
+      }catch(error){
+        console.warn("Não foi possível importar",picked&&picked.name,error);
+        failed++;
+        failureMessages.push((picked&&picked.name?String(picked.name)+": ":"")+safeError(error,"Falha ao ler este ficheiro."));
+      }
     }
     if(created.length){
       repoSaveDetailLocal(activeRepositoryId,activeRepositoryDetail.branchName,activeRepositoryDetail);
       repoMarkDetailDirty();
       renderRepositoryDetail();
-      toast(created.length+" ficheiro(s) importado(s). Faça Commit para guardar esta versão."+(failed? " "+failed+" falharam.":""));
+      const failureText=failed?" "+failed+" falharam: "+failureMessages.slice(0,3).join(" · ")+(failureMessages.length>3?" · …":""):"";
+      toast(created.length+" ficheiro(s) importado(s). Faça Commit para guardar esta versão."+failureText);
+    }else if(failed){
+      toast("Nenhum ficheiro foi importado. "+failureMessages.slice(0,3).join(" · "));
     }else toast("Não foi possível importar os ficheiros seleccionados.");
   }
   document.addEventListener("click",event=>{
-    const button=event.target.closest('[data-repo-action="import-files"]');
+    const target=event.target;
+    const button=target&&typeof target.closest==="function"?target.closest('[data-repo-action="import-files"]'):null;
     if(!button)return;
     event.preventDefault();event.stopImmediatePropagation();
-    $id("repoImportFilesInput")?.click();
+    const input=$id("repoImportFilesInput");
+    if(!input){toast("Não foi possível abrir o selector de ficheiros. Actualize o repositório e tente novamente.");return;}
+    input.click();
   },true);
   document.addEventListener("change",event=>{
-    if(event.target&&event.target.id==="repoImportFilesInput"){
-      void repoImportSelectedFiles(event.target.files);
-      event.target.value="";
+    const input=event.target;
+    if(input&&input.id==="repoImportFilesInput"){
+      // O FileList tem de ser copiado antes de limpar o input.
+      const selectedFiles=Array.from(input.files||[]);
+      input.value="";
+      void repoImportSelectedFiles(selectedFiles).catch(error=>{
+        console.error("Falha inesperada na importação do repositório:",error);
+        toast(safeError(error,"Não foi possível importar os ficheiros seleccionados."));
+      });
     }
   },true);
 
