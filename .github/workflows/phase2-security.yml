@@ -57,6 +57,9 @@ jobs:
       - name: Validar sintaxe do Worker
         run: node --check workers/ai-api.js
 
+      - name: Validar sintaxe do frontend
+        run: node --check app.js
+
       - name: Preparar esquema Supabase mínimo de teste
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
@@ -66,7 +69,9 @@ jobs:
 
           create schema auth;
           create table auth.users (
-            id uuid primary key
+            id uuid primary key,
+            email text,
+            raw_user_meta_data jsonb not null default '{}'::jsonb
           );
           grant usage on schema auth to anon, authenticated;
           create or replace function auth.uid()
@@ -87,6 +92,9 @@ jobs:
             created_at timestamptz not null default now(),
             updated_at timestamptz not null default now()
           );
+
+          create unique index profiles_username_lower_unique
+            on public.profiles(lower(username)) where username is not null;
 
           create table public.projects (
             id text not null,
@@ -112,3 +120,11 @@ jobs:
       - name: Verificar RLS, privilégios e isolamento por utilizador
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/phase2_security_foundation.sql
+
+      - name: Aplicar migração da Fase 3 no PostgreSQL temporário
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229170000_phase3_signup_profiles.sql
+
+      - name: Validar registo e criação automática do perfil
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/phase3_signup_profiles.sql
