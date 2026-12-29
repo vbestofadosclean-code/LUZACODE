@@ -2055,6 +2055,14 @@ async function authenticate(mode){
         learning_technologies:authCheckedValues("learningTechnologies"),
         learning_goals:authCheckedValues("learningGoals")
       };
+      let previewClaimNonce="";
+      if(window.luzaPreviewMode){
+        const nonceBytes=crypto.getRandomValues(new Uint8Array(32));
+        previewClaimNonce=Array.from(nonceBytes,byte=>byte.toString(16).padStart(2,"0")).join("");
+        // Este nonce apenas prova a criação recente desta conta; a autorização final
+        // é gravada exclusivamente pelo Edge Function em app_metadata.
+        profileMetadata.luza_preview_claim_nonce=previewClaimNonce;
+      }
       const {data,error}=await supabaseClient.auth.signUp({
         email,
         password,
@@ -2064,6 +2072,13 @@ async function authenticate(mode){
         }
       });
       if(error)throw error;
+      if(window.luzaPreviewMode&&data.user?.id&&previewClaimNonce&&
+          (!Array.isArray(data.user.identities)||data.user.identities.length>0)){
+        if(typeof window.luzaCompletePreviewClaim!=="function"){
+          throw new Error("A marcação segura de contas de Preview não está disponível. A conta foi criada; tenta novamente depois de actualizar a página.");
+        }
+        await window.luzaCompletePreviewClaim(data.user);
+      }
       if(!data.session){
         if(Array.isArray(data.user?.identities)&&data.user.identities.length===0){
           setSignupFeedback("Já existe uma conta com este email. Tente iniciar sessão ou recuperar a palavra-passe.",true);
@@ -2431,6 +2446,8 @@ $("#localModeBtn")?.addEventListener("click",enterLocalMode);
 function initSupabaseAuth(){
   document.body.classList.add("auth-required");
   updateAccountUI();
+  const previewNotice=$("#previewEnvironmentNotice");
+  if(previewNotice)previewNotice.hidden=!window.luzaPreviewMode;
   if(!supabaseClient){
     cloudReady=false;
     $("#localModeBtn").hidden=false;
