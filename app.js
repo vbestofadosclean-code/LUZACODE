@@ -3245,6 +3245,9 @@ async function importSelectedFiles(fileList){
   pendingImportFolderId=undefined;
   const selected=Array.from(fileList||[]);
   if(!selected.length) return;
+  const maxFileBytes=25*1024*1024,maxBatchBytes=50*1024*1024;
+  let totalImportedBytes=0;
+  const failures=[];
   const historyBefore=beginTrackedEdit();
   const parentId=requestedParentId!==undefined?requestedParentId:(selectedFolderId||null);
   const collisions=selected.filter(picked=>{
@@ -3256,6 +3259,9 @@ async function importSelectedFiles(fileList){
   const replacedIds=new Set();
   for(const picked of selected){
     try{
+      const fileBytes=Number(picked.size)||0;
+      if(fileBytes>maxFileBytes)throw new Error("O limite por ficheiro é 25 MB.");
+      if(totalImportedBytes+fileBytes>maxBatchBytes)throw new Error("Esta selecção ultrapassa 50 MB no total. Importe os restantes ficheiros numa segunda selecção.");
       const bytes=new Uint8Array(await picked.arrayBuffer());
       const ext=getFileExtension(picked.name);
       const isText=isTextPayload(picked.name,picked.type,bytes);
@@ -3266,15 +3272,16 @@ async function importSelectedFiles(fileList){
       const existing=replaceConflicts?editorProject.files.find(file=>!replacedIds.has(String(file.id))&&file.name.toLowerCase()===cleanName.toLowerCase()&&(file.parentId||null)===(parentId||null)):null;
       if(existing){
         replacedIds.add(String(existing.id));
-        existing.content=content;existing.binary=binary;existing.mimeType=mimeType;
+        existing.content=content;existing.binary=binary;existing.mimeType=mimeType;existing.size=fileBytes;
         if(!firstId)firstId=String(existing.id);
       }else{
-        const file={id:createNodeId("file"),name:uniqueImportedName(cleanName,parentId),parentId,content,binary,mimeType,order:Date.now()+imported};
+        const file={id:createNodeId("file"),name:uniqueImportedName(cleanName,parentId),parentId,content,binary,mimeType,size:fileBytes,order:Date.now()+imported};
         editorProject.files.push(file);
         if(!firstId)firstId=String(file.id);
       }
       imported++;
-    }catch(err){console.error("Falha ao importar ficheiro:",picked?.name,err);failed++;}
+      totalImportedBytes+=fileBytes;
+    }catch(err){console.error("Falha ao importar ficheiro:",picked?.name,err);failed++;failures.push(String(picked?.name||"Ficheiro")+": "+String(err?.message||"falha na leitura"));}
   }
   if(imported){
     editorDirty=true;
@@ -3291,10 +3298,10 @@ async function importSelectedFiles(fileList){
     }
     updateLines();renderFileSystem();
     finishTrackedEdit(historyBefore);
-    toast(`${imported} ficheiro(s) importado(s)${failed?`; ${failed} falharam`:""}.`);
+    toast(`${imported} ficheiro(s) importado(s)${failed?"; "+failed+" falharam: "+failures.slice(0,2).join(" · "):""}.`);
   }else{
     finishTrackedEdit(historyBefore);
-    toast("Não foi possível importar os ficheiros selecionados.");
+    toast("Não foi possível importar os ficheiros selecionados."+ (failures.length?" "+failures.slice(0,2).join(" · "):""));
   }
   $("#importFilesInput").value="";
 }
@@ -5687,9 +5694,11 @@ async function repoWriteSnapshotCollection(collectionRef,items){
   }
 }
 function repoValidateCloudSize(items,label){
+  const maxFileBytes=25*1024*1024;
   for(const item of items||[]){
-    const bytes=new TextEncoder().encode(JSON.stringify(item)).byteLength;
-    if(bytes>850*1024)throw new Error("O ficheiro/pasta “"+(item.name||item.id)+"” é demasiado grande para um único registo PostgreSQL. A cópia local foi preservada; o armazenamento de ficheiros grandes será tratado na fase de armazenamento.");
+    const content=String(item.content??"");
+    const measured=Number(item.size)|| (item.binary?Math.floor(content.length*0.75):new TextEncoder().encode(content).byteLength);
+    if(measured>maxFileBytes)throw new Error("O ficheiro “"+(item.name||item.id)+"” ultrapassa o limite de 25 MB por ficheiro.");
   }
 }
 async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
@@ -5703,7 +5712,7 @@ async function repoSaveBranchCloud(repo,branchName,detail,uid=currentUser?.uid){
   const files=(detail.files||[]).map(file=>({
     id:String(file.id),name:String(file.name),parentId:file.parentId||null,
     content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||"",
-    size:Number(file.size)||0,order:Number(file.order)||0,updatedAt:new Date().toISOString()
+    storagePath:file.storagePath||null,size:Number(file.size)||0,order:Number(file.order)||0,updatedAt:new Date().toISOString()
   }));
   const folders=(detail.folders||[]).map(folder=>({
     id:String(folder.id),name:String(folder.name),parentId:folder.parentId||null,
@@ -6217,7 +6226,7 @@ async function repoCreateCommit(message){
       const commitRef=repoRef.collection("commits").doc(id);
       const commitFiles=files.map(file=>({
         id:String(file.id),name:String(file.name),parentId:file.parentId||null,content:String(file.content??""),
-        binary:!!file.binary,mimeType:file.mimeType||"",size:Number(file.size)||0,order:Number(file.order)||0
+        binary:!!file.binary,mimeType:file.mimeType||"",storagePath:file.storagePath||null,size:Number(file.size)||0,order:Number(file.order)||0
       }));
       const commitFolders=folders.map(folder=>({id:String(folder.id),name:String(folder.name),parentId:folder.parentId||null,order:Number(folder.order)||0}));
       repoValidateCloudSize(commitFiles,"ficheiros do commit");
