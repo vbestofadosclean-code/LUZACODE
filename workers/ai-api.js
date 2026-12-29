@@ -36,17 +36,7 @@ function safeText(value,max){
   return String(value??"").replace(/\u0000/g,"").slice(0,max);
 }
 
-const AI_PERMISSION_KEYS = [
-  "projects.read_list","projects.read_all","projects.read_other_metadata","projects.read_other_files",
-  "projects.create","projects.update","projects.delete","projects.organize","projects.clone",
-  "files.read","files.create","files.update","files.delete","attachments.read",
-  "code.tests.run","dependencies.install","commands.execute",
-  "database.read_connections","database.read_data","database.update_data","database.read_schema",
-  "database.modify_schema","database.connect","database.replace","database.backup",
-  "deploy.read","deploy.preview","deploy.publish","deploy.update","deploy.configure","deploy.connect",
-  "deploy.replace","deploy.domains.manage","plugins.read","plugins.connect","plugins.use","plugins.disconnect",
-  "repository.commits.create","repository.branches.create"
-];
+
 
 function normalizeStoredAIPermissions(value,scope){
   const source=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
