@@ -1807,3 +1807,82 @@ body.dark .ai-permissions-safety{background:#27234a}
 .auth-recovery-panel .auth-actions{grid-template-columns:1fr}
 .auth-recovery-panel .auth-actions button{width:100%}
 .auth-recovery-panel .auth-local-btn{margin-top:12px}
+
+
+/* Fase 3 — autenticação e criação de conta */
+.auth-layout{width:min(1060px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,500px);align-items:center;gap:clamp(30px,5vw,76px);margin:auto}
+.auth-side-panel{display:flex;flex-direction:column;gap:clamp(28px,5vh,54px);padding:18px 0;color:var(--text)}
+.auth-side-brand{display:flex;align-items:center;gap:13px}
+.auth-side-brand strong{display:block;font-size:20px;letter-spacing:.4px}
+.auth-side-brand small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.auth-side-copy .eyebrow{display:inline-block;margin-bottom:14px}
+.auth-side-copy h2{max-width:530px;font-size:clamp(34px,4.3vw,54px);line-height:1.08;letter-spacing:-1.8px;margin:0 0 18px}
+.auth-side-copy h2 em{font-style:normal;color:var(--primary)}
+.auth-side-copy p{max-width:470px;color:var(--muted);font-size:15px;line-height:1.75;margin:0}
+.auth-side-points{display:grid;gap:18px;max-width:480px}
+.auth-side-points>div{display:flex;align-items:center;gap:13px}
+.auth-side-point-icon{width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:rgba(79,70,229,.1);color:var(--primary);display:grid;place-items:center;font-size:11px;font-weight:800}
+.auth-side-points strong,.auth-side-points small{display:block}
+.auth-side-points strong{font-size:13px;margin-bottom:3px}
+.auth-side-points small{font-size:12px;color:var(--muted);line-height:1.45}
+.auth-side-footer{font-size:11px;color:var(--muted);margin:0}
+.auth-card{width:100%;max-width:500px;max-height:calc(100vh - 40px);overflow:auto;overscroll-behavior:contain}
+.auth-card[hidden],[hidden]{display:none!important}
+.auth-card h1{margin:9px 0 10px}
+#authLoginView[hidden],#authSignupView[hidden],#passwordRecoveryPanel[hidden]{display:none!important}
+.auth-submit{width:100%;min-height:48px;margin-top:18px;font-weight:700}
+.auth-forgot-link{border:0;text-align:center;color:var(--muted);font-size:12px;margin-top:9px}
+.auth-switch-line{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border);margin-top:23px;padding-top:18px;font-size:13px;color:var(--muted)}
+.auth-text-link,.auth-back-link{border:0;padding:4px;background:transparent;color:var(--primary);font-weight:750;cursor:pointer}
+.auth-text-link:hover,.auth-back-link:hover{text-decoration:underline}
+.auth-back-link{display:inline-flex;margin:0 0 20px;padding:0;font-size:12px}
+.auth-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.auth-field{min-width:0}
+.auth-card .auth-field-hint{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin:5px 1px 0}
+.auth-password-hint{margin:8px 1px 0!important}
+.auth-select{width:100%;min-height:46px;padding:11px 13px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);outline:none}
+.auth-select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+.auth-disclosures{display:grid;gap:10px;margin-top:22px}
+.auth-disclosure{border:1px solid var(--border);border-radius:13px;background:var(--bg);overflow:hidden}
+.auth-disclosure summary{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;cursor:pointer;list-style:none}
+.auth-disclosure summary::-webkit-details-marker{display:none}
+.auth-disclosure summary>span:first-child{display:grid;gap:4px}
+.auth-disclosure summary strong{font-size:13px}
+.auth-disclosure summary small{font-size:11px;color:var(--muted)}
+.auth-disclosure-chevron{font-size:20px;color:var(--muted);transition:transform .18s ease}
+.auth-disclosure[open] .auth-disclosure-chevron{transform:rotate(180deg)}
+.auth-disclosure-content{border-top:1px solid var(--border);padding:14px}
+.auth-choice-field{border:0;padding:0;margin:0;min-width:0}
+.auth-choice-field legend{font-size:12px;font-weight:750;margin:0 0 10px}
+.auth-choice{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);margin:7px 0;cursor:pointer}
+.auth-choice input,.auth-check-choice input{accent-color:var(--primary);flex:0 0 auto;margin:3px 0 0}
+.auth-choice span{display:grid;gap:3px}
+.auth-choice strong{font-size:12px}
+.auth-choice small{font-size:11px;color:var(--muted);line-height:1.4}
+.auth-check-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.auth-check-grid-compact{grid-template-columns:repeat(3,minmax(0,1fr))}
+.auth-check-choice{display:flex;align-items:flex-start;gap:7px;min-width:0;padding:9px 8px;border:1px solid var(--border);border-radius:9px;background:var(--panel);font-size:11px;line-height:1.35;cursor:pointer}
+.auth-check-choice span{overflow-wrap:anywhere}
+.auth-sub-choice-field{margin-top:17px;padding-top:15px;border-top:1px solid var(--border)}
+.auth-optional-note{font-size:10px;color:var(--muted);line-height:1.45;margin:11px 0 0}
+#signupError{margin-top:10px}
+#signupStatus{margin-top:7px}
+.auth-card .auth-actions{grid-template-columns:1fr}
+body.dark .auth-disclosure,body.dark .auth-check-choice,body.dark .auth-choice{background:var(--panel)}
+body.dark .auth-select{background:#0f1520;color:var(--text);border-color:var(--border)}
+@media(max-width:800px){
+  .auth-screen{padding:18px 14px 32px}
+  .auth-layout{display:block;width:min(520px,100%)}
+  .auth-side-panel{display:none}
+  .auth-card{max-width:520px;margin:0 auto;max-height:none;overflow:visible}
+}
+@media(max-width:480px){
+  .auth-card{padding:21px 18px;border-radius:18px}
+  .auth-form-grid{grid-template-columns:1fr;gap:0}
+  .auth-check-grid-compact{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .auth-disclosure-content{padding:11px}
+  .auth-switch-line{font-size:12px}
+}
+body.auth-signup-mode .auth-screen{align-items:flex-start}
+body.auth-signup-mode .auth-layout{margin-top:8px;margin-bottom:24px}
+body.auth-signup-mode .auth-card{max-height:none;overflow:visible}
