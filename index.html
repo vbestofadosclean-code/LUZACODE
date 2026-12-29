@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://esm.sh" crossorigin>
 <meta name="description" content="LUZACODE V1 — aprender, criar, testar e guardar projetos de programação.">
 <title>LUZACODE V1</title>
 <link rel="stylesheet" href="style.css">
@@ -272,6 +273,8 @@ console.log(saudar());</pre>
       <input id="projectName" class="project-name" placeholder="Nome do projeto" value="Meu projeto">
       <select id="language"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
       <button class="secondary" id="saveBtn">Guardar</button>
+      <button class="secondary" id="buildBtn" type="button" hidden>Build</button>
+      <button class="secondary" id="stopRuntimeBtn" type="button" hidden>Parar</button>
       <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-git-commit"></use></svg> Commit</button>
       <button class="primary" id="runBtn"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-play"></use></svg> Executar</button>
     </div>
@@ -282,6 +285,7 @@ console.log(saudar());</pre>
     <button id="fullscreenBtn" type="button" title="Expandir editor" aria-label="Expandir editor" aria-pressed="false"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-maximize"></use></svg> <span>Tela cheia</span></button>
     <button id="fontMinus" type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto">A−</button><button id="fontPlus" type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto">A+</button>
     <button id="formatBtn" type="button" title="Formatar código" aria-label="Formatar código"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-code"></use></svg> <span>Formatar</span></button>
+    <button id="editorSearchBtn" type="button" title="Pesquisar no ficheiro (Ctrl+F)" aria-label="Pesquisar no ficheiro">⌕ <span>Pesquisar</span></button>
     <button id="clearBtn" type="button" title="Limpar ficheiro actual" aria-label="Limpar ficheiro"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-eraser"></use></svg> <span>Limpar</span></button>
     <span class="shortcut">Ctrl + Shift + S para guardar • Ctrl + Enter para executar • Esc para sair da tela cheia</span>
   </div>
@@ -816,9 +820,30 @@ console.log(saudar());</pre>
 </div>
 </main>
 </div>
+<div id="projectWizardModal" class="project-wizard-modal" hidden>
+  <button type="button" class="pw-backdrop" data-wizard-close aria-label="Fechar assistente de criação"></button>
+  <section class="pw-dialog" role="dialog" aria-modal="true" aria-labelledby="projectWizardTitle">
+    <header class="pw-header">
+      <div><span class="eyebrow">NOVO PROJECTO</span><h2 id="projectWizardTitle">Criar projecto</h2><p>Escolha o tipo, o modelo e os detalhes iniciais.</p></div>
+      <button type="button" id="projectWizardCancel" class="pw-close" aria-label="Cancelar criação">×</button>
+    </header>
+    <div id="projectWizardContent" class="pw-content"></div>
+    <div id="projectWizardStatus" class="pw-status" role="status" aria-live="polite"></div>
+    <footer class="pw-footer">
+      <button type="button" id="projectWizardBack" class="secondary" hidden>Voltar</button>
+      <span class="pw-footer-spacer"></span>
+      <button type="button" id="projectWizardNext" class="primary" disabled>Continuar</button>
+      <button type="button" id="projectWizardCreate" class="primary" hidden>Criar projecto</button>
+    </footer>
+  </section>
+</div>
 <script src="profile.js"></script>
+<script src="runtime-config.js"></script>
+<script src="runtime-client.js"></script>
+<script src="runtime-lsp-client.js"></script>
 <script src="app.js"></script>
 <script src="fase8.js"></script>
+<script type="module" src="editor-codemirror.mjs"></script>
 
 </body>
 </html>
