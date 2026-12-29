@@ -45,12 +45,12 @@ function profileNormalizeLinks(value){
   }
   return result;
 }
-function profileNormalize(raw){
+function profileNormalize(raw,isPublic=false){
   const value=raw&&typeof raw==="object"?raw:{};
   return {
     ...profileDefaults(),
     ...value,
-    display_name:String(value.display_name||currentUser?.displayName||""),
+    display_name:String(value.display_name||(isPublic?"":currentUser?.displayName||"")),
     username:String(value.username||""),
     bio:String(value.bio||""),
     avatar_path:value.avatar_path||null,
@@ -263,7 +263,7 @@ async function loadPublicProfessionalProfile(username){
   if(error)throw error;
   if(!data)throw new Error("Este perfil não existe ou ainda não está público.");
   profilePublicMode=true;
-  activePublicProfile=profileNormalize(data);
+  activePublicProfile=profileNormalize(data,true);
   activePublicProfile.projects=Array.isArray(data.projects)?data.projects:[];
   renderProfessionalProfile();
   profileShowStatus("");
