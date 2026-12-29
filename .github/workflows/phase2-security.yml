@@ -10,6 +10,7 @@ on:
       - "workers/database-api.js"
       - "workers/database-migrations/**"
       - "app.js"
+      - "profile.js"
       - "index.html"
       - "style.css"
       - "tests/**"
@@ -24,6 +25,7 @@ on:
       - "workers/database-api.js"
       - "workers/database-migrations/**"
       - "app.js"
+      - "profile.js"
       - "index.html"
       - "style.css"
       - "tests/**"
@@ -66,10 +68,11 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Validar sintaxe dos Workers
+      - name: Validar sintaxe dos Workers e do perfil
         run: |
           node --check workers/ai-api.js
           node --check workers/database-api.js
+          node --check profile.js
 
       - name: Validar integrações da Fase 4
         run: node tests/phase4-database-integration.test.cjs
