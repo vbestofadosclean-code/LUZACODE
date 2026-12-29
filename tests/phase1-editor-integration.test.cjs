@@ -9,7 +9,7 @@ const editor = fs.readFileSync("editor-codemirror.mjs", "utf8");
 assert.match(html, /<textarea id="codeEditor"/, "O textarea legado deve continuar presente como API de compatibilidade.");
 assert.match(html, /type="module" src="editor-codemirror\.mjs"/, "O módulo CodeMirror deve carregar no editor actual.");
 assert.match(html, /id="editorSearchBtn"/, "A pesquisa deve estar na barra de ferramentas já existente.");
-assert.match(html, /id="editorSearchBtn"[^>]*title="Localizar e substituir texto neste ficheiro \(Ctrl\+F\)"[^>]*aria-label="Localizar e substituir texto neste ficheiro"><svg class="luza-icon"[^>]*><use href="#luza-icon-search"><\\/use><\\/svg>/, "O botão localizar/substituir deve ter ícone visível e nome acessível.");
+assert.ok(html.includes("<button id=\"editorSearchBtn\" type=\"button\" title=\"Localizar e substituir texto neste ficheiro (Ctrl+F)\" aria-label=\"Localizar e substituir texto neste ficheiro\"><svg class=\"luza-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><use href=\"#luza-icon-search\"></use></svg> <span>Localizar</span></button>"), "O botão localizar/substituir deve ter ícone visível e nome acessível.");
 assert.match(editor, /openSearchPanel\(view\)/, "O botão de pesquisa deve abrir o painel localizar/substituir do CodeMirror.");
 
 for (const packageVersion of [
