@@ -172,7 +172,7 @@ create table if not exists public.ai_tasks (
   foreign key (project_id, owner_id)
     references public.projects(id, owner_id) on delete cascade,
   foreign key (conversation_id, owner_id)
-    references public.ai_conversations(id, owner_id) on delete set null
+    references public.ai_conversations(id, owner_id) on delete cascade
 );
 create index if not exists ai_tasks_owner_status_updated_idx
   on public.ai_tasks(owner_id, status, updated_at desc);
