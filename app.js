@@ -1871,6 +1871,7 @@ function updateAccountUI(){
 }
 function showAuthModal(){
   document.body.classList.add("auth-required");
+  showAuthLoginView();
   const email=$("#authEmail");if(email)email.focus();
 }
 function translateAuthError(error){
@@ -1885,7 +1886,7 @@ function translateAuthError(error){
     "invalid_credentials":"Email ou palavra-passe incorrectos.",
     "email_not_confirmed":"A conta existe, mas o email ainda não foi confirmado. Abra o email de confirmação antes de iniciar sessão.",
     "user_already_exists":"Já existe uma conta com este email. Tente iniciar sessão ou recuperar a palavra-passe.",
-    "weak_password":"A palavra-passe deve ter pelo menos 6 caracteres.",
+    "weak_password":"A palavra-passe deve ter pelo menos 8 caracteres.",
     "validation_failed":"Os dados introduzidos não são válidos.",
     "over_request_rate_limit":"Foram feitas demasiadas tentativas a partir desta ligação. Aguarde um pouco antes de tentar novamente.",
     "signup_disabled":"A criação de contas está temporariamente desactivada.",
@@ -1895,7 +1896,7 @@ function translateAuthError(error){
   if(messages[code])return messages[code];
   if(/invalid login credentials/i.test(message))return "Email ou palavra-passe incorrectos.";
   if(/email not confirmed/i.test(message))return "A conta existe, mas o email ainda não foi confirmado. Abra o email de confirmação antes de iniciar sessão.";
-  if(/password should be at least/i.test(message))return "A palavra-passe deve ter pelo menos 6 caracteres.";
+  if(/password should be at least/i.test(message))return "A palavra-passe deve ter pelo menos 8 caracteres.";
   if(/fetch|network/i.test(message))return "Falha de ligação. Verifique a internet e tente novamente.";
   return message||"Não foi possível concluir a operação.";
 }
@@ -1968,27 +1969,53 @@ async function syncSupabaseSession(session,eventName){
   showLegacyImportPrompt(uid);
 }
 
+function setSignupFeedback(message,isError=false){
+  const errorEl=$("#signupError"),statusEl=$("#signupStatus");
+  if(errorEl)errorEl.textContent=isError?String(message||""):"";
+  if(statusEl)statusEl.textContent=isError?"":String(message||"");
+}
+function authCheckedValues(name){
+  return Array.from(document.querySelectorAll('input[name="'+name+'"]:checked'))
+    .map(input=>String(input.value||"").trim()).filter(Boolean);
+}
 async function authenticate(mode){
-  if(!supabaseClient){setAuthFeedback("O serviço de contas Supabase não está disponível nesta instalação.",true);return;}
-  const email=$("#authEmail")?.value.trim()||"";
-  const password=$("#authPassword")?.value||"";
-  setAuthFeedback("");
-  if(!email||!password){setAuthFeedback("Preencha o email e a palavra-passe.",true);return;}
-  if(password.length<6){setAuthFeedback("A palavra-passe deve ter pelo menos 6 caracteres.",true);return;}
-
-  if(mode!=="login"&&signupConfirmationPendingEmail&&signupConfirmationPendingEmail.toLowerCase()!==email.toLowerCase()){
-    resetSignupConfirmationState();
+  if(!supabaseClient){
+    const message="O serviço de contas Supabase não está disponível nesta instalação.";
+    if(mode==="login")setAuthFeedback(message,true);else setSignupFeedback(message,true);
+    return;
+  }
+  const isSignup=mode!=="login";
+  const email=String($(isSignup?"#signupEmail":"#authEmail")?.value||"").trim().toLowerCase();
+  const password=String($(isSignup?"#signupPassword":"#authPassword")?.value||"");
+  const confirmPassword=String($("#signupConfirmPassword")?.value||"");
+  const displayName=String($("#signupDisplayName")?.value||"").trim();
+  const username=String($("#signupUsername")?.value||"").trim().toLowerCase();
+  const preferredLanguage=String($("#signupPreferredLanguage")?.value||"pt-AO");
+  const feedback=isSignup?setSignupFeedback:setAuthFeedback;
+  feedback("");
+  if(!email||!password){feedback("Preencha o email e a palavra-passe.",true);return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){feedback("Introduza um endereço de email válido.",true);return;}
+  if(isSignup){
+    if(displayName.length<2||displayName.length>80){feedback("O nome de apresentação deve ter entre 2 e 80 caracteres.",true);return;}
+    if(!/^[a-z0-9._-]{3,24}$/.test(username)){feedback("O nome de utilizador deve ter 3 a 24 caracteres e utilizar apenas letras, números, ponto, hífen ou underscore.",true);return;}
+    if(password.length<8){feedback("A palavra-passe deve ter pelo menos 8 caracteres.",true);return;}
+    if(password!==confirmPassword){feedback("As palavras-passe não coincidem.",true);return;}
+  }else if(!password){
+    feedback("Introduza a sua palavra-passe.",true);return;
   }
 
+  if(isSignup&&signupConfirmationPendingEmail&&signupConfirmationPendingEmail.toLowerCase()!==email){
+    resetSignupConfirmationState();
+  }
   setAuthBusy(true);
-  setAuthFeedback(mode==="login"?"A iniciar sessão…":(signupConfirmationPendingEmail?"A reenviar a confirmação…":"A criar a sua conta…"));
+  feedback(isSignup?(signupConfirmationPendingEmail?"A reenviar a confirmação…":"A criar a sua conta…"):"A iniciar sessão…");
   let signupCooldownSeconds=0;
   try{
-    if(mode==="login"){
+    if(!isSignup){
       const {error}=await supabaseClient.auth.signInWithPassword({email,password});
       if(error)throw error;
       setAuthFeedback("Sessão iniciada. A preparar a sua área de trabalho…");
-    }else if(signupConfirmationPendingEmail&&signupConfirmationPendingEmail.toLowerCase()===email.toLowerCase()){
+    }else if(signupConfirmationPendingEmail&&signupConfirmationPendingEmail.toLowerCase()===email){
       const {error}=await supabaseClient.auth.resend({
         type:"signup",
         email,
@@ -1996,42 +2023,57 @@ async function authenticate(mode){
       });
       if(error)throw error;
       signupCooldownSeconds=60;
-      setAuthFeedback("Novo email de confirmação solicitado. Verifique a sua caixa de entrada e a pasta de Spam.");
+      setSignupFeedback("Novo email de confirmação solicitado. Verifique a caixa de entrada e a pasta de Spam.");
     }else{
+      const profileMetadata={
+        display_name:displayName,
+        username,
+        preferred_language:preferredLanguage,
+        programming_level:document.querySelector('input[name="programmingLevel"]:checked')?.value||null,
+        development_interests:authCheckedValues("developmentInterests"),
+        known_technologies:authCheckedValues("knownTechnologies"),
+        learning_technologies:authCheckedValues("learningTechnologies"),
+        learning_goals:authCheckedValues("learningGoals")
+      };
       const {data,error}=await supabaseClient.auth.signUp({
-        email,password,
+        email,
+        password,
         options:{
-          data:{display_name:email.split("@")[0].slice(0,80)},
+          data:profileMetadata,
           emailRedirectTo:window.location.origin+window.location.pathname
         }
       });
       if(error)throw error;
       if(!data.session){
         if(Array.isArray(data.user?.identities)&&data.user.identities.length===0){
-          setAuthFeedback("Já existe uma conta com este email. Tente iniciar sessão ou recuperar a palavra-passe.",true);
+          setSignupFeedback("Já existe uma conta com este email. Tente iniciar sessão ou recuperar a palavra-passe.",true);
         }else{
           signupConfirmationPendingEmail=email;
           signupCooldownSeconds=60;
-          setAuthFeedback("Conta criada. Solicitámos um email de confirmação. Verifique a caixa de entrada e a pasta de Spam. O reenvio ficará disponível após a contagem.");
+          setSignupFeedback("Conta criada. Enviámos um email de confirmação. Abra a mensagem para validar o endereço e depois inicie sessão. O reenvio ficará disponível após a contagem.");
         }
       }else{
         resetSignupConfirmationState();
-        setAuthFeedback("Conta criada. A preparar a sua área de trabalho…");
+        setSignupFeedback("Conta criada. A preparar a sua área de trabalho…");
       }
     }
   }catch(error){
     console.error("Supabase Auth:",error);
     const code=String(error?.code||error?.error_code||"");
     const message=String(error?.message||"");
-    if(mode!=="login"&&(code==="over_email_send_rate_limit"||/for security purposes, you can only request this after/i.test(message))){
+    if(isSignup&&(code==="over_email_send_rate_limit"||/for security purposes, you can only request this after/i.test(message))){
       signupConfirmationPendingEmail=email;
       const match=message.match(/after\s+(\d+)\s+seconds?/i);
       signupCooldownSeconds=match?Number(match[1]):60;
     }
-    setAuthFeedback(translateAuthError(error),true);
+    if(isSignup&&(/profiles_username_lower_unique|duplicate key value.*username/i.test(message)||code==="23505")){
+      setSignupFeedback("Este nome de utilizador já está a ser utilizado. Escolhe outro e tenta novamente.",true);
+    }else{
+      feedback(translateAuthError(error),true);
+    }
   }finally{
     setAuthBusy(false);
-    if(mode!=="login"&&signupCooldownSeconds>0)startSignupConfirmationCooldown(signupCooldownSeconds);
+    if(isSignup&&signupCooldownSeconds>0)startSignupConfirmationCooldown(signupCooldownSeconds);
   }
 }
 async function requestPasswordRecovery(){
@@ -2050,9 +2092,10 @@ async function requestPasswordRecovery(){
 }
 function showPasswordRecovery(){
   passwordRecoveryMode=true;
+  document.body.classList.remove("auth-signup-mode");
   document.body.classList.add("auth-required");
-  $("#authForm").hidden=true;
-  $("#forgotPasswordBtn").hidden=true;
+  $("#authLoginView").hidden=true;
+  $("#authSignupView").hidden=true;
   $("#passwordRecoveryPanel").hidden=false;
   $("#localModeBtn").hidden=true;
   $("#passwordRecoveryStatus").textContent="O link foi validado. Defina uma nova palavra-passe.";
@@ -2063,7 +2106,7 @@ async function completePasswordRecovery(event){
   const password=$("#authNewPassword")?.value||"";
   const confirmPassword=$("#authConfirmPassword")?.value||"";
   const status=$("#passwordRecoveryStatus");
-  if(password.length<6){status.textContent="A palavra-passe deve ter pelo menos 6 caracteres.";return;}
+  if(password.length<8){status.textContent="A palavra-passe deve ter pelo menos 8 caracteres.";return;}
   if(password!==confirmPassword){status.textContent="As palavras-passe não coincidem.";return;}
   setAuthBusy(true);status.textContent="A actualizar a palavra-passe…";
   try{
@@ -2083,9 +2126,30 @@ async function completePasswordRecovery(event){
   }catch(error){console.error("Supabase password update:",error);status.textContent=translateAuthError(error);}
   finally{setAuthBusy(false);}
 }
+function showAuthLoginView(){
+  document.body.classList.remove("auth-signup-mode");
+  $("#authLoginView").hidden=false;
+  $("#authSignupView").hidden=true;
+  $("#passwordRecoveryPanel").hidden=true;
+  $("#forgotPasswordBtn").hidden=false;
+}
+function showAuthSignupView(){
+  document.body.classList.add("auth-signup-mode");
+  $("#authLoginView").hidden=true;
+  $("#authSignupView").hidden=false;
+  $("#passwordRecoveryPanel").hidden=true;
+  $("#signupDisplayName")?.focus();
+}
 $("#authForm")?.addEventListener("submit",event=>{event.preventDefault();authenticate("login");});
-$("#signupAuth")?.addEventListener("click",()=>authenticate("signup"));
+$("#signupForm")?.addEventListener("submit",event=>{event.preventDefault();authenticate("signup");});
+$("#showSignupView")?.addEventListener("click",showAuthSignupView);
+$("#backToLogin")?.addEventListener("click",showAuthLoginView);
+$("#goToLogin")?.addEventListener("click",showAuthLoginView);
 $("#authEmail")?.addEventListener("input",event=>{
+  const value=String(event.target?.value||"").trim();
+  if(signupConfirmationPendingEmail&&value.toLowerCase()!==signupConfirmationPendingEmail.toLowerCase())resetSignupConfirmationState();
+});
+$("#signupEmail")?.addEventListener("input",event=>{
   const value=String(event.target?.value||"").trim();
   if(signupConfirmationPendingEmail&&value.toLowerCase()!==signupConfirmationPendingEmail.toLowerCase())resetSignupConfirmationState();
 });
@@ -2094,9 +2158,7 @@ $("#passwordRecoveryForm")?.addEventListener("submit",completePasswordRecovery);
 $("#cancelPasswordRecoveryBtn")?.addEventListener("click",async()=>{
   if(supabaseClient)await supabaseClient.auth.signOut();
   passwordRecoveryMode=false;
-  $("#passwordRecoveryPanel").hidden=true;
-  $("#authForm").hidden=false;
-  $("#forgotPasswordBtn").hidden=false;
+  showAuthLoginView();
   showAuthGate("Entre na sua conta para continuar.");
 });
 $("#authPassword")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();authenticate("login");}});
@@ -2286,6 +2348,7 @@ function clearActiveAccountMemory(){
 }
 function showAuthGate(message="Entre na sua conta para continuar.",isError=false){
   document.body.classList.add("auth-required");
+  if(!passwordRecoveryMode)showAuthLoginView();
   setAuthFeedback(message,isError);
   updateAccountUI();
 }
