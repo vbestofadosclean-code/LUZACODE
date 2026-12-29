@@ -1929,12 +1929,23 @@ async function syncSupabaseSession(session,eventName){
   if(!user){
     if(currentUser){currentUser=null;localOnlyMode=false;clearActiveAccountMemory();}
     if(passwordRecoveryMode)return;
+    const sharedProfile=new URLSearchParams(window.location.search).get("profile");
+    if(sharedProfile&&supabaseClient){
+      document.body.classList.remove("auth-required");
+      document.body.classList.add("public-profile-route");
+      $("#localModeBtn").hidden=true;
+      try{await loadPublicProfessionalProfile(sharedProfile);showPage("profile");}
+      catch(error){showPage("profile");profileShowStatus(error.message||"Não foi possível abrir este perfil.",true);}
+      return;
+    }
+    document.body.classList.remove("public-profile-route");
     $("#localModeBtn").hidden=true;
     showAuthGate("Entre na sua conta para continuar.");
     $("#authStatus").textContent="A sessão não está iniciada.";
     return;
   }
   if(passwordRecoveryMode)return;
+  document.body.classList.remove("public-profile-route");
   const uid=String(user.id||"");
   if(!uid)return;
   if(currentUser?.uid===uid&&eventName!=="INITIAL_SESSION"){
