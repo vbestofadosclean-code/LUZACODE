@@ -12,8 +12,8 @@ for (const name of ["corsHeaders", "json", "bytesToB64", "b64urlToBytes", "decod
 assert.match(worker, /\/auth\/v1\/user/);
 assert.match(worker, /owner_id/);
 assert.match(worker, /AES-GCM/);
-assert.match(worker, /luzacode-preview\\.pages\\.dev/);
-assert.doesNotMatch(worker, /Access-Control-Allow-Origin["']?\\s*:\\s*["']\\*["']/);
+assert.ok(worker.includes('host.endsWith(".luzacode-preview.pages.dev")'));
+assert.ok(!worker.includes('"Access-Control-Allow-Origin":"*"'));
 
 assert.match(app, /const PROJECT_DATABASE_API_ENDPOINT=/);
 assert.match(app, /const user=currentUser;/);
