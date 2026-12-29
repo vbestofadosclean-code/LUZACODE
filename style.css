@@ -1886,3 +1886,35 @@ body.dark .auth-select{background:#0f1520;color:var(--text);border-color:var(--b
 body.auth-signup-mode .auth-screen{align-items:flex-start}
 body.auth-signup-mode .auth-layout{margin-top:8px;margin-bottom:24px}
 body.auth-signup-mode .auth-card{max-height:none;overflow:visible}
+
+
+/* Fase 4 — opções de personalização compactas, alinhadas com a referência mobile */
+.auth-disclosures{gap:8px;margin-top:18px}
+.auth-disclosure{border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;overflow:visible}
+.auth-disclosure:first-child{border-top:1px solid var(--border)}
+.auth-disclosure summary{min-height:48px;padding:10px 2px}
+.auth-disclosure summary strong{font-size:14px;font-weight:700}
+.auth-disclosure summary small{font-size:12px}
+.auth-disclosure-content{padding:9px 2px 12px;border-top:1px solid var(--border)}
+.auth-choice-field legend{font-size:13px;font-weight:600;margin:0 0 5px}
+.auth-choice{display:flex;align-items:center;gap:13px;min-height:43px;margin:0;padding:6px 3px;border:0;border-radius:0;background:transparent;font-size:16px;line-height:1.35}
+.auth-choice span{display:block}
+.auth-choice strong{font-size:16px;font-weight:400}
+.auth-choice small{font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}
+.auth-check-grid,.auth-check-grid-compact{display:flex;flex-direction:column;gap:0}
+.auth-check-choice{display:flex;align-items:center;gap:13px;min-height:43px;margin:0;padding:6px 3px;border:0;border-radius:0;background:transparent;font-size:16px;font-weight:400;line-height:1.35}
+.auth-check-choice span{overflow-wrap:anywhere}
+.auth-choice input,.auth-check-choice input{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;width:21px;height:21px;min-width:21px;min-height:21px;margin:0;flex:0 0 21px;border:2px solid #cbd0d6;border-radius:50%;background:transparent;cursor:pointer}
+.auth-choice input:checked,.auth-check-choice input:checked{border-color:var(--primary)}
+.auth-choice input:checked::before,.auth-check-choice input:checked::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--primary)}
+.auth-choice input:focus-visible,.auth-check-choice input:focus-visible{outline:3px solid rgba(79,70,229,.2);outline-offset:2px}
+.auth-sub-choice-field{margin-top:11px;padding-top:10px;border-top:1px solid var(--border)}
+.auth-optional-note{font-size:11px;margin:7px 0 0}
+body.dark .auth-choice,body.dark .auth-check-choice{background:transparent}
+@media(max-width:480px){
+  .auth-disclosure summary{min-height:46px;padding:9px 2px}
+  .auth-disclosure-content{padding:8px 2px 11px}
+  .auth-choice,.auth-check-choice{min-height:42px;padding:6px 2px;font-size:16px;gap:12px}
+  .auth-choice strong{font-size:16px}
+  .auth-choice input,.auth-check-choice input{width:21px;height:21px;min-width:21px;min-height:21px}
+}
