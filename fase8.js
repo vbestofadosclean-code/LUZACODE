@@ -48,6 +48,8 @@
     // change e um FileList vivo ficaria vazio depois de limpar o input.
     const selected=Array.from(fileList||[]);
     if(!selected.length)return;
+    const maxFileBytes=25*1024*1024,maxBatchBytes=50*1024*1024;
+    let totalImportedBytes=0;
     if(!activeRepositoryDetail||!activeRepositoryId)return toast("Abra primeiro um repositório.");
     if(!await repoPrepareDetailMutation())return;
     const conflicts=selected.filter(file=>(activeRepositoryDetail.files||[]).some(item=>
@@ -58,6 +60,9 @@
     let failed=0;
     for(const picked of selected){
       try{
+        const pickedBytes=Number(picked.size)||0;
+        if(pickedBytes>maxFileBytes)throw new Error("O limite por ficheiro é 25 MB.");
+        if(totalImportedBytes+pickedBytes>maxBatchBytes)throw new Error("Esta selecção ultrapassa 50 MB no total. Importe os restantes ficheiros numa segunda selecção.");
         const bytes=new Uint8Array(await picked.arrayBuffer());
         const isText=isTextPayload(picked.name,picked.type,bytes);
         const content=isText?new TextDecoder("utf-8").decode(bytes):bytesToBase64(bytes);
@@ -66,14 +71,15 @@
         repoValidateCloudSize([{id:"import",name:original,parentId:null,content:content,binary:!isText,mimeType:picked.type||mime}],"ficheiro importado");
         let target=replace?(activeRepositoryDetail.files||[]).find(item=>!item.parentId&&!used.has(String(item.id))&&String(item.name).toLowerCase()===original.toLowerCase()):null;
         if(target){
-          target.content=content;target.binary=!isText;target.mimeType=picked.type||mime;used.add(String(target.id));created.push(target);
+          target.content=content;target.binary=!isText;target.mimeType=picked.type||mime;target.size=pickedBytes;
         }else{
           const dot=original.lastIndexOf("."),base=dot>0?original.slice(0,dot):original,ext=dot>0?original.slice(dot):"";
           let name=original,n=2;
           const taken=()=> (activeRepositoryDetail.files||[]).some(item=>!item.parentId&&String(item.name).toLowerCase()===name.toLowerCase())||created.some(item=>String(item.name).toLowerCase()===name.toLowerCase());
           while(taken())name=base+" ("+(n++)+")"+ext;
-          const file={id:createNodeId("rfile"),name:name,parentId:null,content:content,binary:!isText,mimeType:picked.type||mime,order:Date.now()+created.length};
+          const file={id:createNodeId("rfile"),name:name,parentId:null,content:content,binary:!isText,mimeType:picked.type||mime,size:pickedBytes,order:Date.now()+created.length};
           activeRepositoryDetail.files.push(file);created.push(file);
+        totalImportedBytes+=pickedBytes;
         }
       }catch(error){
         console.warn("Não foi possível importar",picked&&picked.name,error);
