@@ -194,11 +194,13 @@ function renderProfessionalProfile(){
   const edit=$("#profileEditBtn"),share=$("#profileShareBtn"),returnButton=$("#profileReturnOwnBtn"),privacy=$("#profilePrivacyPanel");
   if(edit)edit.hidden=isPublic;
   if(share)share.hidden=isPublic;
-  if(returnButton)returnButton.hidden=!isPublic;
+  if(returnButton)returnButton.hidden=!isPublic||!currentUser;
   if(privacy)privacy.hidden=isPublic;
   $("#profileAvatarChangeLabel").hidden=isPublic;
   $("#profileCoverChangeLabel").hidden=isPublic;
   profileRenderProjects(profile,isPublic);
+  const allProjectsButton=document.querySelector("#profile .profile-card-heading [data-go=projects]");
+  if(allProjectsButton)allProjectsButton.hidden=isPublic;
   if(!isPublic)profileRenderPrivacy(profile);
   void profileRefreshMediaUrls(profile,isPublic);
 }
