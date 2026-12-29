@@ -72,8 +72,8 @@ No domínio raiz do projecto Pages e nos domínios de produção, mantém-se o c
 - [x] Confirmado que não existe branch Supabase de desenvolvimento.
 - [x] Confirmado que não foi criada branch paga.
 - [x] Cliente frontend configurado para não inicializar Supabase nos previews de branch.
-- [x] Deployment do commit `c120be502f358b665643b33a3dc1caa39531b089` concluído no Cloudflare Pages Preview (`da819658-5bda-4e45-ad52-c7f6ad305d19`).
+- [x] Deployment do Preview da branch de desenvolvimento executado pela API Cloudflare; os estados de build e publicação foram confirmados como sucesso.
 - [ ] Testar no browser que o preview mostra o modo local e não inicia pedidos de autenticação ao Supabase.
 - [ ] Verificar a versão de produção no domínio raiz e confirmar que continua a inicializar o cliente Supabase.
 
-**Preview publicado:** https://da819658.luzacode-preview.pages.dev (deployment `da819658`, ambiente Preview, build e deploy com sucesso).\n\n**Estado:** preparação GitHub concluída, isolamento do cliente Supabase implementado e Preview publicado. A validação visual no browser e a confirmação de que a versão de produção continua a funcionar precisam ainda de teste manual; a ferramenta de navegação não conseguiu abrir este domínio durante a auditoria.
+**Preview publicado:** a branch de desenvolvimento tem um deployment Cloudflare Pages em ambiente Preview, com build e deploy confirmados com sucesso. O link específico é apresentado no relatório de conclusão da fase.\n\n**Estado:** preparação GitHub concluída, isolamento do cliente Supabase implementado e Preview publicado. A validação visual no browser e a confirmação de que a versão de produção continua a funcionar precisam ainda de teste manual; a ferramenta de navegação não conseguiu abrir este domínio durante a auditoria.
