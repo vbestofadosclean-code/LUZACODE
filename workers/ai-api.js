@@ -35,6 +35,113 @@ function validateProjectReference(projectId){
 function safeText(value,max){
   return String(value??"").replace(/\u0000/g,"").slice(0,max);
 }
+
+const AI_PERMISSION_KEYS = [
+  "projects.read_list","projects.read_all","projects.read_other_metadata","projects.read_other_files",
+  "projects.create","projects.update","projects.delete","projects.organize","projects.clone",
+  "files.read","files.create","files.update","files.delete","attachments.read",
+  "code.tests.run","dependencies.install","commands.execute",
+  "database.read_connections","database.read_data","database.update_data","database.read_schema",
+  "database.modify_schema","database.connect","database.replace","database.backup",
+  "deploy.read","deploy.preview","deploy.publish","deploy.update","deploy.configure","deploy.connect",
+  "deploy.replace","deploy.domains.manage","plugins.read","plugins.connect","plugins.use","plugins.disconnect",
+  "repository.commits.create","repository.branches.create"
+];
+
+function normalizeStoredAIPermissions(value,scope){
+  const source=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
+  const has=(...keys)=>keys.some(key=>source[key]===true);
+  const allProjects=scope==="global"&&has("projects.read_all","allProjects");
+  return {
+    allProjects:allProjects,
+    projectList:scope==="global"&&(allProjects||has("projects.read_list","projectList")),
+    otherProjectsRead:scope==="project"&&has("projects.read_other_metadata","otherProjectsRead"),
+    otherProjectsReadFiles:scope==="project"&&has("projects.read_other_files","otherProjectsReadFiles"),
+    readFiles:has("files.read","readFiles"),
+    attachments:has("attachments.read","attachments"),
+    editFiles:has("files.update","editFiles"),
+    runCode:has("code.tests.run","runCode"),
+    database:has("database.read_connections","database.read_data","database.read_schema","database.modify_schema","database.connect","database.replace","database"),
+    deploy:has("deploy.preview","deploy"),
+    commits:scope==="project"&&has("repository.commits.create","commits"),
+    branches:scope==="project"&&has("repository.branches.create","branches")
+  };
+}
+
+async function supabaseRestRows(auth,env,table,params){
+  const config=supabaseAuthConfig(env);
+  const url=new URL("/rest/v1/"+table,config.base);
+  for(const [key,value] of Object.entries(params||{}))url.searchParams.set(key,String(value));
+  let response;
+  try{
+    response=await fetch(url.toString(),{
+      method:"GET",
+      headers:{apikey:config.key,Authorization:"Bearer "+auth.token,Accept:"application/json"},
+      signal:AbortSignal.timeout(10000)
+    });
+  }catch(_){throw new Error("Não foi possível consultar as permissões guardadas no Supabase.");}
+  if(response.status===401||response.status===403)throw new Error("A sessão não tem autorização para consultar este recurso.");
+  if(response.status===404)throw new Error("A estrutura de segurança da Fase 2 ainda não está aplicada ao ambiente de dados.");
+  if(!response.ok)throw new Error("Não foi possível validar as permissões no servidor.");
+  const rows=await response.json().catch(()=>null);
+  if(!Array.isArray(rows))throw new Error("A resposta de permissões do servidor não é válida.");
+  return rows;
+}
+
+async function loadAIPermissions(auth,env,scope,projectId){
+  const params={
+    select:"permissions",
+    owner_id:"eq."+auth.uid,
+    scope:"eq."+scope,
+    limit:"1"
+  };
+  params.project_id=scope==="project"?"eq."+projectId:"is.null";
+  const rows=await supabaseRestRows(auth,env,"ai_permission_settings",params);
+  return normalizeStoredAIPermissions(rows[0]?.permissions,scope);
+}
+
+async function verifyOwnedProjectIds(auth,env,projectIds){
+  const ids=[...new Set((projectIds||[]).map(id=>safeText(id,160)).filter(Boolean))].slice(0,100);
+  if(!ids.length)return new Set();
+  for(const id of ids)validateProjectReference(id);
+  const inFilter="in.("+ids.map(id=>JSON.stringify(id)).join(",")+")";
+  const rows=await supabaseRestRows(auth,env,"projects",{
+    select:"id",
+    owner_id:"eq."+auth.uid,
+    id:inFilter,
+    limit:"100"
+  });
+  return new Set(rows.map(row=>String(row.id)));
+}
+
+async function recordAIActivity(auth,env,entry){
+  try{
+    const config=supabaseAuthConfig(env);
+    const response=await fetch(config.base+"/rest/v1/ai_activity_log",{
+      method:"POST",
+      headers:{
+        apikey:config.key,
+        Authorization:"Bearer "+auth.token,
+        "Content-Type":"application/json",
+        Prefer:"return=minimal"
+      },
+      body:JSON.stringify({
+        owner_id:auth.uid,
+        scope:entry.scope,
+        project_id:entry.projectId||null,
+        actor:entry.scope==="project"?"project_ai":"main_ai",
+        action_key:safeText(entry.actionKey,100),
+        outcome:entry.outcome||"success",
+        summary:safeText(entry.summary,500),
+        details:entry.details&&typeof entry.details==="object"?entry.details:{}
+      }),
+      signal:AbortSignal.timeout(8000)
+    });
+    if(!response.ok)console.warn("LUZACODE AI: não foi possível guardar o resumo de actividade.",response.status);
+  }catch(_){
+    // O registo de actividade não deve impedir uma resposta ou uma operação validada.
+  }
+}
 function safeFilePath(value){
   const path=safeText(value,180).replace(/\\/g,"/");
   if(!path||path.startsWith("/")||path.split("/").includes(".."))return false;
@@ -46,16 +153,21 @@ function cleanProjects(raw,scope,projectId,permissions){
   if(!Array.isArray(raw))return [];
   const cleaned=raw.slice(0,100).map(project=>{
     const id=safeText(project?.id,160);
+    const isCurrentProject=scope==="project"&&id===projectId;
+    const mayReadFiles=scope==="global"
+      ?permissions.allProjects&&permissions.readFiles
+      :(isCurrentProject?permissions.readFiles:permissions.otherProjectsReadFiles);
     return {
       id:id,name:safeText(project?.name,100),description:safeText(project?.description,500),
       branch:safeText(project?.branch,80),
-      filesTruncated:project?.filesTruncated===true,files:permissions.readFiles&&Array.isArray(project?.files)?project.files.slice(0,80).filter(file=>safeFilePath(file?.path)).map(file=>({
+      filesTruncated:project?.filesTruncated===true,files:mayReadFiles&&Array.isArray(project?.files)?project.files.slice(0,80).filter(file=>safeFilePath(file?.path)).map(file=>({
         path:safeText(file.path,180),content:safeText(file.content,8000),
         binary:!!file.binary,mimeType:safeText(file.mimeType,120)
       })):[],
     };
   }).filter(project=>!!project.id);
-  return scope==="project"?cleaned.filter(project=>project.id===projectId).slice(0,1):cleaned;
+  if(scope==="project")return cleaned.filter(project=>project.id===projectId||permissions.otherProjectsRead).slice(0,100);
+  return permissions.projectList?cleaned:[];
 }
 function cleanHistory(raw){
   if(!Array.isArray(raw))return [];
@@ -130,7 +242,9 @@ const ACCOUNT_PLUGIN_API="https://luzacode-account-plugins-preview.vbestofadoscl
 const PLUGIN_PREVIEW_PROVIDERS=["cloudflare","netlify","vercel"];
 function aiPluginTools(scope,permissions){
   const tools=[];
-  const canRead=scope==="project"?(permissions.readFiles===true):(permissions.allProjects===true&&permissions.readFiles===true);
+  const canRead=scope==="project"
+    ?(permissions.readFiles===true||permissions.otherProjectsReadFiles===true)
+    :(permissions.allProjects===true&&permissions.readFiles===true);
   const canUseAccountPlugins=scope==="global"&&(permissions.database===true||permissions.deploy===true);
   const canUseProjectPlugins=scope==="project";
   const canManageProjectPlugins=canUseProjectPlugins||(scope==="global"&&permissions.allProjects===true);
@@ -232,13 +346,17 @@ async function executeAIPluginTool(call,context){
     }
   }
   const projectId=safeText(args.projectId||context.projectId,160);
-  const isProjectScope=context.scope==="project"&&projectId===context.projectId;
+  const isCurrentProject=context.scope==="project"&&projectId===context.projectId;
+  const isOtherProjectRead=context.scope==="project"&&context.permissions.otherProjectsRead===true&&context.projects.some(item=>String(item.id)===projectId);
   const isGlobalScope=context.scope==="global"&&context.permissions.allProjects===true&&context.projects.some(item=>String(item.id)===projectId);
-  if(!isProjectScope&&!isGlobalScope)return {ok:false,error:"Projecto fora do âmbito autorizado para esta IA."};
+  if(!isCurrentProject&&!isOtherProjectRead&&!isGlobalScope)return {ok:false,error:"Projecto fora do âmbito autorizado para esta IA."};
   const project=context.projects.find(item=>String(item.id)===projectId);
   if(!project)return {ok:false,error:"Projecto não autorizado nesta conversa."};
   if(fn.name==="read_project_files"){
-    if(!context.permissions.readFiles)return {ok:false,error:"Leitura de ficheiros não autorizada."};
+    const mayRead=isCurrentProject?context.permissions.readFiles:
+      (isOtherProjectRead?context.permissions.otherProjectsReadFiles:
+        (isGlobalScope&&context.permissions.readFiles));
+    if(!mayRead)return {ok:false,error:"Leitura de ficheiros não autorizada neste projecto."};
     const files=Array.isArray(project.files)?project.files.filter(file=>!file.binary).slice(0,80):[];
     let remaining=42000;const selected=[];
     for(const file of files){if(remaining<=0)break;const content=safeText(file.content,Math.min(8000,remaining));remaining-=content.length;selected.push({path:file.path,content:content,binary:!!file.binary,mimeType:file.mimeType||""});}
@@ -286,14 +404,20 @@ async function handlePluginExecute(request,env,cors){
   const raw=await request.text();
   if(raw.length>12*1024*1024)return json({error:"O pedido ultrapassa o limite de 12 MB."},413,cors);
   let body;try{body=JSON.parse(raw);}catch{return json({error:"O pedido não é válido."},400,cors);}
-  const projectId=safeText(body.projectId,160),provider=safeText(body.provider,24).toLowerCase(),permissions=body.permissions||{};
+  const projectId=safeText(body.projectId,160),provider=safeText(body.provider,24).toLowerCase();
   const scope=body.scope==="project"?"project":"global";
   const activeProjectId=safeText(body.activeProjectId,160);
-  const authorizedIds=Array.isArray(body.authorizedProjectIds)?body.authorizedProjectIds.map(id=>safeText(id,160)).slice(0,100):[];
+  if(!projectId)return json({error:"Projecto não indicado."},400,cors);
+  validateProjectReference(projectId);
+  if(scope==="project"&&activeProjectId!==projectId)
+    return json({error:"A IA de projecto só pode actuar no projecto actualmente aberto."},403,cors);
+  const permissions=await loadAIPermissions(auth,env,scope,scope==="project"?projectId:"");
+  const owned=await verifyOwnedProjectIds(auth,env,[projectId]);
+  if(!owned.has(projectId))return json({error:"O projecto não pertence à conta autenticada."},403,cors);
   const allowed=scope==="project"
-    ?permissions.deploy===true&&activeProjectId===projectId&&authorizedIds.length===1&&authorizedIds[0]===projectId
-    :permissions.allProjects===true&&permissions.deploy===true&&authorizedIds.includes(projectId);
-  if(body.confirmed!==true||!allowed)return json({error:"A pré-visualização exige a permissão de Deploy no âmbito correcto e confirmação explícita."},403,cors);
+    ?permissions.deploy===true
+    :permissions.allProjects===true&&permissions.deploy===true;
+  if(body.confirmed!==true||!allowed)return json({error:"A pré-visualização exige permissão guardada no servidor, âmbito correcto e confirmação explícita."},403,cors);
   if(!PLUGIN_PREVIEW_PROVIDERS.includes(provider))return json({error:"Fornecedor não disponível para este plugin."},400,cors);
   if(!Array.isArray(body.files)||!body.files.length)return json({error:"O projecto não tem ficheiros para publicar."},400,cors);
   const maxFiles=400;
@@ -315,6 +439,11 @@ async function handlePluginExecute(request,env,cors){
   });
   const data=await upstream.json().catch(()=>({}));
   if(!upstream.ok)return json({error:safeText(data.error||"Não foi possível criar a pré-visualização.",500)},upstream.status,cors);
+  await recordAIActivity(auth,env,{
+    scope:scope,projectId:projectId,actionKey:"deploy.preview.requested",outcome:"success",
+    summary:"A IA solicitou uma pré-visualização do projecto.",
+    details:{provider:provider,environment:"preview"}
+  });
   return json({deployment:data.deployment||null,history:data.history||[]},200,cors);
 }
 
@@ -327,17 +456,6 @@ async function handleChat(request,env,cors){
   if(raw.length>7*1024*1024)return json({error:"O pedido ultrapassa o limite de 7 MB."},413,cors);
   let body;try{body=JSON.parse(raw);}catch{return json({error:"O pedido enviado não é válido."},400,cors);}
   const scope=body.scope==="project"?"project":"global";
-  const permissions={
-    allProjects:scope==="global"&&body.permissions?.allProjects===true,
-    projectList:scope==="global"&&(body.permissions?.projectList===true||body.permissions?.allProjects===true),
-    readFiles:body.permissions?.readFiles===true,
-    attachments:body.permissions?.attachments===true,
-    editFiles:scope==="project"&&body.permissions?.editFiles===true,
-    database:(scope==="project"&&body.permissions?.database===true)||(scope==="global"&&body.permissions?.database===true),
-    deploy:(scope==="project"&&body.permissions?.deploy===true)||(scope==="global"&&body.permissions?.deploy===true),
-    commits:scope==="project"&&body.permissions?.commits===true,
-    branches:scope==="project"&&body.permissions?.branches===true
-  };
   const prompt=safeText(body.prompt,8000).trim();
   if(!prompt&&!Array.isArray(body.attachments))return json({error:"Escreva uma mensagem ou adicione um anexo."},400,cors);
   let projectId="";
@@ -345,18 +463,26 @@ async function handleChat(request,env,cors){
     projectId=safeText(body.projectId,160);
     validateProjectReference(projectId);
   }
-  // O Worker recebe apenas o contexto que o utilizador autorizou no navegador; não lê documentos Firestore.
-  // A autenticação Supabase é validada pelo serviço Auth. O contexto de ficheiros recebido é tratado como entrada do utilizador e não substitui as verificações de propriedade feitas pelo Worker de dados.
-  const projects=cleanProjects(body.projects,scope,projectId,permissions);
-  const uniqueIds=[...new Set((scope==="project"?[projectId]:projects.map(item=>item.id)).filter(Boolean))].slice(0,100);
+  // As permissões enviadas pelo navegador nunca são fonte de autorização.
+  // O Worker consulta a configuração guardada e protegida por RLS.
+  const permissions=await loadAIPermissions(auth,env,scope,projectId);
+  const incomingProjects=Array.isArray(body.projects)?body.projects.slice(0,100):[];
+  const eligibleProjects=scope==="project"
+    ?incomingProjects.filter(item=>String(item?.id||"")===projectId||permissions.otherProjectsRead)
+    :(permissions.projectList?incomingProjects:[]);
+  const candidateIds=[...(scope==="project"?[projectId]:[]),...eligibleProjects.map(item=>safeText(item?.id,160))];
+  const uniqueIds=[...new Set(candidateIds.filter(Boolean))].slice(0,100);
   for(const id of uniqueIds)validateProjectReference(id);
-  const safeProjects=projects.filter(item=>uniqueIds.includes(item.id));
-  if(scope==="project")for(let i=safeProjects.length-1;i>=0;i--)if(safeProjects[i].id!==projectId)safeProjects.splice(i,1);
+  const ownedProjectIds=await verifyOwnedProjectIds(auth,env,uniqueIds);
+  if(scope==="project"&&!ownedProjectIds.has(projectId))
+    return json({error:"O projecto actual não pertence à conta autenticada."},403,cors);
+  const verifiedProjects=eligibleProjects.filter(item=>ownedProjectIds.has(safeText(item?.id,160)));
+  const safeProjects=cleanProjects(verifiedProjects,scope,projectId,permissions);
   if(scope==="project"&&!safeProjects.some(item=>item.id===projectId)){
     safeProjects.unshift({id:projectId,name:safeText(body.currentProjectName,100),description:"",branch:"",files:[]});
   }
   const attachments=cleanAttachments(body.attachments,permissions);
-  const context=buildContextText(body,permissions,safeProjects,attachments.documents,scope);
+  const context=buildContextText({...body,permissions:permissions},permissions,safeProjects,attachments.documents,scope);
   const system=[
     "És o LUZACODE AI, um assistente profissional de desenvolvimento de software integrado na plataforma LUZACODE.",
     "Responde em português claro, de preferência português usado em Angola, salvo se o utilizador escrever noutra língua.",
@@ -366,7 +492,7 @@ async function handleChat(request,env,cors){
     "Não inventes factos, funcionalidades, nomes de APIs, resultados de testes, ficheiros, ligações ou estados de serviços. Usa apenas o contexto recebido e resultados reais das ferramentas. Se não tiveres dados suficientes, diz exactamente o que falta e faz no máximo uma pergunta essencial.",
     "Distingue sempre o que foi confirmado, o que é uma proposta e o que ainda precisa de ser testado. Quando houver incerteza, declara-a em vez de adivinhar. Não transformes uma possibilidade numa garantia.",
     "Quando propuseres código, usa blocos de código Markdown e indica o nome do ficheiro no cabeçalho quando souberes qual é. Explica o motivo da mudança e os passos necessários, sem repetir detalhes irrelevantes.",
-    "A IA principal só acede a todos os projectos quando allProjects está autorizado. A IA dentro de um projecto só recebe o projecto aberto. Alterações a ficheiros, commits, branches e Deploy exigem permissões próprias e confirmação explícita.",
+    "A IA principal só consulta metadados de projectos quando a permissão correspondente está activa e só acede ao conteúdo de todos os projectos quando a permissão de acesso global está activa. A IA dentro de um projecto pode consultar outros projectos apenas em leitura, quando as permissões de leitura cruzada estão activas; nunca pode modificar outros projectos. Alterações, commits, branches e Deploy exigem permissões guardadas no servidor e confirmação explícita para operações críticas.",
     "As ligações globais dos Plugins pertencem à conta externa do utilizador, não a um projecto LUZACODE. As permissões de Bases de dados e Deploy são independentes da permissão de acesso a todos os projectos. Consulta apenas o estado das ligações autorizadas; não afirmes que executaste operações externas que ainda não estejam implementadas e confirmadas.",
     "Na IA principal, os Plugins de conta podem consultar o estado das ligações e listar recursos existentes nas contas externas conectadas, apenas em leitura. Não criam, alteram ou apagam recursos nesta fase. Nunca revelam credenciais. A ligação não concede acesso ao código dos projectos LUZACODE.",
     "Plugins de Deploy podem preparar pré-visualizações apenas em Cloudflare Pages, Netlify e Vercel; o Render não é acionado pela IA. Nunca publiques em produção. Cada acção exige confirmação explícita.",
@@ -401,6 +527,11 @@ async function handleChat(request,env,cors){
   }
   const answer=extractAnswer(result);
   if(!answer)throw new Error("O modelo terminou sem devolver texto. Tente simplificar o pedido ou retirar um anexo.");
+  await recordAIActivity(auth,env,{
+    scope:scope,projectId:projectId,actionKey:"chat.response",outcome:"success",
+    summary:"A IA respondeu numa conversa.",
+    details:{model:"@cf/google/gemma-4-26b-a4b-it",pendingActions:pendingActions.length}
+  });
   return json({answer:answer,pendingActions:pendingActions,model:"@cf/google/gemma-4-26b-a4b-it",usage:result?.usage||null},200,cors);
 }
 export default {
