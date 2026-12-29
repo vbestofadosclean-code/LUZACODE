@@ -5,6 +5,44 @@ const decoder = new TextDecoder();
 const LEGACY_FIREBASE_PROVIDER_PROJECT_ID = "luzacode-5ed59";
 let mongoRequestId = 1;
 
+function corsHeaders(request){
+  const origin=request.headers.get("Origin")||"";
+  const headers={"Vary":"Origin","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Max-Age":"86400"};
+  if(!origin)return headers;
+  try{
+    const parsed=new URL(origin),host=parsed.hostname.toLowerCase();
+    const trusted=parsed.protocol==="https:"&&!parsed.port&&(host==="luzacode-preview.pages.dev"||host.endsWith(".luzacode-preview.pages.dev"));
+    if(trusted)headers["Access-Control-Allow-Origin"]=origin;
+  }catch(_){}
+  return headers;
+}
+function json(value,status=200,headers={}){
+  return new Response(JSON.stringify(value),{status,headers:{...headers,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+}
+function bytesToB64(value){
+  const bytes=value instanceof Uint8Array?value:new Uint8Array(value||[]);
+  let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode.apply(null,bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+  return btoa(binary);
+}
+function b64urlToBytes(value){
+  let encoded=String(value||"").trim();
+  if(!/^[A-Za-z0-9+/_-]*={0,2}$/.test(encoded))throw new Error("Conteúdo Base64 inválido.");
+  encoded=encoded.replace(/-/g,"+").replace(/_/g,"/").replace(/=+$/g,"");
+  if(encoded.length%4===1)throw new Error("Conteúdo Base64 inválido.");
+  encoded+="=".repeat((4-encoded.length%4)%4);
+  const binary=atob(encoded),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+function decodeJwtPart(value){
+  if(typeof value!=="string"||!value||value.length>8192)throw new Error("A chave JWT do fornecedor não é válida.");
+  let payload;
+  try{payload=JSON.parse(decoder.decode(b64urlToBytes(value)));}catch(_){throw new Error("A chave JWT do fornecedor não contém um payload válido.");}
+  if(!payload||typeof payload!=="object"||Array.isArray(payload))throw new Error("O payload JWT do fornecedor não é válido.");
+  return payload;
+}
+
 function supabaseAuthConfig(env){
   const base=String(env?.SUPABASE_URL||"").trim().replace(/\/+$/,"");
   const key=String(env?.SUPABASE_PUBLISHABLE_KEY||"").trim();
