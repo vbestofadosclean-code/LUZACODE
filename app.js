@@ -7186,25 +7186,30 @@ function projectDatabaseCloseModal(){
   modal.hidden=true;
   document.body.classList.remove("provider-modal-open");
   projectDatabaseCurrentProvider="";
+  const fields=$("#databaseConnectionFields");
+  if(fields)fields.replaceChildren();
+  projectDatabaseShowFeedback("",false);
   if(projectDatabaseModalReturnFocus&&typeof projectDatabaseModalReturnFocus.focus==="function")projectDatabaseModalReturnFocus.focus();
   projectDatabaseModalReturnFocus=null;
 }
 
+const PROJECT_DATABASE_API_ENDPOINT="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/database";
+
 async function projectDatabaseRequest(method,body){
-  const user=firebaseAuth?.currentUser||currentUser;
+  const user=currentUser;
   if(!user||typeof user.getIdToken!=="function")throw new Error("Inicie sessão novamente no LUZACODE.");
   const projectId=String(activeProjectWorkspaceId||"");
   if(!projectId)throw new Error("Abra primeiro um projecto.");
   const send=async forceRefresh=>{
     const token=await user.getIdToken(!!forceRefresh);
-    const options={method:method,headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}};
-    let url="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/database?projectId="+encodeURIComponent(projectId);
-    if(method==="POST"){
+    const endpoint=new URL(PROJECT_DATABASE_API_ENDPOINT);
+    const options={method:method,credentials:"omit",cache:"no-store",headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}};
+    if(method==="GET")endpoint.searchParams.set("projectId",projectId);
+    else if(method==="POST"){
       options.headers["Content-Type"]="application/json";
       options.body=JSON.stringify({...body,projectId:projectId});
-      url="https://luzacode-database-api-fase5-preview.vbestofadosclean.workers.dev/api/database";
-    }
-    return fetch(url,options);
+    }else throw new Error("Método não permitido para a API de bases de dados.");
+    return fetch(endpoint.toString(),options);
   };
   let response=await send(false);
   if(response.status===401)response=await send(true);
