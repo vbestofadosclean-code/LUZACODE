@@ -22,7 +22,7 @@ for (const feature of ["createProjectFromWizard","createWizardFiles","projectWiz
   contains(app, feature, "lógica " + feature);
 }
 contains(app, "if(editorProject?.runtimeReady===false)", "protecção do preview sem runtime");
-contains(app, "Será activada na Fase 3", "aviso de runtime adiado");
+contains(app, "será activada na Fase 3", "aviso de runtime adiado");
 contains(app, 'p.runtimeReady=p.runtimeReady===undefined?p.runtimeTarget==="browser":p.runtimeReady;', "normalização compatível com projectos legados");
 contains(app, "projectType:project.projectType", "persistência cloud de metadados");
 contains(app, "projectType:x.projectType", "recuperação cloud de metadados");
@@ -32,4 +32,4 @@ contains(css, ".pw-type-card:focus-visible", "foco acessível");
 contains(workflow, "node tests/phase2-project-wizard.test.cjs", "teste incluído no CI");
 assert.equal((app.match(/function newProject\(/g)||[]).length,1,"newProject deve ter uma única declaração");
 assert.equal((html.match(/id="projectWizardModal"/g)||[]).length,1,"modal não pode estar duplicado");
-console.log("Fase 2: assistente, 5 tipos, 8 modelos e compatibilidade verificados.");
+console.log("Fase 2: assistente, 5 tipos, 9 modelos e compatibilidade verificados.");
