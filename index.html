@@ -715,47 +715,172 @@ console.log(saudar());</pre>
   </section>
 </div>
 
-<section id="settings" class="page">
-  <div class="page-head">
-    <div><span class="eyebrow">CONTA E PREFERÊNCIAS</span><h1>Perfil e definições</h1><p>Consulte a sua conta e personalize a experiência do LUZACODE.</p></div>
+<section id="settings" class="page settings-page">
+  <div class="page-head settings-page-head">
+    <div><span class="eyebrow">CONTA E PREFERÊNCIAS</span><h1>Definições</h1><p>Controla a tua conta e personaliza o funcionamento do LUZACODE.</p></div>
+    <span id="settingsSyncStatus" class="settings-sync-status" role="status" aria-live="polite">Preferências neste dispositivo</span>
   </div>
-  <div class="profile-settings-grid">
-    <section class="settings-card account-profile-card">
-      <div class="profile-avatar-large" id="profileAvatar">L</div>
-      <div class="profile-account-copy">
-        <span class="eyebrow">PERFIL</span>
-        <h2 id="profileDisplayName">A sua conta</h2>
-        <p id="profileEmail">Sem sessão iniciada</p>
-        <span class="profile-account-state" id="profileAccountState">Sessão não iniciada</span>
-      </div>
-      <button class="secondary account-action" id="accountBtnSettings" type="button">Entrar</button>
-    </section>
-    <section class="settings-card">
-      <span class="eyebrow">APARÊNCIA</span>
-      <h2>Personalizar interface</h2>
-      <p>Escolha o tema de visualização do ambiente de trabalho.</p>
-      <button class="theme-setting-button" type="button" data-theme-toggle><span class="theme-setting-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-sun-moon"></use></svg></span><span><strong>Tema de visualização</strong><small>Alternar entre tema claro e escuro</small></span><span class="theme-setting-action" id="themeSettingAction">Ativar tema escuro</span></button>
-    </section>
-    <section class="settings-card orientation-settings-card">
-      <span class="eyebrow">UTILIZAÇÃO NO TELEMÓVEL</span>
-      <h2>Orientação horizontal</h2>
-      <p>Prepare a interface para aproveitar melhor o espaço quando utilizar o telemóvel na horizontal. O bloqueio automático depende do suporte do navegador.</p>
-      <label class="orientation-toggle" for="landscapePreference">
-        <span class="orientation-toggle-icon" aria-hidden="true"><svg class="luza-icon" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10h10M7 14h6"/></svg></span>
-        <span class="orientation-toggle-copy"><strong>Preferir modo horizontal</strong><small id="landscapePreferenceHint">Ajustar a interface quando o ecrã estiver na horizontal.</small></span>
-        <input id="landscapePreference" type="checkbox" role="switch" aria-label="Preferir modo horizontal">
-      </label>
-    </section>
-    <section class="settings-card preserved-learning-card">
-      <span class="eyebrow">CONTEÚDOS PRESERVADOS</span>
-      <h2>Aprendizagem e prática</h2>
-      <p>Os cursos, desafios e o progresso já guardado continuam preservados. Estas áreas deixam de ocupar a navegação principal, mas continuam acessíveis.</p>
-      <div class="settings-link-row">
-        <button class="secondary" type="button" data-go="courses">Abrir cursos</button>
-        <button class="secondary" type="button" data-go="challenges">Abrir desafios</button>
-        <button class="secondary" type="button" data-go="favorites">Ver favoritos</button>
-      </div>
-    </section>
+
+  <section class="settings-card account-profile-card settings-account-summary">
+    <div class="profile-avatar-large" id="profileAvatar">L</div>
+    <div class="profile-account-copy">
+      <span class="eyebrow">CONTA ACTUAL</span>
+      <h2 id="profileDisplayName">A sua conta</h2>
+      <p id="profileEmail">Sem sessão iniciada</p>
+      <span class="profile-account-state" id="profileAccountState">Sessão não iniciada</span>
+    </div>
+    <button class="secondary account-action" id="accountBtnSettings" type="button">Entrar</button>
+  </section>
+
+  <div class="settings-layout">
+    <nav class="settings-category-nav" id="settingsNav" role="tablist" aria-label="Categorias de definições" aria-orientation="vertical">
+      <button class="settings-category active" type="button" role="tab" aria-selected="true" aria-controls="settingsPanelAccount" data-settings-tab="account"><span>01</span> Conta</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelAppearance" data-settings-tab="appearance"><span>02</span> Aparência</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelEditor" data-settings-tab="editor"><span>03</span> Editor</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelAI" data-settings-tab="ai"><span>04</span> Inteligência artificial</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelNotifications" data-settings-tab="notifications"><span>05</span> Notificações</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelPrivacy" data-settings-tab="privacy-security"><span>06</span> Privacidade e segurança</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelIntegrations" data-settings-tab="integrations"><span>07</span> Integrações</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelStorage" data-settings-tab="storage"><span>08</span> Armazenamento e dados</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelAccessibility" data-settings-tab="accessibility"><span>09</span> Acessibilidade</button>
+      <button class="settings-category" type="button" role="tab" aria-selected="false" aria-controls="settingsPanelAbout" data-settings-tab="about"><span>10</span> Sobre o LUZACODE</button>
+    </nav>
+
+    <div class="settings-panels" id="settingsPanels">
+      <section class="settings-panel active" id="settingsPanelAccount" role="tabpanel" data-settings-panel="account" aria-labelledby="settingsPanelAccountTitle">
+        <header class="settings-panel-heading"><span class="eyebrow">A TUA CONTA</span><h2 id="settingsPanelAccountTitle">Conta</h2><p>Consulta os dados da tua conta e gere as informações pessoais.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Perfil profissional</strong><p>Actualiza a fotografia, biografia, tecnologias, projectos e informações públicas.</p></div>
+          <button class="secondary" type="button" data-settings-action="open-profile">Abrir perfil</button>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Idioma preferido</strong><p>Guarda o idioma associado à tua conta. A tradução completa da interface depende da disponibilização de cada idioma.</p></div>
+          <select id="settingPreferredLanguage" data-setting-path="account.language" aria-label="Idioma preferido">
+            <option value="pt-AO">Português (Angola)</option><option value="pt-PT">Português (Portugal)</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option>
+          </select>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Estado da conta</strong><p id="settingsAccountDetail">As informações da conta aparecem aqui depois de iniciares sessão.</p></div>
+          <span class="settings-readonly-tag">Conta Supabase</span>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAppearance" role="tabpanel" data-settings-panel="appearance" aria-labelledby="settingsPanelAppearanceTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">PERSONALIZAÇÃO VISUAL</span><h2 id="settingsPanelAppearanceTitle">Aparência</h2><p>Ajusta o tema e a apresentação para o teu dispositivo.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Tema</strong><p>Escolhe o tema claro, escuro ou segue a preferência do dispositivo.</p></div>
+          <select data-setting-path="appearance.theme" id="settingTheme" aria-label="Tema de visualização"><option value="system">Igual ao dispositivo</option><option value="light">Claro</option><option value="dark">Escuro</option></select>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Densidade da interface</strong><p>Controla o espaço entre cartões e elementos.</p></div>
+          <select data-setting-path="appearance.density" id="settingDensity" aria-label="Densidade da interface"><option value="comfortable">Confortável</option><option value="compact">Compacta</option></select>
+        </article>
+        <label class="settings-switch-row" for="landscapePreference"><span><strong>Preferir orientação horizontal</strong><small>Adapta a disposição quando utilizas o telemóvel na horizontal. O bloqueio depende do navegador.</small></span><input id="landscapePreference" data-setting-path="appearance.preferLandscape" type="checkbox" role="switch" aria-label="Preferir orientação horizontal"></label>
+        <p class="settings-inline-status" id="landscapePreferenceHint">Ajustar a interface quando o ecrã estiver na horizontal.</p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelEditor" role="tabpanel" data-settings-panel="editor" aria-labelledby="settingsPanelEditorTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">AMBIENTE DE CÓDIGO</span><h2 id="settingsPanelEditorTitle">Editor</h2><p>Configura a forma como o código é apresentado e guardado.</p></header>
+        <label class="settings-switch-row"><span><strong>Guardar automaticamente</strong><small>Guarda o projecto após uma pausa na escrita. Continua disponível o comando Guardar.</small></span><input type="checkbox" role="switch" data-setting-path="editor.autoSave"></label>
+        <label class="settings-switch-row"><span><strong>Quebra automática de linha</strong><small>Apresenta linhas compridas em várias linhas visuais.</small></span><input type="checkbox" role="switch" data-setting-path="editor.wordWrap"></label>
+        <label class="settings-switch-row"><span><strong>Mostrar números de linha</strong><small>Exibe a numeração junto ao código.</small></span><input type="checkbox" role="switch" data-setting-path="editor.lineNumbers"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Tamanho da letra do editor</strong><p>Escolhe um tamanho confortável para ler e escrever código.</p></div>
+          <label class="settings-range"><input type="range" min="12" max="20" step="1" data-setting-path="editor.fontSize" id="settingEditorFontSize"><output id="settingEditorFontSizeValue">14 px</output></label>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Indentação da tecla Tab</strong><p>Define o número de espaços para cada nível de indentação.</p></div>
+          <select data-setting-path="editor.tabSize" aria-label="Tamanho da indentação"><option value="2">2 espaços</option><option value="4">4 espaços</option></select>
+        </article>
+        <p class="settings-note">As preferências do editor são aplicadas ao editor actual. Alguns formatos e extensões podem ter regras próprias de indentação.</p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAI" role="tabpanel" data-settings-panel="ai" aria-labelledby="settingsPanelAITitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">EXPERIÊNCIA DE ASSISTÊNCIA</span><h2 id="settingsPanelAITitle">Inteligência artificial</h2><p>Personaliza a forma como as IAs apresentam explicações e exemplos.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Estilo das respostas</strong><p>Define a quantidade de detalhe preferida nas respostas.</p></div>
+          <select data-setting-path="ai.responseStyle" aria-label="Estilo das respostas"><option value="concise">Directo e breve</option><option value="balanced">Equilibrado</option><option value="detailed">Detalhado e passo a passo</option></select>
+        </article>
+        <label class="settings-switch-row"><span><strong>Explicar o código apresentado</strong><small>Prefere que o código venha acompanhado de explicações sobre o seu funcionamento.</small></span><input type="checkbox" role="switch" data-setting-path="ai.explainCode"></label>
+        <label class="settings-switch-row"><span><strong>Dar prioridade a exemplos práticos</strong><small>Incentiva exemplos aplicados nos pedidos enviados às IAs.</small></span><input type="checkbox" role="switch" data-setting-path="ai.practicalExamples"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Permissões e operações</strong><p>As permissões reais são geridas separadamente e verificadas no servidor. Operações críticas continuam a exigir confirmação.</p></div>
+          <button class="secondary" type="button" data-settings-action="open-ai-permissions">Gerir permissões</button>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelNotifications" role="tabpanel" data-settings-panel="notifications" aria-labelledby="settingsPanelNotificationsTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">ALERTAS E ACTUALIZAÇÕES</span><h2 id="settingsPanelNotificationsTitle">Notificações</h2><p>Escolhe que avisos o LUZACODE pode apresentar neste dispositivo.</p></header>
+        <label class="settings-switch-row"><span><strong>Notificações dentro da aplicação</strong><small>Permite apresentar avisos enquanto utilizas o LUZACODE.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.inApp"></label>
+        <label class="settings-switch-row"><span><strong>Respostas e tarefas de IA</strong><small>Avisos quando uma tarefa de IA terminar, desde que a funcionalidade emissora esteja ligada ao sistema de notificações.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.ai"></label>
+        <label class="settings-switch-row"><span><strong>Deploy e projectos</strong><small>Avisos sobre publicação e estado de projectos.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.deploy"></label>
+        <label class="settings-switch-row"><span><strong>Segurança da conta</strong><small>Avisos de segurança gerados pelo LUZACODE.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.security"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Notificações do dispositivo</strong><p id="settingsBrowserNotificationStatus">Permite avisos do navegador quando o LUZACODE estiver em segundo plano. O navegador pedirá autorização.</p></div>
+          <button class="secondary" id="settingsEnableBrowserNotifications" type="button">Activar no dispositivo</button>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelPrivacy" role="tabpanel" data-settings-panel="privacy-security" aria-labelledby="settingsPanelPrivacyTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">PROTECÇÃO DA CONTA</span><h2 id="settingsPanelPrivacyTitle">Privacidade e segurança</h2><p>Consulta os controlos de privacidade e protege o acesso à tua conta.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Privacidade do perfil</strong><p>Controla separadamente a visibilidade do perfil, fotografia, biografia, tecnologias, links e projectos.</p></div>
+          <button class="secondary" type="button" data-settings-action="profile-privacy">Gerir privacidade</button>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Alterar palavra-passe</strong><p>Define uma nova palavra-passe para a tua conta. São exigidos pelo menos 8 caracteres.</p></div>
+          <form id="settingsPasswordForm" class="settings-password-form">
+            <input id="settingsNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Nova palavra-passe" required aria-label="Nova palavra-passe">
+            <input id="settingsConfirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Confirmar palavra-passe" required aria-label="Confirmar palavra-passe">
+            <button class="secondary" type="submit">Actualizar palavra-passe</button>
+          </form>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Outras sessões</strong><p>Termina as outras sessões desta conta sem terminar a sessão actual.</p></div>
+          <button class="secondary" id="settingsSignOutOthers" type="button">Terminar outras sessões</button>
+        </article>
+        <div class="settings-security-rule"><strong>Confirmação de operações críticas activa</strong><p>Acções como eliminar dados, alterar recursos importantes ou publicar em produção exigem autorização explícita. Esta protecção não pode ser desactivada por uma preferência visual.</p></div>
+        <p class="settings-inline-status" id="settingsSecurityStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelIntegrations" role="tabpanel" data-settings-panel="integrations" aria-labelledby="settingsPanelIntegrationsTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">SERVIÇOS EXTERNOS</span><h2 id="settingsPanelIntegrationsTitle">Integrações</h2><p>Gere ligações a serviços usados pelos teus projectos e pelas IAs.</p></header>
+        <article class="settings-integration-card"><span class="settings-integration-mark">AI</span><div><strong>Plugins da conta</strong><p>Conecta contas de bases de dados e Deploy à IA principal. As credenciais são enviadas ao Worker seguro e não são guardadas neste dispositivo.</p></div><button class="secondary" type="button" data-settings-action="open-plugins">Gerir plugins</button></article>
+        <article class="settings-integration-card"><span class="settings-integration-mark">DB</span><div><strong>Bases de dados do projecto</strong><p>Supabase, Firebase, Neon e MongoDB. Cada ligação pertence ao projecto seleccionado.</p></div><button class="secondary" type="button" data-settings-action="open-project-database">Abrir projectos</button></article>
+        <article class="settings-integration-card"><span class="settings-integration-mark">↗</span><div><strong>Serviços de Deploy</strong><p>Cloudflare Pages, Netlify, Vercel e Render, conforme os conectores e as permissões disponíveis.</p></div><button class="secondary" type="button" data-settings-action="open-project-deploy">Abrir projectos</button></article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelStorage" role="tabpanel" data-settings-panel="storage" aria-labelledby="settingsPanelStorageTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">DADOS E CÓPIAS DE SEGURANÇA</span><h2 id="settingsPanelStorageTitle">Armazenamento e dados</h2><p>Consulta uma estimativa de utilização neste navegador e exporta uma cópia dos teus dados de trabalho.</p></header>
+        <div class="settings-storage-summary">
+          <div><span>Projectos nesta conta</span><strong id="settingsStorageProjectCount">—</strong></div>
+          <div><span>Dados locais estimados</span><strong id="settingsStorageLocalSize">A calcular…</strong></div>
+          <div><span>Armazenamento do navegador</span><strong id="settingsStorageQuota">A calcular…</strong></div>
+        </div>
+        <div class="settings-storage-actions"><button class="primary" id="settingsExportDataBtn" type="button">Exportar os meus dados</button><button class="secondary" id="settingsRefreshStorageBtn" type="button">Actualizar estimativa</button></div>
+        <p class="settings-note">A estimativa do navegador inclui dados deste site e não representa a quota total do Supabase. A exportação inclui os projectos e repositórios carregados nesta sessão e as preferências; verifica o ficheiro exportado antes de o guardar noutro serviço.</p>
+        <p class="settings-inline-status" id="settingsStorageStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAccessibility" role="tabpanel" data-settings-panel="accessibility" aria-labelledby="settingsPanelAccessibilityTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">CONFORTO DE UTILIZAÇÃO</span><h2 id="settingsPanelAccessibilityTitle">Acessibilidade</h2><p>Adapta a leitura, o movimento e os controlos às tuas necessidades.</p></header>
+        <label class="settings-switch-row"><span><strong>Reduzir animações</strong><small>Desactiva transições e movimentos não essenciais.</small></span><input type="checkbox" role="switch" data-setting-path="accessibility.reduceMotion"></label>
+        <label class="settings-switch-row"><span><strong>Contraste reforçado</strong><small>Aumenta a separação visual entre texto, fundos e controlos.</small></span><input type="checkbox" role="switch" data-setting-path="accessibility.highContrast"></label>
+        <label class="settings-switch-row"><span><strong>Controlos maiores</strong><small>Aumenta as áreas de toque e os alvos dos botões.</small></span><input type="checkbox" role="switch" data-setting-path="accessibility.largeTargets"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Tamanho do texto</strong><p>Escolhe o tamanho base do texto da interface.</p></div>
+          <select data-setting-path="accessibility.fontScale" aria-label="Tamanho do texto"><option value="normal">Normal</option><option value="large">Grande</option><option value="extra-large">Muito grande</option></select>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAbout" role="tabpanel" data-settings-panel="about" aria-labelledby="settingsPanelAboutTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">INFORMAÇÕES DA PLATAFORMA</span><h2 id="settingsPanelAboutTitle">Sobre o LUZACODE</h2><p>Informações sobre esta instalação e os recursos de ajuda.</p></header>
+        <article class="settings-about-card"><div class="settings-about-logo">&lt;/&gt;</div><div><strong>LUZACODE</strong><p>Ambiente de aprendizagem e desenvolvimento de projectos.</p><small>Versão web · V1</small></div></article>
+        <article class="settings-option-card"><div class="settings-option-copy"><strong>Ambiente actual</strong><p id="settingsEnvironmentLabel">A identificar o ambiente…</p></div><span class="settings-readonly-tag">Sessões isoladas</span></article>
+        <article class="settings-option-card"><div class="settings-option-copy"><strong>Manual de utilização</strong><p>Consulta os conteúdos de programação e os guias disponíveis.</p></div><button class="secondary" type="button" data-settings-action="open-manual">Abrir manual</button></article>
+        <article class="settings-option-card"><div class="settings-option-copy"><strong>Código e histórico do projecto</strong><p>Consulta o repositório e as alterações de desenvolvimento.</p></div><a class="settings-external-link" href="https://github.com/vbestofadosclean-code/LUZACODE" target="_blank" rel="noopener noreferrer">GitHub ↗</a></article>
+      </section>
+    </div>
   </div>
 </section>
 
