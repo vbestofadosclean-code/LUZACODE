@@ -8516,7 +8516,11 @@ function aiCloudPermissionPayload(scope,projectId){
     readFiles:!!permissions.readFiles,
     attachments:!!permissions.attachments,
     editFiles:!!permissions.editFiles,
-    projectList:false,allProjects:false,database:false,deploy:false,runCode:false
+    database:!!permissions.database,
+    deploy:!!permissions.deploy,
+    commits:!!permissions.commits,
+    branches:!!permissions.branches,
+    projectList:false,allProjects:false,runCode:false
   };
   return {
     projectList:!!permissions.projectList,
@@ -8928,15 +8932,43 @@ function aiOpenScope(scope){
 function aiReadFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Não foi possível ler o ficheiro "+file.name+"."));reader.readAsDataURL(file);});}
 async function aiAddFiles(scope,fileList){
   if(!aiGetPermissions(scope).attachments){toast("Active primeiro a permissão para usar anexos.");return;}
+  const queue=aiPending[scope]||(aiPending[scope]=[]);
+  const imageTypes=new Set(["image/png","image/jpeg","image/webp","image/gif"]);
+  const textExtensions=/\.(txt|md|markdown|json|html?|css|m?js|tsx?|jsx|py|xml|ya?ml|csv|sql|log|svg|sh|toml|ini|config)$/i;
+  let imageBytes=queue.filter(item=>item.type==="image").reduce((sum,item)=>sum+(Number(item.size)||0),0);
+  let textChars=queue.filter(item=>item.type==="text").reduce((sum,item)=>sum+String(item.content||"").length,0);
   for(const file of Array.from(fileList||[])){
+    if(queue.length>=6){toast("O LUZACODE AI aceita até 6 anexos por mensagem.");break;}
     if(file.size>3*1024*1024){toast(file.name+" ultrapassa o limite de 3 MB por anexo.");continue;}
-    const isImage=String(file.type||"").startsWith("image/");
-    if(!isImage&&!/\.(txt|md|markdown|json|html?|css|m?js|tsx?|jsx|py|xml|ya?ml|csv|sql|log|svg|sh|toml|ini|config)$/i.test(file.name)){toast("Formato não suportado: "+file.name+". Use uma imagem ou ficheiro de texto/código.");continue;}
+    const mime=String(file.type||"").toLowerCase();
+    const extensionIsSvg=/\.svg$/i.test(String(file.name||""));
+    const isImage=imageTypes.has(mime)&&!extensionIsSvg;
+    if(mime.startsWith("image/")&&!isImage&&!extensionIsSvg){
+      toast("Formato de imagem não suportado: "+file.name+". Usa PNG, JPEG, WebP ou GIF.");continue;
+    }
+    if(!isImage&&!textExtensions.test(String(file.name||""))){
+      toast("Formato não suportado: "+file.name+". Usa uma imagem compatível ou ficheiro de texto/código.");continue;
+    }
+    if(isImage){
+      if(file.size>2.5*1024*1024){toast(file.name+" ultrapassa o limite de 2,5 MB para imagens.");continue;}
+      if(imageBytes+file.size>4*1024*1024){toast("O conjunto das imagens não pode ultrapassar 4 MB por mensagem.");continue;}
+    }
     try{
-      const item={id:createNodeId("ai_file"),name:file.name,mime:file.type||"text/plain",size:file.size,type:isImage?"image":"text",content:"",dataUrl:"",preview:""};
-      if(isImage){item.dataUrl=await aiReadFile(file);item.preview=item.dataUrl;}
-      else{item.content=await file.text();if(item.content.length>30000)item.content=item.content.slice(0,30000)+"\n\n[Conteúdo limitado pelo LUZACODE AI.]";}
-      aiPending[scope].push(item);
+      const item={id:createNodeId("ai_file"),name:String(file.name||"Anexo"),mime:isImage?mime:(mime||"text/plain"),size:file.size,type:isImage?"image":"text",content:"",dataUrl:"",preview:""};
+      if(isImage){
+        item.dataUrl=await aiReadFile(file);
+        item.preview=item.dataUrl;
+        imageBytes+=file.size;
+      }else{
+        const raw=await file.text();
+        const remaining=Math.max(0,50000-textChars);
+        const content=raw.slice(0,Math.min(20000,remaining));
+        if(!content){toast("O limite de texto dos anexos desta mensagem foi atingido.");continue;}
+        item.content=content;
+        textChars+=content.length;
+        if(content.length<raw.length)toast(file.name+" foi limitado para respeitar o tamanho máximo de texto.");
+      }
+      queue.push(item);
     }catch(error){toast(error.message||"Não foi possível adicionar o anexo.");}
   }
   aiRenderPending(scope);aiUpdateComposer(scope);
@@ -9005,7 +9037,7 @@ async function aiMakePayload(scope,conversation,prompt,pendingAttachments){
   const permissions=aiGetPermissions(scope),contextProjects=await aiBuildProjectContext(scope,permissions,conversation);
   const attachments=(pendingAttachments||[]).map(item=>({name:item.name,mime:item.mime,type:item.type,content:item.content||"",dataUrl:item.dataUrl||""}));
   const recent=(conversation.messages||[]).filter(item=>!item.pending).slice(0,-1).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
-  return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
+  return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,selectedProjectIds:scope==="global"?[...new Set((conversation.projectIds||[]).map(String))].slice(0,100):[],attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
 }
 async function aiSendMessage(scope){
   if(aiSending)return;if(!currentUser?.uid){showAuthModal();toast("Entre na sua conta para conversar com o LUZACODE AI.");return;}
@@ -9046,25 +9078,63 @@ function aiCopyCode(scope,messageId,index){
   if(blocks[Number(index)]){const value=blocks[Number(index)][2].replace(/\s+$/,"");if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast("Código copiado."),()=>toast("Não foi possível copiar o código."));else toast("A cópia automática não está disponível.");}
 }
 async function aiApplyCodeBlock(messageId,index){
+  const projectId=String(activeProjectWorkspaceId||"");
+  const conversation=aiCurrentConversation("project");
+  if(!projectId||String(conversation.projectId||"")!==projectId){
+    toast("Abre o projecto associado a esta conversa antes de aplicar o código.");return;
+  }
   if(!aiGetPermissions("project").editFiles){toast("A permissão para alterar ficheiros não está activa.");return;}
   if(!projectWorkspaceRepositoryReady||!activeRepositoryDetail){toast("O repositório do projecto ainda não está pronto.");return;}
-  const message=aiCurrentConversation("project").messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)],block=blocks[Number(index)];
-  if(!block)return;const header=String(block[1]||"").trim(),code=String(block[2]||"").replace(/\s+$/,""),repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));if(!repo)return;
-  let target=null;const hinted=header.split(/\s+/).slice(1).join(" ");
-  if(hinted)target=(activeRepositoryDetail.files||[]).find(file=>projectNodePath(editorProject||{},file)===hinted||String(file.name)===hinted);
-  if(!target)target=(activeRepositoryDetail.files||[]).find(file=>String(file.id)===String(activeFileId));
-  if(!target){toast("Abra no editor o ficheiro que pretende actualizar e volte a tentar.");return;}
-  if(!confirm("Substituir todo o conteúdo de \""+target.name+"\" pelo código sugerido? A alteração será guardada no repositório."))return;
+  const message=conversation.messages.find(item=>String(item.id)===String(messageId));
+  const blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)];
+  const block=blocks[Number(index)];
+  if(!block)return;
+  const header=String(block[1]||"").trim();
+  const code=String(block[2]||"").replace(/\s+$/,"");
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo)return;
+  const target=(activeRepositoryDetail.files||[]).find(file=>String(file.id)===String(activeFileId));
+  if(!target){toast("Abre primeiro no editor o ficheiro que pretendes actualizar.");return;}
+  const hinted=header.split(/\s+/).slice(1).join(" ").trim();
+  if(hinted){
+    const currentPath=projectNodePath(editorProject||{},target);
+    if(hinted!==currentPath&&hinted!==String(target.name)){
+      toast("Esta sugestão indica o ficheiro "+hinted+". Abre esse ficheiro no editor antes de aplicar o código.");return;
+    }
+  }
+  if(!confirm("Substituir todo o conteúdo do ficheiro aberto (“"+target.name+"”) pelo código sugerido? A alteração será guardada no repositório."))return;
+  const originalContent=target.content;
   target.content=code;
   try{
     await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName||activeRepositoryBranch,activeRepositoryDetail.files,activeRepositoryDetail.folders);
+  }catch(error){
+    target.content=originalContent;
     if(repositoryEditorLoaded&&String(activeFileId)===String(target.id)&&editorProject){
-      editorProject.files=repoCopy(activeRepositoryDetail.files);const updated=editorProject.files.find(file=>String(file.id)===String(target.id));
-      if(updated)showFileInEditor(updated);updateLines();renderFileSystem();editorDirty=false;resetEditorHistory();
+      editorProject.files=repoCopy(activeRepositoryDetail.files);
+      const restored=editorProject.files.find(file=>String(file.id)===String(target.id));
+      if(restored)showFileInEditor(restored);
+      updateLines();renderFileSystem();
     }
-    if(aiGetPermissions("project").commits&&confirm("O ficheiro foi actualizado. Pretende criar também um commit desta alteração?"))await repoCreateCommit("Actualização sugerida pela IA");
-    toast("Alteração aplicada ao ficheiro "+target.name+".");
-  }catch(error){toast(error.message||"Não foi possível guardar a alteração.");}
+    toast(error.message||"Não foi possível guardar a alteração; o conteúdo anterior foi restaurado.");
+    return;
+  }
+  if(repositoryEditorLoaded&&String(activeFileId)===String(target.id)&&editorProject){
+    editorProject.files=repoCopy(activeRepositoryDetail.files);
+    const updated=editorProject.files.find(file=>String(file.id)===String(target.id));
+    if(updated)showFileInEditor(updated);
+    updateLines();renderFileSystem();editorDirty=false;resetEditorHistory();
+  }
+  if(aiGetPermissions("project").commits&&confirm("O ficheiro foi guardado no repositório. Pretendes criar também um commit desta alteração?")){
+    try{
+      await repoCreateCommit("Actualização sugerida pela IA");
+      toast("Ficheiro actualizado e commit criado.");
+      return;
+    }catch(error){
+      toast("O ficheiro foi guardado, mas o commit não foi criado: "+String(error.message||"erro desconhecido"));
+      return;
+    }
+  }
+  toast("Alteração aplicada ao ficheiro "+target.name+" e guardada no repositório.");
 }
 function aiOpenPermissions(scope){
   aiSetMenuOpen(scope,false);aiLoadAccountState();aiPermissionEditingScope=scope;

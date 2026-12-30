@@ -170,13 +170,14 @@ function safeFilePath(value){
   if(/(private.?key|credentials?|secret|id_rsa|id_ed25519)/i.test(path))return false;
   return true;
 }
-function cleanProjects(raw,scope,projectId,permissions){
+function cleanProjects(raw,scope,projectId,permissions,selectedProjectIds=new Set()){
   if(!Array.isArray(raw))return [];
+  const selected=selectedProjectIds instanceof Set?selectedProjectIds:new Set();
   const cleaned=raw.slice(0,100).map(project=>{
     const id=safeText(project?.id,160);
     const isCurrentProject=scope==="project"&&id===projectId;
     const mayReadFiles=scope==="global"
-      ?permissions.allProjects&&permissions.readFiles
+      ?permissions.readFiles&&(permissions.allProjects||selected.has(id))
       :(isCurrentProject?permissions.readFiles:permissions.otherProjectsReadFiles);
     return {
       id:id,name:safeText(project?.name,100),description:safeText(project?.description,500),
@@ -188,7 +189,8 @@ function cleanProjects(raw,scope,projectId,permissions){
     };
   }).filter(project=>!!project.id);
   if(scope==="project")return cleaned.filter(project=>project.id===projectId||permissions.otherProjectsRead).slice(0,100);
-  return permissions.projectList?cleaned:[];
+  if(permissions.allProjects||permissions.projectList)return cleaned;
+  return cleaned.filter(project=>selected.has(project.id)).slice(0,100);
 }
 function cleanHistory(raw){
   if(!Array.isArray(raw))return [];
@@ -367,8 +369,9 @@ async function executeAIPluginTool(call,context){
     }
   }
   const projectId=safeText(args.projectId||context.projectId,160);
-  const isCurrentProject=context.scope==="project"&&projectId===context.projectId;
-  const isOtherProjectRead=context.scope==="project"&&context.permissions.otherProjectsRead===true&&context.projects.some(item=>String(item.id)===projectId);
+  const isProjectScope=context.scope==="project";
+  const isCurrentProject=isProjectScope&&projectId===context.projectId;
+  const isOtherProjectRead=isProjectScope&&context.permissions.otherProjectsRead===true&&context.projects.some(item=>String(item.id)===projectId);
   const isGlobalScope=context.scope==="global"&&context.permissions.allProjects===true&&context.projects.some(item=>String(item.id)===projectId);
   if(!isCurrentProject&&!isOtherProjectRead&&!isGlobalScope)return {ok:false,error:"Projecto fora do âmbito autorizado para esta IA."};
   const project=context.projects.find(item=>String(item.id)===projectId);
@@ -488,20 +491,27 @@ async function handleChat(request,env,cors){
   // O Worker consulta a configuração guardada e protegida por RLS.
   const permissions=await loadAIPermissions(auth,env,scope,projectId);
   const incomingProjects=Array.isArray(body.projects)?body.projects.slice(0,100):[];
+  const requestedSelectedIds=new Set(scope==="global"&&Array.isArray(body.selectedProjectIds)
+    ?body.selectedProjectIds.slice(0,100).map(id=>safeText(id,160)).filter(Boolean):[]);
   const eligibleProjects=scope==="project"
     ?incomingProjects.filter(item=>String(item?.id||"")===projectId||permissions.otherProjectsRead)
-    :(permissions.projectList?incomingProjects:[]);
-  const candidateIds=[...(scope==="project"?[projectId]:[]),...eligibleProjects.map(item=>safeText(item?.id,160))];
+    :(permissions.projectList||permissions.allProjects
+      ?incomingProjects
+      :incomingProjects.filter(item=>requestedSelectedIds.has(safeText(item?.id,160))));
+  const candidateIds=[...(scope==="project"?[projectId]:[]),...eligibleProjects.map(item=>safeText(item?.id,160)),...requestedSelectedIds];
   const uniqueIds=[...new Set(candidateIds.filter(Boolean))].slice(0,100);
   for(const id of uniqueIds)validateProjectReference(id);
   const ownedProjectIds=await verifyOwnedProjectIds(auth,env,uniqueIds);
   if(scope==="project"&&!ownedProjectIds.has(projectId))
     return json({error:"O projecto actual não pertence à conta autenticada."},403,cors);
   const verifiedProjects=eligibleProjects.filter(item=>ownedProjectIds.has(safeText(item?.id,160)));
-  const safeProjects=cleanProjects(verifiedProjects,scope,projectId,permissions);
+  const verifiedSelectedIds=new Set([...requestedSelectedIds].filter(id=>ownedProjectIds.has(id)));
+  const safeProjects=cleanProjects(verifiedProjects,scope,projectId,permissions,verifiedSelectedIds);
   if(scope==="project"&&!safeProjects.some(item=>item.id===projectId)){
     safeProjects.unshift({id:projectId,name:safeText(body.currentProjectName,100),description:"",branch:"",files:[]});
   }
+  if(Array.isArray(body.attachments)&&body.attachments.length>0&&!permissions.attachments)
+    return json({error:"O uso de anexos não está autorizado nas permissões desta IA."},403,cors);
   const attachments=cleanAttachments(body.attachments,permissions);
   const context=buildContextText({...body,permissions:permissions},permissions,safeProjects,attachments.documents,scope);
   const system=[
