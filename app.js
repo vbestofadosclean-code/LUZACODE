@@ -3059,7 +3059,7 @@ function syncTextareaToActiveFile(){
 
 
 function updateRuntimeControls(){
-  const supported=!!editorProject&&["node-build","expo-native"].includes(String(editorProject.runtimeTarget||""))&&editorProject.runtimeReady===false;
+  const supported=!!editorProject&&["node-build","expo-native"].includes(String(editorProject.runtimeTarget||""))&&editorProject.runtimeReady===false&&!!window.LuzaRuntimeClient?.isConfigured?.();
   const build=$("#buildBtn"),stop=$("#stopRuntimeBtn");
   if(build)build.hidden=!supported;
   if(stop)stop.hidden=!supported;
@@ -3197,7 +3197,7 @@ const PROJECT_WIZARD_TEMPLATES = {
       ["src/main.jsx", "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './style.css';\ncreateRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);\n"],
       ["src/App.jsx", "export default function App() {\n  return <main className=\"card\"><p className=\"eyebrow\">LUZACODE · REACT</p><h1>Olá, React!</h1><p>Este é o ponto de partida da sua aplicação.</p><button onClick={() => alert('A sua aplicação React está preparada!')}>Testar botão</button></main>;\n}\n"],
       ["src/style.css", "body { margin: 0; min-height: 100vh; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\n.card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; box-shadow: 0 16px 48px #17203318; }\nh1 { font-size: clamp(2rem, 7vw, 4rem); }\n.eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }\nbutton { border: 0; border-radius: 10px; padding: 11px 16px; background: #4f46e5; color: white; font: inherit; }\n"],
-      ["README.md", "# Aplicação React + Vite\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: o modelo React está preparado; instalação de dependências, compilação JSX e servidor Vite serão activados na Fase 3.\n"]
+      ["README.md", "# Aplicação React + Vite\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: a página React pode ser pré-visualizada no runtime gratuito do navegador. Este modo compila JSX localmente, mas não inicia Vite, npm ou Node.js.\n"]
     ]
   },
   "vue-vite": {
@@ -3210,7 +3210,7 @@ const PROJECT_WIZARD_TEMPLATES = {
       ["src/main.js", "import { createApp } from 'vue';\nimport App from './App.vue';\nimport './style.css';\ncreateApp(App).mount('#app');\n"],
       ["src/App.vue", "<script setup>\nimport { ref } from 'vue';\nconst count = ref(0);\n</script>\n\n<template>\n  <main class=\"card\"><p class=\"eyebrow\">LUZACODE · VUE</p><h1>Olá, Vue!</h1><p>Comece por editar este componente.</p><button @click=\"count++\">Cliques: {{ count }}</button></main>\n</template>\n"],
       ["src/style.css", "body { margin: 0; min-height: 100vh; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\n.card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; }\n.eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }\nbutton { border: 0; border-radius: 10px; padding: 11px 16px; color: white; background: #4f46e5; }\n"],
-      ["README.md", "# Aplicação Vue + Vite\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: o modelo Vue está preparado; instalação de dependências, compilação de componentes e servidor Vite serão activados na Fase 3.\n"]
+      ["README.md", "# Aplicação Vue + Vite\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: os componentes Vue podem ser pré-visualizados no runtime gratuito do navegador. O modo suporta templates e CSS normal/scoped, mas não plugins Vite ou Sass/Less.\n"]
     ]
   },
   "nextjs-app": {
@@ -3222,7 +3222,7 @@ const PROJECT_WIZARD_TEMPLATES = {
       ["app/layout.jsx", "import './globals.css';\nexport const metadata = { title: 'Minha aplicação Next.js', description: 'Projecto criado no LUZACODE' };\nexport default function RootLayout({ children }) { return <html lang=\"pt-AO\"><body>{children}</body></html>; }\n"],
       ["app/page.jsx", "export default function HomePage() {\n  return <main className=\"card\"><p className=\"eyebrow\">LUZACODE · NEXT.JS</p><h1>Olá, Next.js!</h1><p>Comece a construir a sua aplicação com o App Router.</p><a href=\"https://nextjs.org/docs\">Consultar documentação</a></main>;\n}\n"],
       ["app/globals.css", "body { margin: 0; min-height: 100vh; padding: 40px 18px; font-family: system-ui, sans-serif; background: #f5f7fb; color: #172033; }\n.card { max-width: 680px; margin: auto; padding: 32px; background: white; border-radius: 20px; }\nh1 { font-size: clamp(2rem, 7vw, 4rem); }\n.eyebrow { color: #4f46e5; font-size: 12px; font-weight: 800; letter-spacing: .12em; }\na { color: #4f46e5; }\n"],
-      ["README.md", "# Aplicação Next.js\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: estrutura App Router preparada; servidor Node e compilação serão activados na Fase 3.\n"]
+      ["README.md", "# Aplicação Next.js\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEstado no LUZACODE: a página app/page.jsx pode ser pré-visualizada como componente React client-side. SSR, Server Components, Server Actions e API Routes não são executados neste modo.\n"]
     ]
   },
   "expo-mobile": {
@@ -3232,7 +3232,7 @@ const PROJECT_WIZARD_TEMPLATES = {
       ["package.json", JSON.stringify({name:"minha-app-movel",version:"1.0.0",private:true,main:"node_modules/expo/AppEntry.js",scripts:{start:"expo start",android:"expo start --android",ios:"expo start --ios",web:"expo start --web",build:"expo export --platform web"},dependencies:{expo:"58.0.0",react:"19.3.0","react-native":"0.88.0","react-dom":"19.3.0","react-native-web":"0.21.0","@expo/metro-runtime":"58.0.19"}},null,2)],
       ["app.json", JSON.stringify({expo:{name:"Minha aplicação",slug:"minha-app-movel",version:"1.0.0",orientation:"default",userInterfaceStyle:"automatic",newArchEnabled:true,android:{edgeToEdgeEnabled:true},ios:{supportsTablet:true}}},null,2)],
       ["App.js", "import { useState } from 'react';\nimport { SafeAreaView, StatusBar, StyleSheet, Text, Pressable, View } from 'react-native';\nexport default function App() {\n  const [count, setCount] = useState(0);\n  return <SafeAreaView style={styles.safe}><StatusBar barStyle=\"dark-content\" /><View style={styles.card}><Text style={styles.eyebrow}>LUZACODE · EXPO</Text><Text style={styles.title}>Olá, aplicação móvel!</Text><Text style={styles.body}>Este é o ponto de partida para Android e iOS.</Text><Pressable style={styles.button} onPress={() => setCount(value => value + 1)}><Text style={styles.buttonText}>Cliques: {count}</Text></Pressable></View></SafeAreaView>;\n}\nconst styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#f5f7fb', justifyContent: 'center', padding: 20 }, card: { padding: 24, borderRadius: 20, backgroundColor: '#fff' }, eyebrow: { color: '#4f46e5', fontWeight: '800', letterSpacing: 2 }, title: { marginTop: 14, fontSize: 28, fontWeight: '800', color: '#172033' }, body: { marginVertical: 14, color: '#566176', lineHeight: 22 }, button: { padding: 13, borderRadius: 10, backgroundColor: '#4f46e5', alignItems: 'center' }, buttonText: { color: '#fff', fontWeight: '700' } });\n"],
-      ["README.md", "# Aplicação móvel Expo\n\nInstalação: npm install\nIniciar: npm start\nAndroid: npm run android\niOS: npm run ios\n\nUsa Expo SDK 58, React Native 0.88 e React 19.3. O ambiente de execução móvel será ligado ao LUZACODE na Fase 3.\n"]
+      ["README.md", "# Aplicação móvel Expo\n\nInstalação: npm install\nIniciar: npm start\nAndroid: npm run android\niOS: npm run ios\n\nUsa Expo SDK 58, React Native 0.88 e React 19.3. O LUZACODE disponibiliza Preview Web através de React Native Web; não gera APK/IPA nem executa módulos nativos.\n"]
     ]
   },
   "phaser-game": {
@@ -3243,7 +3243,7 @@ const PROJECT_WIZARD_TEMPLATES = {
       ["index.html", "<!doctype html>\n<html lang=\"pt-AO\"><head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>Meu jogo 2D</title></head><body><div id=\"game\"></div><script type=\"module\" src=\"/src/main.js\"></script></body></html>\n"],
       ["src/main.js", "import Phaser from 'phaser';\nimport './style.css';\nclass MainScene extends Phaser.Scene {\n  constructor() { super('main'); }\n  create() {\n    const { width, height } = this.scale;\n    this.add.text(width / 2, height / 2 - 24, 'O meu primeiro jogo!', { fontFamily: 'Arial', fontSize: '28px', color: '#ffffff' }).setOrigin(0.5);\n    this.add.text(width / 2, height / 2 + 22, 'Altere este texto e crie a sua cena.', { fontFamily: 'Arial', fontSize: '15px', color: '#dbeafe' }).setOrigin(0.5);\n    this.input.on('pointerdown', () => this.cameras.main.shake(120, 0.003));\n  }\n}\nnew Phaser.Game({ type: Phaser.AUTO, parent: 'game', backgroundColor: '#172554', scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, scene: [MainScene] });\n"],
       ["src/style.css", "* { box-sizing: border-box; }\nhtml, body, #game { width: 100%; height: 100%; margin: 0; overflow: hidden; }\nbody { background: #172554; font-family: system-ui, sans-serif; }\n"],
-      ["README.md", "# Jogo 2D com Phaser\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEste projecto usa Phaser 4.3.0. A execução e o servidor Vite serão activados na Fase 3.\n"]
+      ["README.md", "# Jogo 2D com Phaser\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEste projecto usa Phaser 4.3.0. O Preview Web gratuito compila o código no navegador; não inicia Vite, npm ou Node.js.\n"]
     ]
   },
   "playcanvas-game": {
@@ -3254,7 +3254,7 @@ const PROJECT_WIZARD_TEMPLATES = {
       ["index.html", "<!doctype html>\n<html lang=\"pt-AO\"><head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>Meu jogo 3D</title></head><body><canvas id=\"application-canvas\"></canvas><script type=\"module\" src=\"/src/main.js\"></script></body></html>\n"],
       ["src/main.js", "import * as pc from 'playcanvas';\nimport './style.css';\nconst canvas = document.getElementById('application-canvas');\nconst app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance' } });\napp.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);\napp.setCanvasResolution(pc.RESOLUTION_AUTO);\nconst camera = new pc.Entity('camera');\ncamera.addComponent('camera', { clearColor: new pc.Color(0.04, 0.07, 0.14) });\ncamera.setPosition(0, 1, 7); camera.lookAt(0, 0, 0); app.root.addChild(camera);\nconst light = new pc.Entity('light');\nlight.addComponent('light', { type: 'directional', intensity: 1.2 });\nlight.setEulerAngles(45, 30, 0); app.root.addChild(light);\nconst cube = new pc.Entity('cube'); cube.addComponent('render', { type: 'box' }); app.root.addChild(cube);\napp.on('update', (dt) => cube.rotate(20 * dt, 35 * dt, 0));\napp.start();\n"],
       ["src/style.css", "* { box-sizing: border-box; }\nhtml, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }\n#application-canvas { display: block; width: 100%; height: 100%; touch-action: none; }\n"],
-      ["README.md", "# Jogo 3D com PlayCanvas\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEste projecto usa PlayCanvas Engine 2.25.0. A execução e a pré-visualização 3D serão ligadas na Fase 3.\n"]
+      ["README.md", "# Jogo 3D com PlayCanvas\n\nInstalação: npm install\nDesenvolvimento: npm run dev\nBuild: npm run build\n\nEste projecto usa PlayCanvas Engine 2.25.0. O Preview Web gratuito compila o código no navegador; não inicia Vite, npm ou Node.js.\n"]
     ]
   }
 };
@@ -3410,9 +3410,10 @@ function createProjectFromWizard() {
   showFileInEditor(preferred);
   window.LuzaCodeEditor?.setLanguageForFile(preferred?.name || "", project.lang);
   updateLines(); renderFileSystem();
-  $("#console").textContent = template.runtimeReady
-    ? "Modelo criado. Edite os ficheiros e clique em Executar para pré-visualizar."
-    : "Estrutura criada. Os ficheiros estão prontos para edição. A execução de " + template.framework + " será activada na Fase 3.";
+  const browserRuntimeSupported=window.LuzaBrowserRuntime?.supports(project)===true;
+  $("#console").textContent = template.runtimeReady||browserRuntimeSupported
+    ? "Modelo criado. Edite os ficheiros e clique em Executar para pré-visualizar no navegador. O runtime gratuito não instala npm nem inicia um servidor Node."
+    : "Estrutura criada. Os ficheiros estão prontos para edição. A pré-visualização deste modelo ainda não está disponível no runtime gratuito do navegador.";
   resetEditorHistory(); starterTemplateDraftUsed = true;
   closeProjectWizard(); showPage("write"); $("#codeEditor").focus();
   toast("Projecto \"" + name + "\" criado com o modelo " + template.name + ".");
@@ -5011,13 +5012,37 @@ async function executeRuntimeProject(action="start"){
 $("#buildBtn")?.addEventListener("click",()=>void executeRuntimeProject("build"));
 $("#stopRuntimeBtn")?.addEventListener("click",()=>void executeRuntimeProject("stop"));
 
+function executeBrowserRuntimeProject(){
+  ensureEditorProject();
+  syncTextareaToActiveFile();
+  if(!window.LuzaBrowserRuntime?.supports(editorProject))return false;
+  try{
+    const files=(editorProject.files||[]).map(file=>({path:getNodePath(file),content:String(file.content||""),binary:!!file.binary,mimeType:file.mimeType||"application/octet-stream"}));
+    $("#preview").srcdoc=window.LuzaBrowserRuntime.createDocument(editorProject,files);
+    $("#console").textContent="Runtime gratuito no navegador.\nA compilar o projecto no dispositivo…\n\nEste modo não inicia Node.js, npm ou um servidor Vite. As mensagens de compilação e execução aparecem aqui.";
+    return true;
+  }catch(error){
+    const message=String(error?.message||"Erro desconhecido");
+    $("#console").textContent="Não foi possível preparar a pré-visualização no navegador.\n"+message;
+    toast(message.slice(0,180));
+    return false;
+  }
+}
+
+function browserRuntimeUnavailable(project){
+  const framework=String(project?.framework||"este modelo");
+  $("#console").textContent="O modelo "+framework+" continua disponível para edição e gravação, mas ainda não é suportado pelo runtime gratuito do navegador.\n\nAstro e SvelteKit necessitam de uma etapa de execução/compilação que ainda não foi implementada nesta fase. Nenhum serviço pago foi iniciado.";
+  $("#preview").srcdoc='<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:15px system-ui;padding:24px;color:#334155;background:#f8fafc"><h2>Pré-visualização ainda não disponível</h2><p>O projecto está guardado e pode continuar a ser editado. O runtime gratuito desta fase ainda não suporta este modelo.</p></body></html>';
+}
+
 function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,routeState=null){
   activePreviewStorageKey=null;
   activePreviewSessionStorageKey=null;
   ensureEditorProject();
   syncTextareaToActiveFile();
   if(editorProject?.runtimeTarget==="node-build"||editorProject?.runtimeTarget==="expo-native"){
-    void executeRuntimeProject("start");
+    if(window.LuzaBrowserRuntime?.supports(editorProject))executeBrowserRuntimeProject();
+    else browserRuntimeUnavailable(editorProject);
     return;
   }
   if(editorProject?.runtimeReady===false){

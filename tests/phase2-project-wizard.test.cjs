@@ -23,7 +23,7 @@ for (const feature of ["createProjectFromWizard","createWizardFiles","projectWiz
 }
 contains(app, "if(editorProject?.runtimeReady===false)", "protecção do preview sem runtime");
 contains(app, "@sveltejs/adapter-auto", "adaptador SvelteKit preparado para build");
-contains(app, "será activada na Fase 3", "aviso de runtime adiado");
+contains(app, "runtime gratuito do navegador", "aviso transparente de runtime limitado");
 contains(app, "folderByPath = new Map()", "criação da árvore de pastas dos modelos");
 contains(app, "entryFileId", "ficheiro de entrada seleccionado pelo caminho completo");
 contains(app, "parentId", "estrutura hierárquica de ficheiros");
