@@ -65,12 +65,16 @@ function resolveProjectImportPath(importer, specifier, filePaths) {
   const requested = String(specifier || "").replace(/\\/g, "/");
   if (!requested) return "";
 
-  const cleanImporter = String(importer || "").replace(/\\/g, "/").replace(/^\\/+/, "");
+  let cleanImporter = String(importer || "").replace(/\\/g, "/");
+  while (cleanImporter.startsWith("/")) cleanImporter = cleanImporter.slice(1);
+
   const segments = requested.startsWith("/")
     ? []
     : cleanImporter.split("/").filter(Boolean).slice(0, -1);
 
-  for (const part of requested.replace(/^\\/+/, "").split("/")) {
+  let cleanRequested = requested;
+  while (cleanRequested.startsWith("/")) cleanRequested = cleanRequested.slice(1);
+  for (const part of cleanRequested.split("/")) {
     if (!part || part === ".") continue;
     if (part === "..") {
       if (!segments.length) return "";
@@ -108,7 +112,7 @@ function resolveProjectImportPath(importer, specifier, filePaths) {
       '  const files = new Map(payload.files.map((file) => [file.path, file]));',
       '  const allowedPackages = new Set(["react","react-dom","react-dom/client","react/jsx-runtime","react/jsx-dev-runtime","vue","react-native","phaser","playcanvas"]);',
       '  const fail = (message) => { send("error", message); throw new Error(message); };',
-      '  const resolveProjectPath = function resolveProjectImportPath(importer, specifier, filePaths) {\n  const requested = String(specifier || "").replace(/\\/g, "/");\n  if (!requested) return "";\n\n  const cleanImporter = String(importer || "").replace(/\\/g, "/").replace(/^\\/+/, "");\n  const segments = requested.startsWith("/")\n    ? []\n    : cleanImporter.split("/").filter(Boolean).slice(0, -1);\n\n  for (const part of requested.replace(/^\\/+/, "").split("/")) {\n    if (!part || part === ".") continue;\n    if (part === "..") {\n      if (!segments.length) return "";\n      segments.pop();\n    } else {\n      segments.push(part);\n    }\n  }\n\n  const base = segments.join("/");\n  const candidates = [\n    base, base + ".js", base + ".jsx", base + ".ts", base + ".tsx",\n    base + ".mjs", base + ".vue", base + ".css", base + ".json",\n    base + "/index.js", base + "/index.jsx", base + "/index.ts"\n  ];\n  for (const candidate of candidates) {\n    if (filePaths.has(candidate)) return candidate;\n  }\n  return "";\n};',
+      '  const resolveProjectPath = function resolveProjectImportPath(importer, specifier, filePaths) {\n  const requested = String(specifier || "").replace(/\\\\/g, "/");\n  if (!requested) return "";\n\n  let cleanImporter = String(importer || "").replace(/\\\\/g, "/");\n  while (cleanImporter.startsWith("/")) cleanImporter = cleanImporter.slice(1);\n\n  const segments = requested.startsWith("/")\n    ? []\n    : cleanImporter.split("/").filter(Boolean).slice(0, -1);\n\n  let cleanRequested = requested;\n  while (cleanRequested.startsWith("/")) cleanRequested = cleanRequested.slice(1);\n  for (const part of cleanRequested.split("/")) {\n    if (!part || part === ".") continue;\n    if (part === "..") {\n      if (!segments.length) return "";\n      segments.pop();\n    } else {\n      segments.push(part);\n    }\n  }\n\n  const base = segments.join("/");\n  const candidates = [\n    base, base + ".js", base + ".jsx", base + ".ts", base + ".tsx",\n    base + ".mjs", base + ".vue", base + ".css", base + ".json",\n    base + "/index.js", base + "/index.jsx", base + "/index.ts"\n  ];\n  for (const candidate of candidates) {\n    if (filePaths.has(candidate)) return candidate;\n  }\n  return "";\n};',
       '  function hash(value) { let result = 2166136261; for (let i = 0; i < value.length; i++) { result ^= value.charCodeAt(i); result = Math.imul(result, 16777619); } return (result >>> 0).toString(36); }',
       '  let vueCompiler = null;',
       '  async function compileVueSfc(source, path) {',
