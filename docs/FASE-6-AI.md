@@ -52,3 +52,12 @@ O Worker usa o modelo `@cf/google/gemma-4-26b-a4b-it` através de Cloudflare Wor
 ## Ajuste de interface e autorização
 
 A interface de conversa foi simplificada: o histórico e a criação de conversas, bem como as permissões, ficam no menu de três barras. A conversa ocupa a área principal e as mensagens não mostram avatares de perfil. No pedido de chat, a autenticação Firebase continua obrigatória, mas o Worker deixou de consultar directamente documentos do Firestore para validar IDs de projecto: a API não lê dados de projectos na base de dados; recebe apenas o contexto e os ficheiros que o utilizador autorizou a interface a enviar. Os IDs são tratados como referências de contexto, e as permissões continuam a ser filtradas no servidor.
+
+
+## Persistência cloud — sincronização multi-dispositivo
+
+O histórico da IA principal e da IA de projecto é sincronizado com `ai_conversations` e `ai_messages` do Supabase. As permissões globais e por projecto são sincronizadas com `ai_permission_settings`. A sincronização usa a sessão Supabase autenticada e as políticas RLS; cada escrita inclui o proprietário da sessão e a recuperação só consulta registos dessa conta. O histórico local e as respectivas cópias de recuperação continuam activos, e a primeira sincronização combina o conteúdo local com o remoto sem apagar conversas existentes.
+
+Os IDs locais antigos são associados a UUIDs remotos estáveis sem alterar os identificadores usados pela interface. A mensagem guarda apenas nomes e tipos dos anexos; os conteúdos binários/imagens enviados ao modelo não são copiados para as tabelas. Os IDs dos projectos associados a cada conversa são mantidos nos metadados das mensagens quando existe histórico. Uma conversa vazia sem mensagens ainda não contém metadados suficientes para sincronizar a selecção de projectos.
+
+A sincronização é tentada ao iniciar sessão, depois de alterações ao histórico/permissões e quando a ligação volta a estar disponível. Se o Supabase não responder, a cópia local não é descartada. A validação automática cobre o contrato e a sintaxe; o teste real em dois dispositivos/contas continua necessário no Preview.

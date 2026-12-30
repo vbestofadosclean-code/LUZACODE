@@ -109,6 +109,9 @@ jobs:
       - name: Validar movimento táctil de ficheiros e pastas
         run: node tests/file-tree-touch-dnd.test.cjs
 
+      - name: Validar sincronização cloud do LUZACODE AI
+        run: node tests/ai-cloud-sync.test.cjs
+
       - name: Validar runtime isolado e políticas de segurança da Fase 3
         run: node tests/phase3-runtime-security.test.cjs
 
