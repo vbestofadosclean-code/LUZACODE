@@ -9106,7 +9106,17 @@ async function aiApplyCodeBlock(messageId,index){
   const originalContent=target.content;
   target.content=code;
   try{
-    await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName||activeRepositoryBranch,activeRepositoryDetail.files,activeRepositoryDetail.folders);
+    const synced=await repoSaveWorkingTree(repo.id,activeRepositoryDetail.branchName||activeRepositoryBranch,activeRepositoryDetail.files,activeRepositoryDetail.folders);
+    if(synced===false){
+      if(repositoryEditorLoaded&&String(activeFileId)===String(target.id)&&editorProject){
+        editorProject.files=repoCopy(activeRepositoryDetail.files);
+        const updated=editorProject.files.find(file=>String(file.id)===String(target.id));
+        if(updated)showFileInEditor(updated);
+        updateLines();renderFileSystem();editorDirty=false;resetEditorHistory();
+      }
+      toast("A alteração foi guardada neste dispositivo, mas a sincronização com a conta está pendente. O commit não foi criado.");
+      return;
+    }
   }catch(error){
     target.content=originalContent;
     if(repositoryEditorLoaded&&String(activeFileId)===String(target.id)&&editorProject){

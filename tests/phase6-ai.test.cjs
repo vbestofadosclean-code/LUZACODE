@@ -139,6 +139,8 @@ const executeAIPluginTool = vm.runInNewContext(
   assert.doesNotMatch(apply, /if\(hinted\)target=/);
   assert.match(apply, /repoSaveWorkingTree/);
   assert.match(apply, /target\.content=originalContent/);
+  assert.match(apply, /if\(synced===false\)/);
+  assert.match(apply, /O commit não foi criado/);
   assert.match(apply, /confirm\(/);
   assert.match(apply, /repoCreateCommit/);
 

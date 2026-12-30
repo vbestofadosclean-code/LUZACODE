@@ -18,7 +18,7 @@ Implementação da Fase 6 na branch integracao/editor-supabase-2026-12-30. A int
 - O payload identifica apenas o projecto aberto e o Worker confirma a propriedade do projecto.
 - A IA não pode alterar outros projectos.
 - A leitura do código depende da permissão de leitura de ficheiros do projecto actual.
-- A aplicação de um bloco de código exige confirmação e altera apenas o ficheiro actualmente aberto. O ficheiro é guardado no repositório; a criação de commit é uma segunda acção, também dependente de permissão e confirmação.
+- A aplicação de um bloco de código exige confirmação e altera apenas o ficheiro actualmente aberto. O ficheiro é guardado no repositório; a criação de commit é uma segunda acção, também dependente de permissão e confirmação. Se o Supabase não confirmar a sincronização, a IA informa que a alteração ficou apenas na cópia local e não propõe um commit cloud.
 
 ### Anexos
 - Imagens PNG, JPEG, WebP e GIF.
@@ -35,7 +35,7 @@ Implementação da Fase 6 na branch integracao/editor-supabase-2026-12-30. A int
 - As opções de base de dados, Deploy, commits e branches da IA de projecto são agora incluídas na sincronização de permissões entre dispositivos.
 - Foram corrigidas as guardas de âmbito das ferramentas de pedido de branch e commit.
 - Anexos enviados sem permissão guardada no servidor são recusados.
-- A aplicação de código faz backup em memória e restaura o conteúdo do ficheiro se a gravação do working tree falhar.
+- A aplicação de código só avança para o commit quando a gravação e sincronização do working tree são confirmadas. Se o Supabase estiver indisponível, a cópia local fica guardada e a interface informa que a sincronização está pendente; se a gravação lançar um erro, o conteúdo anterior é restaurado.
 - Nenhuma credencial é entregue ao modelo.
 
 ## Persistência
