@@ -56,6 +56,12 @@ assert.match(app, /Notification\.requestPermission/);
 assert.match(app, /window\.luzaNotify=function/);
 assert.match(app, /function settingsExportData/);
 assert.match(app, /payload\.userPreferences=/);
+assert.match(app, /codeEditorApi\?\.setTabSize/);
+assert.match(app, /codeEditorApi\?\.setWordWrap/);
+assert.match(app, /codeEditorApi\?\.setLineNumbers/);
+assert.match(fs.readFileSync("editor-codemirror.mjs", "utf8"), /function setTabSize/);
+assert.match(fs.readFileSync("editor-codemirror.mjs", "utf8"), /function setWordWrap/);
+assert.match(fs.readFileSync("editor-codemirror.mjs", "utf8"), /indentCompartment\.of/);
 assert.match(html, /Confirmação de operações críticas activa/);
 
 assert.match(migration, /create table if not exists public\.user_settings/);

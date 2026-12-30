@@ -6,7 +6,7 @@ Implementação concluída na branch integracao/editor-supabase-2026-12-30, sem 
 ## Dez categorias implementadas
 1. **Conta:** dados da sessão, acesso ao perfil profissional e idioma preferido, com gravação do idioma em profiles.preferred_language.
 2. **Aparência:** tema claro/escuro/sistema, densidade da interface e preferência de orientação horizontal.
-3. **Editor:** gravação automática após pausa na escrita, quebra de linha, números de linha, tamanho da letra e indentação de 2 ou 4 espaços.
+3. **Editor:** gravação automática após pausa na escrita, quebra de linha, números de linha, tamanho da letra e indentação real do CodeMirror de 2 ou 4 espaços; quebra de linha e numeração são aplicadas directamente ao editor.
 4. **Inteligência artificial:** estilo das respostas, explicação do código, exemplos práticos e acesso às permissões da IA. As preferências de resposta são incluídas no contexto enviado à IA; permissões continuam separadas e verificadas no servidor.
 5. **Notificações:** preferências para avisos na aplicação, IA, Deploy e segurança; pedido explícito de autorização para notificações nativas do navegador. A função comum window.luzaNotify(type, title, message) permite que os módulos emissores publiquem avisos respeitando estas preferências.
 6. **Privacidade e segurança:** ligação aos controlos de privacidade por campo do perfil, alteração da palavra-passe com mínimo de 8 caracteres e encerramento das outras sessões. A confirmação de operações críticas mantém-se obrigatória e não pode ser desactivada.

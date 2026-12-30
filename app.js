@@ -9317,6 +9317,13 @@ projectDeployRender=function(){
       if(typeof applyLandscapePreference==="function")applyLandscapePreference(landscapePreferenceEnabled);
     }
     window.luzaSettings=settingsState;
+    try{
+      const codeEditorApi=window.LuzaCodeEditor;
+      codeEditorApi?.setFontSize?.(editor.fontSize);
+      codeEditorApi?.setTabSize?.(editor.tabSize);
+      codeEditorApi?.setWordWrap?.(editor.wordWrap);
+      codeEditorApi?.setLineNumbers?.(editor.lineNumbers);
+    }catch(error){console.warn("Não foi possível aplicar uma preferência do editor:",error);}
     settingsRenderControls();
   }
   function settingsRenderControls(){

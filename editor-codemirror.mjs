@@ -34,7 +34,7 @@ if(textarea&&codePanel&&editorWrap){
     const EditorState=stateMod.EditorState,Compartment=stateMod.Compartment;
     const EditorView=viewMod.EditorView,keymap=viewMod.keymap,lineNumbers=viewMod.lineNumbers;
     const highlightActiveLine=viewMod.highlightActiveLine,highlightActiveLineGutter=viewMod.highlightActiveLineGutter,drawSelection=viewMod.drawSelection;
-    const syntaxTree=languageMod.syntaxTree,indentOnInput=languageMod.indentOnInput,bracketMatching=languageMod.bracketMatching,foldGutter=languageMod.foldGutter;
+    const syntaxTree=languageMod.syntaxTree,indentOnInput=languageMod.indentOnInput,indentUnit=languageMod.indentUnit,bracketMatching=languageMod.bracketMatching,foldGutter=languageMod.foldGutter;
     const indentWithTab=commandMod.indentWithTab,defaultKeymap=commandMod.defaultKeymap;
     const autocompletion=autocompleteMod.autocompletion,completionKeymap=autocompleteMod.completionKeymap;
     const closeBrackets=autocompleteMod.closeBrackets,closeBracketsKeymap=autocompleteMod.closeBracketsKeymap;
@@ -56,7 +56,10 @@ if(textarea&&codePanel&&editorWrap){
     let lspCompletionProvider=null;
     let lspStatus="LSP preparado — ligação ao servidor será activada na Fase 3.";
     let activeLanguage="html";
-    let currentFontSize=14;
+    const initialEditorPrefs=window.luzaSettings?.editor||{};
+    let currentFontSize=Math.max(12,Math.min(20,Number(initialEditorPrefs.fontSize)||14));
+    let currentTabSize=[2,4].includes(Number(initialEditorPrefs.tabSize))?Number(initialEditorPrefs.tabSize):2;
+    let currentWordWrap=typeof initialEditorPrefs.wordWrap==="boolean"?initialEditorPrefs.wordWrap:true;
 
     const completionCatalog={
       html:["html","head","body","title","meta","main","header","footer","nav","section","article","div","span","h1","h2","h3","p","a","button","form","label","input","textarea","select","option","ul","li","img","picture","video","audio","script","style","link","table","tr","td","th","aria-label","class","id","href","src","alt","type","name","value"],
@@ -235,7 +238,7 @@ if(textarea&&codePanel&&editorWrap){
     const initialFile=document.getElementById("activeFilePath")?.textContent||"index.html";
     const initialLanguage=document.getElementById("language")?.value||"html";
     const initialSupport=supportForFile(initialFile,initialLanguage);
-    const showLines=!!document.getElementById("lineNumbers")?.checked;
+    const showLines=typeof initialEditorPrefs.lineNumbers==="boolean"?initialEditorPrefs.lineNumbers:!!document.getElementById("lineNumbers")?.checked;
     const theme=EditorView.theme({
       "&":{height:"100%",minHeight:"0",backgroundColor:"#0f1420",color:"#e7ebf4",fontSize:currentFontSize+"px"},
       ".cm-scroller":{overflow:"auto",fontFamily:"Consolas,Monaco,monospace",lineHeight:"1.55",overscrollBehavior:"contain"},
@@ -256,6 +259,8 @@ if(textarea&&codePanel&&editorWrap){
     const editableCompartment=new Compartment();
     const lineNumbersCompartment=new Compartment();
     const completionCompartment=new Compartment();
+    const indentCompartment=new Compartment();
+    const wrapCompartment=new Compartment();
     const completionExtension=()=>{
       const sources=[];
       if(typeof lspCompletionProvider==="function")sources.push(lspCompletionProvider);
@@ -267,6 +272,8 @@ if(textarea&&codePanel&&editorWrap){
       languageCompartment.of(initialSupport||[]),
       lineNumbersCompartment.of(showLines?[lineNumbers(),highlightActiveLineGutter()]:[]),
       completionCompartment.of(completionExtension()),
+      indentCompartment.of(indentUnit.of(" ".repeat(currentTabSize))),
+      wrapCompartment.of(currentWordWrap?EditorView.lineWrapping:[]),
       oneDark,theme,drawSelection(),highlightActiveLine(),bracketMatching(),closeBrackets(),
       indentOnInput(),foldGutter(),highlightSelectionMatches(),lintGutter(),
       linter(targetView=>collectDiagnostics(targetView),{delay:250}),
@@ -333,10 +340,11 @@ if(textarea&&codePanel&&editorWrap){
     codePanel.classList.add("cm-ready");
     document.getElementById("lineNums")?.setAttribute("aria-hidden","true");
     if(searchButton)searchButton.addEventListener("click",()=>{openSearchPanel(view);view.focus();});
-    document.getElementById("lineNumbers")?.addEventListener("change",event=>{
-      const enabled=!!event.target.checked;
+    function setLineNumbers(enabled){
       view.dispatch({effects:lineNumbersCompartment.reconfigure(enabled?[lineNumbers(),highlightActiveLineGutter()]:[])});
-    });
+      const control=document.getElementById("lineNumbers");if(control)control.checked=!!enabled;
+    }
+    document.getElementById("lineNumbers")?.addEventListener("change",event=>setLineNumbers(!!event.target.checked));
 
     function setLanguageForFile(fileName,projectLanguage){
       const support=supportForFile(fileName,projectLanguage||document.getElementById("language")?.value||"html");
@@ -345,9 +353,18 @@ if(textarea&&codePanel&&editorWrap){
       updateLint(view);
     }
     function setFontSize(size){
-      currentFontSize=Math.max(10,Math.min(24,Number(size)||14));
+      currentFontSize=Math.max(12,Math.min(20,Number(size)||14));
       host.style.setProperty("--luza-editor-font-size",currentFontSize+"px");
       view.dom.style.fontSize=currentFontSize+"px";
+    }
+    function setTabSize(size){
+      currentTabSize=[2,4].includes(Number(size))?Number(size):2;
+      view.dispatch({effects:indentCompartment.reconfigure(indentUnit.of(" ".repeat(currentTabSize)))});
+      view.contentDOM.style.tabSize=String(currentTabSize);
+    }
+    function setWordWrap(enabled){
+      currentWordWrap=!!enabled;
+      view.dispatch({effects:wrapCompartment.reconfigure(currentWordWrap?EditorView.lineWrapping:[])});
     }
     function applyLspDiagnostics(items){lspDiagnostics=mapLspDiagnostics(items);updateLint(view);}
     function setLspStatus(status){lspStatus=String(status||"LSP preparado").slice(0,120);updateCursorStatus(view);}
@@ -358,7 +375,7 @@ if(textarea&&codePanel&&editorWrap){
 
     window.LuzaCodeEditor={
       ready:true,engine:"CodeMirror 6",getView:()=>view,focus:()=>view.focus(),
-      setLanguageForFile,setFontSize,applyLspDiagnostics,setLspStatus,setLspCompletionProvider,
+      setLanguageForFile,setFontSize,setTabSize,setWordWrap,setLineNumbers,applyLspDiagnostics,setLspStatus,setLspCompletionProvider,
       clearLspDiagnostics:()=>{lspDiagnostics=[];updateLint(view);}
     };
     setLanguageForFile(initialFile,initialLanguage);
@@ -366,6 +383,9 @@ if(textarea&&codePanel&&editorWrap){
       setLanguageForFile(document.getElementById("activeFilePath")?.textContent||"",event.target.value);
     });
     setFontSize(currentFontSize);
+    setTabSize(currentTabSize);
+    setWordWrap(currentWordWrap);
+    setLineNumbers(showLines);
     renderDiagnostics(view);
     textarea.setAttribute("data-editor-engine","codemirror6");
     console.info("LUZACODE: CodeMirror 6 iniciado no editor existente.");
