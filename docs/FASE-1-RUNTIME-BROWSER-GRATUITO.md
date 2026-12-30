@@ -44,3 +44,8 @@ A verificação estática não substitui os ensaios reais de React, Vue, Next.js
 ## Estado de publicação
 
 Esta fase deve ser publicada primeiro apenas no ramo integracao/editor-supabase-2026-12-30. Não modificar main, não alterar migrações Supabase e não activar Workers Paid ou Containers.
+
+
+## Correcção do resolvedor de imports — 30 de Dezembro de 2026
+
+O compilador esbuild pode apresentar o ficheiro virtual de entrada como um caminho absoluto, por exemplo `/__luzacode_entry__.jsx`. O runtime normaliza agora a barra inicial antes de resolver imports relativos. Foram acrescentados testes para entradas absolutas e relativas, imports de componentes em subpastas e tentativas de ultrapassar a raiz do projecto.

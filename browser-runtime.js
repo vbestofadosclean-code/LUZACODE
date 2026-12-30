@@ -61,6 +61,37 @@
       return escapes[char];
     });
   }
+function resolveProjectImportPath(importer, specifier, filePaths) {
+  const requested = String(specifier || "").replace(/\\/g, "/");
+  if (!requested) return "";
+
+  const cleanImporter = String(importer || "").replace(/\\/g, "/").replace(/^\\/+/, "");
+  const segments = requested.startsWith("/")
+    ? []
+    : cleanImporter.split("/").filter(Boolean).slice(0, -1);
+
+  for (const part of requested.replace(/^\\/+/, "").split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!segments.length) return "";
+      segments.pop();
+    } else {
+      segments.push(part);
+    }
+  }
+
+  const base = segments.join("/");
+  const candidates = [
+    base, base + ".js", base + ".jsx", base + ".ts", base + ".tsx",
+    base + ".mjs", base + ".vue", base + ".css", base + ".json",
+    base + "/index.js", base + "/index.jsx", base + "/index.ts"
+  ];
+  for (const candidate of candidates) {
+    if (filePaths.has(candidate)) return candidate;
+  }
+  return "";
+}
+
   function createDocument(project, sourceFiles) {
     if (!supports(project)) throw new Error("Este modelo ainda não é suportado pelo runtime gratuito do navegador.");
     const templateId = String(project.templateId), files = safeProjectFiles(sourceFiles), entry = entryFor(templateId);
@@ -77,14 +108,7 @@
       '  const files = new Map(payload.files.map((file) => [file.path, file]));',
       '  const allowedPackages = new Set(["react","react-dom","react-dom/client","react/jsx-runtime","react/jsx-dev-runtime","vue","react-native","phaser","playcanvas"]);',
       '  const fail = (message) => { send("error", message); throw new Error(message); };',
-      '  function resolveProjectPath(importer, specifier) {',
-      '    const segments = specifier.startsWith("/") ? [] : String(importer || "").split("/").slice(0, -1);',
-      '    String(specifier).replace(/^\\//, "").split("/").forEach((part) => { if (!part || part === ".") return; if (part === "..") segments.pop(); else segments.push(part); });',
-      '    const base = segments.join("/");',
-      '    const candidates = [base,base+".js",base+".jsx",base+".ts",base+".tsx",base+".mjs",base+".vue",base+".css",base+".json",base+"/index.js",base+"/index.jsx",base+"/index.ts"];',
-      '    for (const candidate of candidates) if (files.has(candidate)) return candidate;',
-      '    return "";',
-      '  }',
+      '  const resolveProjectPath = function resolveProjectImportPath(importer, specifier, filePaths) {\n  const requested = String(specifier || "").replace(/\\/g, "/");\n  if (!requested) return "";\n\n  const cleanImporter = String(importer || "").replace(/\\/g, "/").replace(/^\\/+/, "");\n  const segments = requested.startsWith("/")\n    ? []\n    : cleanImporter.split("/").filter(Boolean).slice(0, -1);\n\n  for (const part of requested.replace(/^\\/+/, "").split("/")) {\n    if (!part || part === ".") continue;\n    if (part === "..") {\n      if (!segments.length) return "";\n      segments.pop();\n    } else {\n      segments.push(part);\n    }\n  }\n\n  const base = segments.join("/");\n  const candidates = [\n    base, base + ".js", base + ".jsx", base + ".ts", base + ".tsx",\n    base + ".mjs", base + ".vue", base + ".css", base + ".json",\n    base + "/index.js", base + "/index.jsx", base + "/index.ts"\n  ];\n  for (const candidate of candidates) {\n    if (filePaths.has(candidate)) return candidate;\n  }\n  return "";\n};',
       '  function hash(value) { let result = 2166136261; for (let i = 0; i < value.length; i++) { result ^= value.charCodeAt(i); result = Math.imul(result, 16777619); } return (result >>> 0).toString(36); }',
       '  let vueCompiler = null;',
       '  async function compileVueSfc(source, path) {',
@@ -125,7 +149,7 @@
       '      build.onResolve({ filter: /.*/ }, (args) => {',
       '        const specifier = String(args.path || "");',
       '        if (specifier.startsWith("./") || specifier.startsWith("../") || specifier.startsWith("/")) {',
-      '          const path = resolveProjectPath(args.importer, specifier);',
+      '          const path = resolveProjectPath(args.importer, specifier, files);',
       '          return path ? { path, namespace: "luzacode-project" } : { errors: [{ text: "Ficheiro importado não encontrado: " + specifier + " (em " + args.importer + ")" }] };',
       '        }',
       '        if (allowedPackages.has(specifier)) return { path: specifier, external: true };',
@@ -177,6 +201,7 @@
   window.LuzaBrowserRuntime = Object.freeze({
     supports,
     createDocument,
+    resolveProjectImportPath,
     supportedTemplates: Object.freeze(Array.from(SUPPORTED))
   });
 })(window);

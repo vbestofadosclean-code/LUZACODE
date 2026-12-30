@@ -8,6 +8,23 @@ const context = { window: {}, console };
 vm.runInNewContext(source, context, { filename: "browser-runtime.js" });
 const runtime = context.window.LuzaBrowserRuntime;
 assert.ok(runtime, "O runtime do navegador deve expor a sua API.");
+const projectPaths = new Set([
+  "src/main.jsx",
+  "src/App.jsx",
+  "src/components/Card.jsx",
+  "App.jsx"
+]);
+assert.equal(runtime.resolveProjectImportPath("/__luzacode_entry__.jsx", "./src/main.jsx", projectPaths), "src/main.jsx",
+  "O importador absoluto gerado pelo esbuild deve resolver o caminho a partir da raiz.");
+assert.equal(runtime.resolveProjectImportPath("__luzacode_entry__.jsx", "./src/main.jsx", projectPaths), "src/main.jsx",
+  "O importador sem barra inicial também deve resolver o ficheiro da raiz.");
+assert.equal(runtime.resolveProjectImportPath("/src/main.jsx", "./App.jsx", projectPaths), "src/App.jsx",
+  "Imports locais devem resolver relativamente à pasta do ficheiro importador.");
+assert.equal(runtime.resolveProjectImportPath("/src/components/Card.jsx", "../App.jsx", projectPaths), "src/App.jsx",
+  "Imports relativos com subida de uma pasta devem permanecer dentro do projecto.");
+assert.equal(runtime.resolveProjectImportPath("/__luzacode_entry__.jsx", "../secret.js", projectPaths), "",
+  "Imports que tentem sair da raiz do projecto devem ser rejeitados.");
+
 for (const templateId of ["react-vite","vue-vite","nextjs-app","expo-mobile","phaser-game","playcanvas-game"]) assert.equal(runtime.supports({ templateId }), true, templateId);
 for (const templateId of ["astro-site","sveltekit-site","static-site","unknown"]) assert.equal(runtime.supports({ templateId }), false, templateId);
 const project = { templateId: "react-vite", name: "Teste React" };
@@ -21,6 +38,7 @@ assert.match(document, /react-dom@19\.3\.0\/client/);
 assert.match(document, /luzacode-payload/);
 assert.match(document, /wasm-unsafe-eval/);
 assert.match(document, /luzacode-browser-project/);
+assert.match(document, /resolveProjectImportPath/);
 assert.match(document, /parent\.postMessage/);
 assert.doesNotMatch(document, /allow-same-origin/);
 const malicious = runtime.createDocument(project, [{ path: "src/main.jsx", content: '</script><script>alert("x")</script>' }]);
