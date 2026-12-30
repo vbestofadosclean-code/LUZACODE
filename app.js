@@ -3906,54 +3906,231 @@ function pasteFileClipboard(){
 }
 
 let draggingProjectItem=null;
-function clearFileDropHighlights(){
-  $("#fileTree").querySelectorAll(".drop-target,.dragging").forEach(node=>node.classList.remove("drop-target","dragging"));
-  $("#fileTree").classList.remove("external-file-drop");
+let touchFileDrag=null;
+let suppressFileTreeClickUntil=0;
+
+function showFileRootDropZone(){
+  const tree=$("#fileTree");
+  if(!tree)return null;
+  let zone=tree.querySelector('.file-root-drop[data-drop-target="root"]');
+  if(zone)return zone;
+  zone=document.createElement("div");
+  zone.className="file-root-drop";
+  zone.dataset.dropTarget="root";
+  zone.setAttribute("role","status");
+  zone.setAttribute("aria-label","Mover para a raiz do projecto");
+  const icon=document.createElement("span");
+  icon.innerHTML=luzaIcon("folder-open",15);
+  const label=document.createElement("span");
+  label.textContent="Mover para a raiz";
+  const hint=document.createElement("small");
+  hint.textContent="Solte aqui";
+  zone.append(icon,label,hint);
+  tree.insertBefore(zone,tree.firstChild);
+  return zone;
 }
+function clearFileDropHighlights(){
+  const tree=$("#fileTree");
+  if(tree){
+    tree.querySelectorAll(".drop-target,.dragging,.drop-active").forEach(node=>node.classList.remove("drop-target","dragging","drop-active"));
+    tree.querySelector(".file-root-drop")?.remove();
+    tree.classList.remove("external-file-drop","touch-dragging");
+  }
+  document.querySelector('.file-drag-ghost[data-luza-file-ghost="1"]')?.remove();
+}
+function resolveFileDropDestination(target){
+  const tree=$("#fileTree");
+  const element=target&&target.nodeType===1?target:target?.parentElement;
+  if(!tree||!element||!tree.contains(element))return {inside:false,parentId:null,kind:"outside",element:null};
+  const root=element.closest('.file-root-drop[data-drop-target="root"]');
+  if(root&&tree.contains(root))return {inside:true,parentId:null,kind:"root",element:root};
+  const folder=element.closest('.folder-node[data-drop-target="folder"]');
+  if(folder&&tree.contains(folder))return {inside:true,parentId:String(folder.dataset.nodeId||""),kind:"folder",element:folder};
+  const file=element.closest('.file-node[data-node-type="file"]');
+  if(file&&tree.contains(file)){
+    const item=getFileById(file.dataset.nodeId);
+    return {inside:true,parentId:item?.parentId?String(item.parentId):null,kind:"sibling",element:file};
+  }
+  return {inside:true,parentId:null,kind:"root",element:tree};
+}
+function updateFileDropFeedback(destination){
+  const tree=$("#fileTree");
+  if(!tree)return;
+  tree.querySelectorAll(".drop-target,.drop-active").forEach(node=>node.classList.remove("drop-target","drop-active"));
+  if(!destination?.inside)return;
+  if(destination.kind==="root")showFileRootDropZone()?.classList.add("drop-active");
+  else if(destination.kind==="folder")destination.element?.classList.add("drop-target");
+}
+function finishInternalFileMove(item,destination){
+  if(!item||!destination?.inside){
+    toast("Solte o ficheiro ou a pasta numa pasta ou na zona “Mover para a raiz”.");
+    return false;
+  }
+  if(item.type==="file")return moveFileToFolder(item.id,destination.parentId);
+  if(item.type==="folder")return moveFolderToFolder(item.id,destination.parentId);
+  return false;
+}
+function startTouchFileDrag(state){
+  if(!state||touchFileDrag!==state)return;
+  const item=state.type==="file"?getFileById(state.id):getFolderById(state.id);
+  if(!item)return;
+  state.dragging=true;
+  draggingProjectItem={type:state.type,id:state.id,source:"touch"};
+  state.node.classList.add("dragging");
+  fileClipboard=null;
+  const tree=$("#fileTree");
+  tree.classList.add("touch-dragging");
+  showFileRootDropZone();
+  const ghost=document.createElement("div");
+  ghost.className="file-drag-ghost";
+  ghost.dataset.luzaFileGhost="1";
+  ghost.setAttribute("aria-hidden","true");
+  ghost.textContent=(state.type==="folder"?"Pasta: ":"Ficheiro: ")+String(item.name||"");
+  document.body.appendChild(ghost);
+  state.ghost=ghost;
+  ghost.style.left=state.x+"px";
+  ghost.style.top=state.y+"px";
+}
+function updateTouchFileDrag(state,x,y){
+  if(!state||!state.dragging)return;
+  state.x=x;state.y=y;
+  if(state.ghost){
+    state.ghost.style.left=x+"px";
+    state.ghost.style.top=y+"px";
+  }
+  const target=document.elementFromPoint(x,y);
+  updateFileDropFeedback(resolveFileDropDestination(target));
+  const tree=$("#fileTree");
+  const bounds=tree.getBoundingClientRect();
+  const edge=Math.max(28,Math.min(48,bounds.height*.16));
+  if(y<bounds.top+edge)tree.scrollTop-=Math.max(5,Math.ceil((bounds.top+edge-y)/3));
+  else if(y>bounds.bottom-edge)tree.scrollTop+=Math.max(5,Math.ceil((y-(bounds.bottom-edge))/3));
+}
+function cleanupTouchFileDrag(state){
+  if(!state)return;
+  if(state.timer)clearTimeout(state.timer);
+  state.node?.classList.remove("dragging");
+  state.ghost?.remove();
+  if(touchFileDrag===state)touchFileDrag=null;
+  if(draggingProjectItem?.source==="touch")draggingProjectItem=null;
+  clearFileDropHighlights();
+}
+function touchByIdentifier(list,identifier){
+  return Array.from(list||[]).find(item=>item.identifier===identifier)||null;
+}
+
+const fileTreeElement=$("#fileTree");
+fileTreeElement.addEventListener("click",event=>{
+  if(Date.now()<suppressFileTreeClickUntil){
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+  }
+},true);
+fileTreeElement.addEventListener("contextmenu",event=>{
+  if(touchFileDrag?.dragging)event.preventDefault();
+},true);
+fileTreeElement.addEventListener("touchstart",event=>{
+  if(event.touches.length!==1)return;
+  if(event.target.closest?.("[data-node-action],.folder-import"))return;
+  const node=event.target.closest?.('.file-node[data-node-type][data-node-id]');
+  if(!node)return;
+  const type=String(node.dataset.nodeType||"");
+  const id=String(node.dataset.nodeId||"");
+  const valid=type==="file"?!!getFileById(id):type==="folder"?!!getFolderById(id):false;
+  if(!valid)return;
+  if(touchFileDrag?.timer)clearTimeout(touchFileDrag.timer);
+  const touch=event.changedTouches[0]||event.touches[0];
+  const state={type,id,node,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,dragging:false,moved:false,ghost:null,timer:null};
+  touchFileDrag=state;
+  state.timer=window.setTimeout(()=>startTouchFileDrag(state),420);
+},{passive:true});
+fileTreeElement.addEventListener("touchmove",event=>{
+  const state=touchFileDrag;
+  if(!state)return;
+  const touch=touchByIdentifier(event.touches,state.touchId);
+  if(!touch)return;
+  const distance=Math.hypot(touch.clientX-state.startX,touch.clientY-state.startY);
+  if(!state.dragging&&distance>12){
+    cleanupTouchFileDrag(state);
+    return;
+  }
+  if(!state.dragging)return;
+  if(distance>8)state.moved=true;
+  if(event.cancelable)event.preventDefault();
+  updateTouchFileDrag(state,touch.clientX,touch.clientY);
+},{passive:false});
+fileTreeElement.addEventListener("touchend",event=>{
+  const state=touchFileDrag;
+  if(!state)return;
+  const touch=touchByIdentifier(event.changedTouches,state.touchId);
+  if(touch){state.x=touch.clientX;state.y=touch.clientY;}
+  const shouldMove=state.dragging&&state.moved;
+  const item={type:state.type,id:state.id};
+  const destination=shouldMove?resolveFileDropDestination(document.elementFromPoint(state.x,state.y)):null;
+  if(shouldMove){
+    if(event.cancelable)event.preventDefault();
+    suppressFileTreeClickUntil=Date.now()+600;
+  }
+  cleanupTouchFileDrag(state);
+  if(shouldMove)finishInternalFileMove(item,destination);
+},{passive:false});
+fileTreeElement.addEventListener("touchcancel",()=>{
+  if(touchFileDrag)cleanupTouchFileDrag(touchFileDrag);
+},{passive:true});
+
 function folderTargetFromDrop(target){return target?.closest?.('.folder-node[data-drop-target="folder"]')||null;}
-$("#fileTree").addEventListener("dragstart",e=>{
-  const node=e.target.closest('.file-node[data-node-type][data-node-id]');
+fileTreeElement.addEventListener("dragstart",event=>{
+  const node=event.target.closest('.file-node[data-node-type][data-node-id]');
   if(!node)return;
   const type=node.dataset.nodeType,id=String(node.dataset.nodeId||"");
   const valid=type==="file"?!!getFileById(id):type==="folder"?!!getFolderById(id):false;
   if(!valid)return;
-  draggingProjectItem={type,id};
-  e.dataTransfer?.setData("text/plain","luzacode-"+type+":"+id);
-  if(e.dataTransfer)e.dataTransfer.effectAllowed="move";
-  node.classList.add("dragging");fileClipboard=null;
+  draggingProjectItem={type,id,source:"desktop"};
+  showFileRootDropZone();
+  event.dataTransfer?.setData("text/plain","luzacode-"+type+":"+id);
+  if(event.dataTransfer)event.dataTransfer.effectAllowed="move";
+  node.classList.add("dragging");
+  fileClipboard=null;
 });
-$("#fileTree").addEventListener("dragover",e=>{
+fileTreeElement.addEventListener("dragover",event=>{
   const internal=!!draggingProjectItem&&(draggingProjectItem.type==="file"?!!getFileById(draggingProjectItem.id):!!getFolderById(draggingProjectItem.id));
-  const externalFiles=Array.from(e.dataTransfer?.types||[]).includes("Files");
+  const externalFiles=Array.from(event.dataTransfer?.types||[]).includes("Files");
   if(!internal&&!externalFiles)return;
-  e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=internal?"move":"copy";
-  $("#fileTree").querySelectorAll(".drop-target").forEach(node=>node.classList.remove("drop-target"));
-  const folderNode=folderTargetFromDrop(e.target);if(folderNode)folderNode.classList.add("drop-target");
-  $("#fileTree").classList.toggle("external-file-drop",!internal&&externalFiles);
+  event.preventDefault();
+  if(event.dataTransfer)event.dataTransfer.dropEffect=internal?"move":"copy";
+  updateFileDropFeedback(resolveFileDropDestination(event.target));
+  fileTreeElement.classList.toggle("external-file-drop",!internal&&externalFiles);
 });
-$("#fileTree").addEventListener("dragleave",e=>{if(e.relatedTarget&&$("#fileTree").contains(e.relatedTarget))return;clearFileDropHighlights();});
-$("#fileTree").addEventListener("drop",e=>{
+fileTreeElement.addEventListener("dragleave",event=>{
+  if(event.relatedTarget&&fileTreeElement.contains(event.relatedTarget))return;
+  clearFileDropHighlights();
+});
+fileTreeElement.addEventListener("drop",event=>{
   const internal=!!draggingProjectItem&&(draggingProjectItem.type==="file"?!!getFileById(draggingProjectItem.id):!!getFolderById(draggingProjectItem.id));
-  const folderNode=folderTargetFromDrop(e.target);
+  const destination=resolveFileDropDestination(event.target);
   if(internal){
-    e.preventDefault();const item={...draggingProjectItem};
-    const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
-    const siblingFolder=e.target.closest('.file-node[data-node-type="folder"]');
-    const destination=folderNode?String(folderNode.dataset.nodeId):siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):siblingFolder?(getFolderById(siblingFolder.dataset.nodeId)?.parentId||null):null;
-    draggingProjectItem=null;clearFileDropHighlights();
-    if(item.type==="file")moveFileToFolder(item.id,destination);else moveFolderToFolder(item.id,destination);
+    event.preventDefault();
+    const item={type:draggingProjectItem.type,id:draggingProjectItem.id};
+    draggingProjectItem=null;
+    clearFileDropHighlights();
+    finishInternalFileMove(item,destination);
     return;
   }
-  const pickedFiles=Array.from(e.dataTransfer?.files||[]);
+  const pickedFiles=Array.from(event.dataTransfer?.files||[]);
   if(pickedFiles.length){
-    e.preventDefault();const siblingFile=e.target.closest('.file-node[data-node-type="file"]');
-    const siblingFolder=e.target.closest('.file-node[data-node-type="folder"]');
-    const destination=folderNode?String(folderNode.dataset.nodeId):siblingFile?(getFileById(siblingFile.dataset.nodeId)?.parentId||null):siblingFolder?(getFolderById(siblingFolder.dataset.nodeId)?.parentId||null):null;
-    pendingImportFolderId=destination;if(destination)expandFolderPath(destination);
-    clearFileDropHighlights();importSelectedFiles(pickedFiles);
+    event.preventDefault();
+    if(!destination.inside){clearFileDropHighlights();return;}
+    pendingImportFolderId=destination.parentId;
+    if(destination.parentId)expandFolderPath(destination.parentId);
+    clearFileDropHighlights();
+    importSelectedFiles(pickedFiles);
   }
 });
-$("#fileTree").addEventListener("dragend",()=>{draggingProjectItem=null;clearFileDropHighlights();});
+fileTreeElement.addEventListener("dragend",()=>{
+  draggingProjectItem=null;
+  clearFileDropHighlights();
+});
 $("#lineNumbers").onchange=e=>{
   $("#codePanel").classList.toggle("show-lines",e.target.checked); updateLines();
 };

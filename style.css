@@ -351,7 +351,7 @@ body.sidebar-collapsed .sidebar-show-btn:hover{filter:brightness(.97);}
 @media(min-width:761px){.sidebar{width:var(--sidebar-width,255px)}.main{margin-left:var(--sidebar-width,255px)}}
 
 /* LUZACODE V1 — mover ficheiros por arrastar e largar */
-.file-node[draggable="true"]{cursor:grab;}
+.file-node[draggable="true"]{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 .file-node[draggable="true"]:active{cursor:grabbing;}
 .file-node.dragging{opacity:.45;}
 .file-node.folder-node.drop-target{background:#354768;outline:2px dashed #9fbaff;outline-offset:-2px;color:#fff;}

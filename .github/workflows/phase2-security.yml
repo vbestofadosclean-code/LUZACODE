@@ -106,6 +106,9 @@ jobs:
       - name: Validar integração do editor da Fase 1
         run: node tests/phase1-editor-integration.test.cjs
 
+      - name: Validar movimento táctil de ficheiros e pastas
+        run: node tests/file-tree-touch-dnd.test.cjs
+
       - name: Validar runtime isolado e políticas de segurança da Fase 3
         run: node tests/phase3-runtime-security.test.cjs
 
