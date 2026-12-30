@@ -9231,3 +9231,525 @@ projectDeployRender=function(){
   const history=$("[data-deploy-history-panel]");if(history)history.hidden=!connected||projectDeployHistory.length===0;
 };
 
+
+
+/* =========================================================
+   FASE 5 — Definições funcionais da conta e da aplicação
+   Preferências allowlist, sincronizadas em user_settings
+   com isolamento por auth.uid() e fallback local por conta.
+   Nunca guardar tokens, palavras-passe ou credenciais aqui.
+   ========================================================= */
+(function initProfessionalSettings(){
+  "use strict";
+  const SETTINGS_STORAGE_KEY="luzacode_user_settings_v1";
+  const SETTINGS_DEFAULTS={
+    account:{language:"pt-AO"},
+    appearance:{theme:"system",density:"comfortable",preferLandscape:false},
+    editor:{autoSave:false,wordWrap:true,lineNumbers:true,fontSize:14,tabSize:2},
+    ai:{responseStyle:"balanced",explainCode:true,practicalExamples:true},
+    notifications:{inApp:true,ai:true,deploy:true,security:true,browser:false},
+    accessibility:{reduceMotion:false,highContrast:false,largeTargets:false,fontScale:"normal"}
+  };
+  const SETTINGS_ALLOWED={
+    account:{language:["pt-AO","pt-PT","en","fr","es"]},
+    appearance:{theme:["system","light","dark"],density:["comfortable","compact"],preferLandscape:"boolean"},
+    editor:{autoSave:"boolean",wordWrap:"boolean",lineNumbers:"boolean",fontSize:"number",tabSize:[2,4]},
+    ai:{responseStyle:["concise","balanced","detailed"],explainCode:"boolean",practicalExamples:"boolean"},
+    notifications:{inApp:"boolean",ai:"boolean",deploy:"boolean",security:"boolean",browser:"boolean"},
+    accessibility:{reduceMotion:"boolean",highContrast:"boolean",largeTargets:"boolean",fontScale:["normal","large","extra-large"]}
+  };
+  let settingsState=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
+  let settingsLoadedFor="";
+  let settingsLoadingPromise=null;
+  let settingsSaveTimer=null;
+  let settingsSaveSequence=0;
+  let settingsCloudPending=false;
+  let editorAutoSaveTimer=null;
+  window.luzaSettings=settingsState;
+
+  function settingsNormalize(input){
+    const output=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
+    if(!input||typeof input!=="object"||Array.isArray(input))return output;
+    Object.keys(SETTINGS_ALLOWED).forEach(section=>{
+      const source=input[section];
+      if(!source||typeof source!=="object"||Array.isArray(source))return;
+      Object.entries(SETTINGS_ALLOWED[section]).forEach(([key,rule])=>{
+        const value=source[key];
+        if(rule==="boolean"){if(typeof value==="boolean")output[section][key]=value;return;}
+        if(rule==="number"){if(Number.isFinite(Number(value)))output[section][key]=Math.max(12,Math.min(20,Math.round(Number(value))));return;}
+        if(Array.isArray(rule)){if(rule.includes(value))output[section][key]=value;return;}
+        if(key==="tabSize"&&(value===2||value===4||value==="2"||value==="4"))output[section][key]=Number(value);
+      });
+    });
+    return output;
+  }
+  function settingsSetStatus(message,state){
+    const target=document.getElementById("settingsSyncStatus");
+    if(!target)return;
+    target.textContent=message;
+    target.dataset.state=state||"neutral";
+  }
+  function settingsAccountId(){return typeof activeAccountId==="function"?activeAccountId():null;}
+  function settingsCacheRecord(uid){
+    if(!uid)return null;
+    try{return readAccountJSON(SETTINGS_STORAGE_KEY,uid,null);}catch(error){console.warn("Não foi possível ler as preferências locais:",error);return null;}
+  }
+  function settingsWriteLocal(uid,values,updatedAt){
+    if(!uid)return false;
+    return writeAccountJSON(SETTINGS_STORAGE_KEY,{version:1,values:settingsNormalize(values),updatedAt:updatedAt||new Date().toISOString()},uid);
+  }
+  function settingsApply(){
+    const appearance=settingsState.appearance,editor=settingsState.editor,access=settingsState.accessibility;
+    const isDark=appearance.theme==="dark"||(appearance.theme==="system"&&!!window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+    if(typeof setTheme==="function")setTheme(isDark,false);
+    document.body.classList.toggle("settings-density-compact",appearance.density==="compact");
+    document.body.classList.toggle("settings-reduced-motion",!!access.reduceMotion);
+    document.body.classList.toggle("settings-high-contrast",!!access.highContrast);
+    document.body.classList.toggle("settings-large-targets",!!access.largeTargets);
+    document.body.classList.toggle("settings-font-large",access.fontScale==="large");
+    document.body.classList.toggle("settings-font-extra-large",access.fontScale==="extra-large");
+    document.body.classList.toggle("editor-no-wrap",!editor.wordWrap);
+    document.body.classList.toggle("editor-hide-line-numbers",!editor.lineNumbers);
+    document.body.style.setProperty("--luza-editor-font-size",String(editor.fontSize)+"px");
+    document.body.style.setProperty("--luza-editor-tab-size",String(editor.tabSize));
+    if(typeof landscapePreferenceEnabled!=="undefined"){
+      landscapePreferenceEnabled=!!appearance.preferLandscape;
+      if(typeof applyLandscapePreference==="function")applyLandscapePreference(landscapePreferenceEnabled);
+    }
+    window.luzaSettings=settingsState;
+    settingsRenderControls();
+  }
+  function settingsRenderControls(){
+    document.querySelectorAll("#settings [data-setting-path]").forEach(control=>{
+      const parts=control.dataset.settingPath.split(".");
+      if(parts.length!==2||!settingsState[parts[0]])return;
+      const value=settingsState[parts[0]][parts[1]];
+      if(control.type==="checkbox")control.checked=!!value;
+      else control.value=String(value);
+    });
+    const fontValue=document.getElementById("settingEditorFontSizeValue");
+    if(fontValue)fontValue.textContent=String(settingsState.editor.fontSize)+" px";
+    const accountDetail=document.getElementById("settingsAccountDetail");
+    if(accountDetail){
+      accountDetail.textContent=currentUser
+        ?("Sessão iniciada com "+String(currentUser.email||"email associado")+". As preferências são sincronizadas com esta conta.")
+        :(localOnlyMode?"Modo local activo. As preferências ficam guardadas neste navegador.":"Inicia sessão para sincronizar as tuas preferências entre dispositivos.");
+    }
+    const env=document.getElementById("settingsEnvironmentLabel");
+    if(env)env.textContent=window.luzaPreviewMode?"Preview de desenvolvimento — conta e dados isolados":"Versão principal";
+    const browserStatus=document.getElementById("settingsBrowserNotificationStatus");
+    const browserButton=document.getElementById("settingsEnableBrowserNotifications");
+    if(browserStatus&&browserButton){
+      if(!("Notification" in window)){
+        browserStatus.textContent="Este navegador não disponibiliza notificações do sistema.";
+        browserButton.disabled=true;browserButton.textContent="Não suportado";
+      }else if(Notification.permission==="granted"){
+        browserStatus.textContent="O navegador autorizou notificações do LUZACODE.";
+        browserButton.disabled=false;browserButton.textContent="Autorizadas";
+      }else if(Notification.permission==="denied"){
+        browserStatus.textContent="As notificações foram bloqueadas nas definições do navegador.";
+        browserButton.disabled=true;browserButton.textContent="Bloqueadas pelo navegador";
+      }else{
+        browserStatus.textContent="Permite avisos do navegador quando o LUZACODE estiver em segundo plano. O navegador pedirá autorização.";
+        browserButton.disabled=false;browserButton.textContent="Activar no dispositivo";
+      }
+    }
+  }
+  async function settingsCloudSave(uid,values,updatedAt,sequence){
+    if(!supabaseClient||!currentUser||String(currentUser.uid)!==String(uid))return false;
+    const result=await supabaseClient.from("user_settings").upsert({
+      owner_id:String(uid),
+      settings:settingsNormalize(values),
+      updated_at:updatedAt||new Date().toISOString()
+    },{onConflict:"owner_id"});
+    if(result.error)throw result.error;
+    if(sequence===settingsSaveSequence&&String(currentUser?.uid||"")===String(uid)){
+      settingsCloudPending=false;
+      settingsSetStatus("Preferências sincronizadas com a conta","success");
+    }
+    return true;
+  }
+  async function settingsLoad(force){
+    const uid=settingsAccountId();
+    if(!uid){
+      settingsState=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
+      settingsLoadedFor="";
+      settingsApply();
+      settingsSetStatus("Inicia sessão para sincronizar as preferências","neutral");
+      return settingsState;
+    }
+    if(!force&&settingsLoadedFor===String(uid))return settingsState;
+    if(settingsLoadingPromise)return settingsLoadingPromise;
+    const loadingUid=String(uid);
+    settingsLoadingPromise=(async()=>{
+      let local=settingsCacheRecord(loadingUid);
+      let localValues=settingsNormalize(local?.values||null);
+      let chosen=localValues,updatedAt=String(local?.updatedAt||"");
+      let remote=null,remoteUpdatedAt="";
+      if(currentUser?.uid&&supabaseClient){
+        try{
+          const result=await supabaseClient.from("user_settings").select("settings,updated_at")
+            .eq("owner_id",loadingUid).maybeSingle();
+          if(result.error)throw result.error;
+          remote=result.data?.settings||null;
+          remoteUpdatedAt=String(result.data?.updated_at||"");
+        }catch(error){
+          console.warn("As preferências remotas não puderam ser carregadas; será usada a cópia local:",error);
+          settingsSetStatus("Cópia local activa — sincronização indisponível","warning");
+        }
+      }
+      if(remote&&(!local||!updatedAt||Date.parse(remoteUpdatedAt)>=Date.parse(updatedAt))){
+        chosen=settingsNormalize(remote);
+        updatedAt=remoteUpdatedAt||new Date().toISOString();
+      }else if(local&&remote&&Date.parse(updatedAt)>Date.parse(remoteUpdatedAt)){
+        chosen=localValues;
+      }else if(!local&&!remote){
+        chosen=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
+        updatedAt=new Date().toISOString();
+      }
+      if(String(settingsAccountId()||"")!==loadingUid)return settingsState;
+      settingsState=settingsNormalize(chosen);
+      window.luzaSettings=settingsState;
+      settingsLoadedFor=loadingUid;
+      settingsWriteLocal(loadingUid,settingsState,updatedAt||new Date().toISOString());
+      settingsApply();
+      if(currentUser?.uid){
+        if(local&&remote&&Date.parse(String(local.updatedAt||""))>Date.parse(remoteUpdatedAt)){
+          settingsCloudPending=true;
+          try{await settingsCloudSave(loadingUid,settingsState,String(local.updatedAt),++settingsSaveSequence);}
+          catch(error){console.warn("A cópia local de preferências aguarda sincronização:",error);settingsSetStatus("Guardado neste dispositivo — sincronização pendente","warning");}
+        }else if(remote)settingsSetStatus("Preferências sincronizadas com a conta","success");
+        else settingsSetStatus("Preferências prontas — serão sincronizadas ao guardar","neutral");
+      }else settingsSetStatus("Preferências guardadas neste dispositivo","success");
+      return settingsState;
+    })().finally(()=>{settingsLoadingPromise=null;});
+    return settingsLoadingPromise;
+  }
+  function settingsScheduleCloudSave(uid,values,updatedAt){
+    if(!uid||!currentUser?.uid||String(currentUser.uid)!==String(uid))return;
+    clearTimeout(settingsSaveTimer);
+    const sequence=++settingsSaveSequence;
+    settingsSaveTimer=setTimeout(async()=>{
+      try{await settingsCloudSave(uid,values,updatedAt,sequence);}
+      catch(error){
+        console.error("Não foi possível sincronizar as definições:",error);
+        if(String(currentUser?.uid||"")===String(uid)){
+          settingsCloudPending=true;
+          settingsSetStatus("Guardado neste dispositivo — sincronização pendente","warning");
+        }
+      }
+    },550);
+  }
+  function settingsCommit(){
+    const uid=settingsAccountId();
+    const updatedAt=new Date().toISOString();
+    settingsState=settingsNormalize(settingsState);
+    window.luzaSettings=settingsState;
+    settingsWriteLocal(uid,settingsState,updatedAt);
+    settingsApply();
+    settingsSetStatus(currentUser?.uid?"A sincronizar preferências…":"Preferências guardadas neste dispositivo","neutral");
+    settingsScheduleCloudSave(currentUser?.uid,settingsState,updatedAt);
+  }
+  function settingsSetPath(path,value){
+    const parts=String(path||"").split(".");
+    if(parts.length!==2||!Object.prototype.hasOwnProperty.call(SETTINGS_ALLOWED,parts[0])||
+       !Object.prototype.hasOwnProperty.call(SETTINGS_ALLOWED[parts[0]],parts[1]))return;
+    const section=parts[0],key=parts[1],rule=SETTINGS_ALLOWED[section][key];
+    if(rule==="boolean"&&typeof value!=="boolean")return;
+    if(rule==="number")value=Math.max(12,Math.min(20,Math.round(Number(value)||14)));
+    if(key==="tabSize")value=Number(value);
+    if(Array.isArray(rule)&&!rule.includes(value))return;
+    if(rule==="boolean"&&value!==true&&value!==false)return;
+    settingsState[section][key]=value;
+    if(section==="account"&&key==="language")void settingsSaveAccountLanguage(value);
+    if(section==="appearance"&&key==="preferLandscape"){
+      try{localStorage.setItem("luzacode_prefer_landscape",value?"1":"0");}catch{}
+    }
+    settingsCommit();
+  }
+  async function settingsSaveAccountLanguage(language){
+    if(!currentUser?.uid||!supabaseClient)return;
+    try{
+      const result=await supabaseClient.from("profiles").update({preferred_language:language}).eq("id",currentUser.uid);
+      if(result.error)throw result.error;
+      const langMap={"pt-AO":"pt","pt-PT":"pt","en":"en","fr":"fr","es":"es"};
+      document.documentElement.lang=langMap[language]||"pt";
+    }catch(error){
+      console.warn("Não foi possível actualizar o idioma do perfil:",error);
+      settingsSetStatus("Idioma guardado nas preferências; perfil por sincronizar","warning");
+    }
+  }
+  function settingsOpenCategory(name){
+    const valid=["account","appearance","editor","ai","notifications","privacy-security","integrations","storage","accessibility","about"];
+    if(!valid.includes(name))return;
+    document.querySelectorAll("[data-settings-tab]").forEach(button=>{
+      const active=button.dataset.settingsTab===name;
+      button.classList.toggle("active",active);
+      button.setAttribute("aria-selected",active?"true":"false");
+      button.tabIndex=active?0:-1;
+    });
+    document.querySelectorAll("[data-settings-panel]").forEach(panel=>{
+      const active=panel.dataset.settingsPanel===name;
+      panel.hidden=!active;
+      panel.classList.toggle("active",active);
+    });
+    if(name==="storage")void settingsRefreshStorage();
+  }
+  function settingsFormatBytes(value){
+    const bytes=Math.max(0,Number(value)||0);
+    if(bytes<1024)return Math.round(bytes)+" B";
+    if(bytes<1024*1024)return (bytes/1024).toFixed(1)+" KB";
+    if(bytes<1024*1024*1024)return (bytes/1024/1024).toFixed(2)+" MB";
+    return (bytes/1024/1024/1024).toFixed(2)+" GB";
+  }
+  async function settingsRefreshStorage(){
+    const projectCount=document.getElementById("settingsStorageProjectCount");
+    const localSize=document.getElementById("settingsStorageLocalSize");
+    const quota=document.getElementById("settingsStorageQuota");
+    const status=document.getElementById("settingsStorageStatus");
+    if(projectCount)projectCount.textContent=String(Array.isArray(projects)?projects.length:0);
+    let localBytes=0;
+    const uid=settingsAccountId();
+    try{
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(key&&key.startsWith("luzacode_")&&(!uid||key.includes("_user_"+String(uid)))){
+          localBytes+=new Blob([key,localStorage.getItem(key)||""]).size;
+        }
+      }
+    }catch(error){console.warn("Não foi possível estimar os dados locais:",error);}
+    if(localSize)localSize.textContent=settingsFormatBytes(localBytes);
+    if(quota)quota.textContent="Indisponível";
+    if(navigator.storage?.estimate){
+      try{
+        const estimate=await navigator.storage.estimate();
+        if(quota)quota.textContent=settingsFormatBytes(estimate.usage||0)+" / "+settingsFormatBytes(estimate.quota||0);
+      }catch(error){if(quota)quota.textContent="Não disponível neste navegador";}
+    }
+    if(status)status.textContent="Estimativa actualizada. A quota indicada pelo navegador pode incluir outros dados deste site.";
+  }
+  function settingsRedactExport(value,key){
+    const lower=String(key||"").toLowerCase();
+    if(/password|passwd|token|secret|credential|api.?key|connection.?string|private.?key|service.?role/.test(lower))return "[removido por segurança]";
+    if(Array.isArray(value))return value.map(item=>settingsRedactExport(item,""));
+    if(value&&typeof value==="object"){
+      const result={};
+      Object.entries(value).forEach(([childKey,childValue])=>{
+        if(/password|passwd|token|secret|credential|api.?key|connection.?string|private.?key|service.?role/i.test(childKey))return;
+        result[childKey]=settingsRedactExport(childValue,childKey);
+      });
+      return result;
+    }
+    return value;
+  }
+  function settingsExportData(){
+    const payload={
+      format:"LUZACODE-account-export",
+      version:1,
+      exportedAt:new Date().toISOString(),
+      account:{id:currentUser?.uid||"guest",email:currentUser?.email||null},
+      preferences:settingsState,
+      projects:settingsRedactExport(Array.isArray(projects)?projects:[],"projects"),
+      repositories:settingsRedactExport(Array.isArray(luzacodeRepositories)?luzacodeRepositories:[],"repositories")
+    };
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+    anchor.href=url;anchor.download="luzacode-backup-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.append(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    const status=document.getElementById("settingsStorageStatus");
+    if(status)status.textContent="Exportação criada. Guarda o ficheiro num local seguro.";
+  }
+  function settingsOpenPlugins(){
+    if(typeof showPage==="function")showPage("ai");
+    if(typeof aiSetMenuOpen==="function")aiSetMenuOpen("global",true);
+    setTimeout(()=>{
+      const button=document.querySelector('[data-ai-open-plugins]');
+      if(button)button.click();
+      else toast("Abre o menu da IA principal para gerir os plugins.");
+    },80);
+  }
+  function settingsOpenAiPermissions(){
+    if(typeof showPage==="function")showPage("ai");
+    if(typeof aiSetMenuOpen==="function")aiSetMenuOpen("global",true);
+    setTimeout(()=>{
+      const button=document.querySelector('[data-ai-open-permissions="global"]');
+      if(button)button.click();
+      else toast("Abre o menu da IA principal para gerir as permissões.");
+    },80);
+  }
+  function settingsHandleAction(action){
+    if(action==="open-profile"){showPage("profile");return;}
+    if(action==="profile-privacy"){
+      showPage("profile");
+      setTimeout(()=>document.getElementById("profilePrivacyPanel")?.scrollIntoView({behavior:settingsState.accessibility.reduceMotion?"auto":"smooth",block:"start"}),220);
+      return;
+    }
+    if(action==="open-manual"){showPage("manual");return;}
+    if(action==="open-plugins"){settingsOpenPlugins();return;}
+    if(action==="open-ai-permissions"){settingsOpenAiPermissions();return;}
+    if(action==="open-project-database"||action==="open-project-deploy"){
+      const area=action==="open-project-database"?"database":"deploy";
+      showPage("projects");
+      if(activeProjectWorkspaceId&&typeof setProjectArea==="function")setProjectArea(area);
+      else toast("Escolhe primeiro um projecto para gerir as respectivas ligações.");
+    }
+  }
+  async function settingsChangePassword(event){
+    event.preventDefault();
+    const first=document.getElementById("settingsNewPassword");
+    const second=document.getElementById("settingsConfirmPassword");
+    const status=document.getElementById("settingsSecurityStatus");
+    const password=String(first?.value||"");
+    if(password.length<8){if(status)status.textContent="A palavra-passe deve ter pelo menos 8 caracteres.";return;}
+    if(password!==String(second?.value||"")){if(status)status.textContent="As palavras-passe não coincidem.";return;}
+    if(!currentUser||!supabaseClient){if(status)status.textContent="Inicia sessão para alterar a palavra-passe.";return;}
+    const button=event.currentTarget.querySelector('button[type="submit"]');
+    if(button){button.disabled=true;button.textContent="A actualizar…";}
+    if(status)status.textContent="A actualizar a palavra-passe…";
+    try{
+      const result=await supabaseClient.auth.updateUser({password:password});
+      if(result.error)throw result.error;
+      if(first)first.value="";if(second)second.value="";
+      if(status)status.textContent="Palavra-passe actualizada com sucesso.";
+      if(typeof toast==="function")toast("Palavra-passe actualizada.");
+    }catch(error){
+      console.error("Alteração da palavra-passe:",error);
+      if(status)status.textContent=translateAuthError(error);
+    }finally{if(button){button.disabled=false;button.textContent="Actualizar palavra-passe";}}
+  }
+  async function settingsSignOutOtherSessions(){
+    if(!currentUser||!supabaseClient){toast("Inicia sessão para gerir as outras sessões.");return;}
+    if(!confirm("Terminar as outras sessões desta conta? A sessão actual continuará aberta."))return;
+    const button=document.getElementById("settingsSignOutOthers");
+    if(button){button.disabled=true;button.textContent="A terminar…";}
+    try{
+      const result=await supabaseClient.auth.signOut({scope:"others"});
+      if(result.error)throw result.error;
+      const status=document.getElementById("settingsSecurityStatus");
+      if(status)status.textContent="As outras sessões foram terminadas.";
+      toast("As outras sessões foram terminadas.");
+    }catch(error){
+      console.error("Terminar outras sessões:",error);
+      const status=document.getElementById("settingsSecurityStatus");
+      if(status)status.textContent=translateAuthError(error);
+    }finally{if(button){button.disabled=false;button.textContent="Terminar outras sessões";}}
+  }
+  async function settingsEnableBrowserNotifications(){
+    if(!("Notification" in window)){toast("Este navegador não suporta notificações do sistema.");return;}
+    if(Notification.permission==="denied"){toast("As notificações estão bloqueadas nas definições do navegador.");return;}
+    try{
+      const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+      if(permission==="granted"){
+        settingsState.notifications.browser=true;settingsCommit();
+        toast("Notificações do dispositivo autorizadas.");
+      }else{
+        settingsState.notifications.browser=false;settingsCommit();
+        toast("A autorização para notificações não foi concedida.");
+      }
+    }catch(error){console.warn("Notificações do navegador:",error);toast("Não foi possível activar as notificações.");}
+    settingsRenderControls();
+  }
+
+  document.getElementById("settingsNav")?.addEventListener("click",event=>{
+    const button=event.target.closest("[data-settings-tab]");
+    if(button)settingsOpenCategory(button.dataset.settingsTab);
+  });
+  document.getElementById("settingsNav")?.addEventListener("keydown",event=>{
+    if(!["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
+    const buttons=Array.from(document.querySelectorAll("[data-settings-tab]"));
+    const current=buttons.indexOf(document.activeElement);
+    if(current<0)return;
+    event.preventDefault();
+    const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(current+(event.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;
+    buttons[next].focus();settingsOpenCategory(buttons[next].dataset.settingsTab);
+  });
+  document.getElementById("settings")?.addEventListener("change",event=>{
+    const control=event.target.closest("[data-setting-path]");
+    if(!control)return;
+    const value=control.type==="checkbox"?!!control.checked:control.type==="range"||control.dataset.settingPath==="editor.tabSize"?Number(control.value):control.value;
+    settingsSetPath(control.dataset.settingPath,value);
+  });
+  document.getElementById("settings")?.addEventListener("click",event=>{
+    const action=event.target.closest("[data-settings-action]");
+    if(action)settingsHandleAction(action.dataset.settingsAction);
+  });
+  document.getElementById("settingsPasswordForm")?.addEventListener("submit",settingsChangePassword);
+  document.getElementById("settingsSignOutOthers")?.addEventListener("click",settingsSignOutOtherSessions);
+  document.getElementById("settingsEnableBrowserNotifications")?.addEventListener("click",settingsEnableBrowserNotifications);
+  document.getElementById("settingsExportDataBtn")?.addEventListener("click",settingsExportData);
+  document.getElementById("settingsRefreshStorageBtn")?.addEventListener("click",()=>void settingsRefreshStorage());
+  document.getElementById("settingEditorFontSize")?.addEventListener("input",event=>{
+    const output=document.getElementById("settingEditorFontSizeValue");
+    if(output)output.textContent=String(event.target.value)+" px";
+    document.body.style.setProperty("--luza-editor-font-size",String(event.target.value)+"px");
+  });
+
+  const previousShowPage=showPage;
+  showPage=function(id){
+    previousShowPage(id);
+    if(id==="settings"){
+      settingsOpenCategory("account");
+      void settingsLoad();
+    }
+  };
+  const previousUpdateAccountUI=updateAccountUI;
+  updateAccountUI=function(){
+    previousUpdateAccountUI();
+    if(settingsAccountId())void settingsLoad();
+  };
+  document.querySelectorAll("[data-theme-toggle]").forEach(button=>button.addEventListener("click",()=>{
+    settingsState.appearance.theme=document.body.classList.contains("dark")?"dark":"light";
+    settingsCommit();
+  }));
+  document.getElementById("landscapePreference")?.addEventListener("change",event=>{
+    settingsState.appearance.preferLandscape=!!event.target.checked;
+    settingsCommit();
+  });
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{
+    if(settingsState.appearance.theme==="system")settingsApply();
+  });
+  window.addEventListener("online",()=>{
+    if(settingsCloudPending&&currentUser?.uid){
+      const record=settingsCacheRecord(currentUser.uid);
+      if(record?.values)settingsScheduleCloudSave(currentUser.uid,settingsNormalize(record.values),String(record.updatedAt||new Date().toISOString()));
+    }
+  });
+  if(typeof aiMakePayload==="function"){
+    const previousAiMakePayload=aiMakePayload;
+    aiMakePayload=async function(){
+      const payload=await previousAiMakePayload.apply(this,arguments);
+      const prefs=settingsState.ai;
+      const style=prefs.responseStyle==="concise"?"directas e breves":prefs.responseStyle==="detailed"?"detalhadas e passo a passo":"equilibradas e organizadas";
+      const guidance="Preferências de apresentação do utilizador: respostas "+style+"; "+
+        (prefs.explainCode?"acompanhar código com explicação quando for útil. ":"não acrescentar explicações de código desnecessárias. ")+
+        (prefs.practicalExamples?"dar prioridade a exemplos práticos quando forem relevantes. ":"");
+      payload.prompt=guidance+"\n\nPedido do utilizador:\n"+String(payload.prompt||"");
+      payload.userPreferences={responseStyle:prefs.responseStyle,explainCode:prefs.explainCode,practicalExamples:prefs.practicalExamples};
+      return payload;
+    };
+  }
+  const codeEditor=document.getElementById("codeEditor");
+  codeEditor?.addEventListener("input",()=>{
+    clearTimeout(editorAutoSaveTimer);
+    if(!settingsState.editor.autoSave||!activeAccountId()||!editorDirty)return;
+    editorAutoSaveTimer=setTimeout(async()=>{
+      if(!settingsState.editor.autoSave||!activeAccountId()||!editorDirty)return;
+      const saved=await saveProject();
+      if(saved&&typeof window.luzaNotify==="function")window.luzaNotify("ai","Projecto guardado","As alterações do editor foram guardadas automaticamente.");
+    },1800);
+  });
+  window.luzaNotify=function(type,title,message){
+    const category=type==="deploy"?"deploy":type==="security"?"security":"ai";
+    if(!settingsState.notifications.inApp||!settingsState.notifications[category])return false;
+    if(document.hidden&&settingsState.notifications.browser&&"Notification" in window&&Notification.permission==="granted"){
+      try{new Notification(String(title||"LUZACODE"),{body:String(message||"Existe uma nova actualização.")});return true;}catch(error){console.warn("Notificação do sistema:",error);}
+    }
+    if(typeof toast==="function")toast(String(title||"LUZACODE")+": "+String(message||""));
+    return true;
+  };
+  settingsApply();
+  settingsRenderControls();
+  if(settingsAccountId())void settingsLoad();
+  console.info("LUZACODE: definições da Fase 5 inicializadas.");
+})();
