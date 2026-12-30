@@ -1,5 +1,35 @@
 const encoder=new TextEncoder();
 
+function corsHeaders(request){
+  const origin=request.headers.get("Origin")||"";
+  const headers={
+    "Vary":"Origin",
+    "Access-Control-Allow-Methods":"POST, OPTIONS",
+    "Access-Control-Allow-Headers":"Authorization, Content-Type",
+    "Access-Control-Max-Age":"86400"
+  };
+  if(!origin)return headers;
+  try{
+    const parsed=new URL(origin),host=parsed.hostname.toLowerCase();
+    const trusted=parsed.protocol==="https:"&&!parsed.port&&
+      (host==="luzacode-preview.pages.dev"||host.endsWith(".luzacode-preview.pages.dev"));
+    if(trusted)headers["Access-Control-Allow-Origin"]=origin;
+  }catch(_){}
+  return headers;
+}
+function json(value,status=200,headers={}){
+  return new Response(JSON.stringify(value),{
+    status,
+    headers:{
+      ...headers,
+      "Content-Type":"application/json; charset=utf-8",
+      "Cache-Control":"no-store",
+      "X-Content-Type-Options":"nosniff"
+    }
+  });
+}
+
+
 function supabaseAuthConfig(env){
   const base=String(env?.SUPABASE_URL||"").trim().replace(/\/+$/,"");
   const key=String(env?.SUPABASE_PUBLISHABLE_KEY||"").trim();
