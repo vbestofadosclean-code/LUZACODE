@@ -20,8 +20,10 @@ assert.match(app, /async function aiCloudReadMessages/);
 assert.match(app, /contextProjectIds/);
 assert.match(app, /attachments:safeAttachments/);
 assert.match(app, /name:String\\(item\\?\\.name\\|\\|"Anexo"\\)/);
-assert.doesNotMatch(app, /dataUrl:.*aiCloudMessageRow/s,
-  "Os anexos não devem ser guardados em Base64 no registo da mensagem.");
+const messageMapper = app.slice(app.indexOf("function aiCloudMessageRow"), app.indexOf("function aiCloudConversationRow"));
+assert.match(messageMapper, /attachments:safeAttachments/);
+assert.doesNotMatch(messageMapper, /dataUrl|item\.content/,
+  "Os anexos não devem ser guardados em Base64 ou texto bruto no registo da mensagem.");
 assert.match(app, /await aiSyncCloudState\\(\\{silent:true\\}\\)/,
   "A recuperação cloud deve ocorrer quando a sessão Supabase é carregada.");
 assert.match(app, /globalUpdatedAt/);

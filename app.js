@@ -8667,12 +8667,23 @@ async function aiCloudSavePermission(uid,scope,projectId,permissions){
 }
 async function aiCloudPushPermissions(uid){
   const remoteRows=Array.isArray(aiCloudPermissionRows)?aiCloudPermissionRows:[];
-  const remoteByKey=new Map(remoteRows.map(row=>[(row.scope==="project"?"project:"+String(row.project_id||""):"global"),row]));
+  const remoteByKey=new Map();
+  for(const row of remoteRows){
+    const key=row.scope==="project"?"project:"+String(row.project_id||""):"global";
+    if(!remoteByKey.has(key))remoteByKey.set(key,row);
+  }
   const projectKeys=new Set([
     ...Object.keys(aiPermissionStore.projects||{}),
     ...Object.keys(aiPermissionStore.projectUpdatedAt||{}),
     ...remoteRows.filter(row=>row.scope==="project").map(row=>String(row.project_id||""))
   ]);
+  let ownedProjectIds=new Set();
+  if(projectKeys.size){
+    const result=await supabaseClient.from("projects").select("id").eq("owner_id",uid)
+      .in("id",[...projectKeys]).limit(2000);
+    if(result.error)throw result.error;
+    ownedProjectIds=new Set((result.data||[]).map(row=>String(row.id)));
+  }
   const jobs=[];
   const localGlobalExists=aiPermissionStore.global!==null||!!aiPermissionStore.globalUpdatedAt;
   if(localGlobalExists){
@@ -8680,7 +8691,7 @@ async function aiCloudPushPermissions(uid){
     if(!remote||localTime>remoteTime)jobs.push(aiCloudSavePermission(uid,"global","",aiCloudPermissionPayload("global","")));
   }
   for(const projectId of projectKeys){
-    if(!projectId)continue;
+    if(!projectId||!ownedProjectIds.has(projectId))continue;
     const remote=remoteByKey.get("project:"+projectId),localTime=Date.parse(aiCloudReadTimestamp("project",projectId)||"")||0,remoteTime=Date.parse(remote?.updated_at||"")||0;
     const hasLocal=Object.prototype.hasOwnProperty.call(aiPermissionStore.projects||{},projectId)||!!aiPermissionStore.projectUpdatedAt?.[projectId];
     if(hasLocal&&(!remote||localTime>remoteTime)){
@@ -8775,7 +8786,11 @@ async function aiSyncCloudState(options={}){
     if(!aiCloudSessionIsCurrent(uid))return false;
     aiCloudMergeRemoteState(conversationRows,messageRows);
     aiCloudPermissionRows=Array.isArray(permissionsResult.data)?permissionsResult.data:[];
-    const remoteByKey=new Map(aiCloudPermissionRows.map(row=>[(row.scope==="project"?"project:"+String(row.project_id||""):"global"),row]));
+    const remoteByKey=new Map();
+    for(const row of aiCloudPermissionRows){
+      const key=row.scope==="project"?"project:"+String(row.project_id||""):"global";
+      if(!remoteByKey.has(key))remoteByKey.set(key,row);
+    }
     for(const [key,row] of remoteByKey){
       const scope=row.scope==="project"?"project":"global";
       const projectId=scope==="project"?String(row.project_id||""):"";
