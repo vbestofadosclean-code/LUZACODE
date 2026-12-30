@@ -240,5 +240,8 @@ jobs:
       - name: Validar interface do perfil profissional
         run: node tests/phase4-professional-profile.test.cjs
 
+      - name: Validar as dez categorias de definições da Fase 5
+        run: node tests/phase5-settings.test.cjs
+
       - name: Validar publicação segura das imagens do perfil
         run: node tests/profile-media-security.test.cjs
