@@ -56,7 +56,7 @@ assert.match(app, /Notification\.requestPermission/);
 assert.match(app, /window\.luzaNotify=function/);
 assert.match(app, /function settingsExportData/);
 assert.match(app, /payload\.userPreferences=/);
-assert.match(app, /Confirmação de operações críticas activa/);
+assert.match(html, /Confirmação de operações críticas activa/);
 
 assert.match(migration, /create table if not exists public\.user_settings/);
 assert.match(migration, /create policy user_settings_select_own/);
