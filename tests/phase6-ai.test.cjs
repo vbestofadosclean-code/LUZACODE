@@ -147,7 +147,7 @@ const executeAIPluginTool = vm.runInNewContext(
   assert.match(app, /queue\.length>=6/);
   assert.match(app, /2\.5\*1024\*1024/);
   assert.match(app, /4\*1024\*1024/);
-  assert.match(worker, /dataUrl\\.match/);
+  assert.ok(worker.includes("dataUrl.match"), "O Worker deve validar o Data URL da imagem.");
   assert.ok(worker.includes("png|jpeg|webp|gif"), "O Worker deve aceitar apenas PNG, JPEG, WebP e GIF.");
   assert.match(worker, /imageBytes\+bytes>4\*1024\*1024/);
   assert.match(worker, /documentChars\+content\.length>50000/);
