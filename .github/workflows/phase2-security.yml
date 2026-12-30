@@ -89,6 +89,11 @@ jobs:
       - name: Validar integrações da Fase 4
         run: node tests/phase4-database-integration.test.cjs
 
+      - name: Validar Supabase Storage para projectos e repositórios
+        run: |
+          node --check supabase-data.js
+          node tests/supabase-storage-integration.test.cjs
+
       - name: Validar sintaxe do frontend
         run: |
           node --check app.js

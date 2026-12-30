@@ -2310,13 +2310,17 @@ async function syncProjectSnapshotToCloud(project,uid,isLatest){
   const id=String(project.id);
   updateProjectIdList("luzacode_pending_projects",id,true,uid);
   const payload={name:project.name||"Meu projeto",description:String(project.description||""),language:project.lang||"html",code:project.code||getPrimaryFile(project)?.content||"",files:project.files||[],folders:project.folders||[],favorite:!!project.favorite,projectType:project.projectType||"website",templateId:project.templateId||"legacy-html",framework:project.framework||"",runtimeTarget:project.runtimeTarget||"browser",runtimeReady:project.runtimeReady!==false,templateVersion:project.templateVersion||"",setupCommand:project.setupCommand||"",packageName:project.packageName||"",updated_at:project.updated||new Date().toISOString(),created_at:project.created||project.updated||new Date().toISOString()};
-  // Limite provisório do pedido enquanto os ficheiros binários não são transferidos para Supabase Storage.
-  // A cópia local e o marcador de sincronização pendente são mantidos.
-  const payloadBytes=new TextEncoder().encode(JSON.stringify(payload)).byteLength;
-  if(payloadBytes>850*1024){
-    console.warn("Projecto acima do limite provisório de sincronização:",payloadBytes);
-    if(currentUser?.uid===uid&&isLatest())toast("Projecto guardado localmente, mas acima do limite provisório de sincronização da nuvem. A cópia local foi preservada; exporte um ZIP de segurança.");
-    return false;
+  // Os ficheiros binários e de texto grande são transferidos pelo adaptador
+  // Supabase Storage. Mantemos aqui apenas o limite por ficheiro, não um limite
+  // artificial para o tamanho total do projecto.
+  const maxCloudFileBytes=25*1024*1024;
+  for(const file of payload.files){
+    const content=String(file.content??"");
+    const measured=Number(file.size)|| (file.binary?Math.floor(content.length*0.75):new TextEncoder().encode(content).byteLength);
+    if(measured>maxCloudFileBytes){
+      if(currentUser?.uid===uid&&isLatest())toast("O ficheiro “"+(file.name||file.id)+"” ultrapassa o limite de 25 MB por ficheiro. A cópia local foi preservada.");
+      return false;
+    }
   }
   try{
     const ref=cloudDataDb.collection("users").doc(String(uid)).collection("projects").doc(id);
