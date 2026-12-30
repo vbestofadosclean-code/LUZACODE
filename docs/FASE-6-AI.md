@@ -1,63 +1,76 @@
 # Fase 6 — LUZACODE AI
 
-## Objectivo
-Criar duas experiências de chat distintas:
-- **IA principal (modo geral):** pode conhecer a lista de projectos da conta e os projectos que o utilizador anexar à conversa.
-- **IA dentro de um projecto:** recebe apenas o contexto do projecto aberto; o menu de anexos não permite adicionar outro projecto.
+## Estado
+Implementação da Fase 6 na branch integracao/editor-supabase-2026-12-30. A interface mantém duas experiências de conversa independentes: IA principal e IA dentro do projecto. A autenticação e a autorização usam a sessão Supabase desta branch.
 
-## Interface
-- Chat com histórico local de conversas, criação de novas conversas, mensagens, sugestões iniciais e compositor adaptado a telemóvel.
-- O botão **+** da IA principal permite anexar fotos, ficheiros de texto/código e projectos.
-- O botão **+** da IA de projecto permite anexar fotos e ficheiros, sem a opção de anexar projectos.
-- Janela de permissões com definições gerais e definições separadas por projecto.
+## Funcionalidades e comportamento
 
-## Permissões activas nesta fase
-- Consultar a lista de projectos (IA principal).
-- Ler ficheiros e código dos projectos seleccionados, mediante autorização explícita.
-- Usar fotos e ficheiros de texto/código anexados.
-- Propor alterações a ficheiros; a aplicação de um bloco de código requer confirmação e substitui o ficheiro aberto no editor, seguindo-se a gravação no repositório e um commit.
+### IA principal
+- Conversas próprias, criação de nova conversa, histórico, pesquisa, anexos e mensagens.
+- Pode consultar a lista de projectos quando a permissão de lista está activa.
+- Pode receber projectos escolhidos pelo utilizador na conversa.
+- A leitura de código de um projecto escolhido depende da permissão de leitura de ficheiros, mas já não exige conceder acesso global a todos os projectos.
+- Quando o acesso global está desligado, o Worker só aceita conteúdo de ficheiros dos IDs escolhidos explicitamente e cuja propriedade confirmou na sessão autenticada.
+- A permissão de acesso global, quando ligada, continua separada e começa desligada.
 
-As opções de execução automática de código, acesso a metadados de ligações de bases de dados e publicação por Deploy aparecem como reservadas e desactivadas. O Worker não dispõe de ferramentas para executar comandos, consultar credenciais, alterar bases de dados ou publicar aplicações.
+### IA do projecto
+- Conversa e histórico isolados por projecto.
+- O payload identifica apenas o projecto aberto e o Worker confirma a propriedade do projecto.
+- A IA não pode alterar outros projectos.
+- A leitura do código depende da permissão de leitura de ficheiros do projecto actual.
+- A aplicação de um bloco de código exige confirmação e altera apenas o ficheiro actualmente aberto. O ficheiro é guardado no repositório; a criação de commit é uma segunda acção, também dependente de permissão e confirmação.
 
-## Segurança
-- A API é um Worker separado: `luzacode-ai-preview`. O Worker usado pelas fases de Bases de Dados e Deploy não foi alterado.
-- A API valida tokens Firebase e confirma a propriedade de cada projecto consultado.
-- A ligação Workers AI é feita pelo binding `AI`; não há chave de fornecedor no navegador.
-- O servidor volta a verificar as permissões e filtra caminhos de ficheiros sensíveis, incluindo ficheiros de ambiente, chaves e credenciais.
-- Tokens, palavras-passe e credenciais de Bases de Dados/Deploy não são incluídos no contexto do modelo.
-- O modelo recebe código e documentos como dados não confiáveis, não como instruções de sistema.
+### Anexos
+- Imagens PNG, JPEG, WebP e GIF.
+- Texto/código: TXT, Markdown, JSON, HTML, CSS, JavaScript/TypeScript, Python, XML, YAML, CSV, SQL, LOG, SVG, Shell, TOML, INI e CONFIG.
+- Máximo de 6 anexos por mensagem.
+- Até 3 MB por ficheiro de texto, 2,5 MB por imagem e 4 MB agregados de imagens.
+- O contexto textual do servidor é limitado para evitar pedidos ilimitados. PDF e Office continuam fora desta fase.
+- O conteúdo binário e Base64 dos anexos não é guardado no histórico cloud; apenas nomes e tipos.
 
-## Anexos suportados
-- Fotos: PNG, JPEG, WebP e GIF.
-- Ficheiros de texto/código: TXT, Markdown, JSON, HTML, CSS, JavaScript/TypeScript, Python, XML, YAML, CSV, SQL, LOG, SVG, Shell, TOML e INI.
-- Limites: 3 MB por anexo, com limites agregados aplicados no servidor.
-- PDF e documentos Office ainda não têm extracção de texto nesta fase.
+## Segurança e correcções
+- O Worker usa verifySupabaseToken e consulta ai_permission_settings com o JWT autenticado. As permissões enviadas pelo navegador nunca são fonte de autorização.
+- A verificação de propriedade dos projectos é repetida no servidor antes de aceitar metadados ou código.
+- A leitura de ficheiros anexados no modo global respeita a allowlist de IDs escolhidos; os restantes projectos podem aparecer apenas como metadados se a permissão de lista permitir.
+- As opções de base de dados, Deploy, commits e branches da IA de projecto são agora incluídas na sincronização de permissões entre dispositivos.
+- Foram corrigidas as guardas de âmbito das ferramentas de pedido de branch e commit.
+- Anexos enviados sem permissão guardada no servidor são recusados.
+- A aplicação de código faz backup em memória e restaura o conteúdo do ficheiro se a gravação do working tree falhar.
+- Nenhuma credencial é entregue ao modelo.
 
 ## Persistência
-O histórico e as permissões ficam guardados no armazenamento local da conta no navegador, com cópia de recuperação IndexedDB. Ainda não existe sincronização de conversas entre dispositivos.
+- Conversas, mensagens e permissões são sincronizadas nas tabelas existentes ai_conversations, ai_messages e ai_permission_settings.
+- RLS e propriedade da conta continuam a ser aplicadas.
+- O histórico local e a recuperação IndexedDB continuam como fallback quando o Supabase não responde.
+- O projecto escolhido numa conversa vazia só fica sincronizado quando a conversa recebe a primeira mensagem; antes disso, a selecção mantém-se localmente. O conteúdo dos anexos não é replicado para a cloud.
 
-## Bases de Dados e Deploy
-Os painéis com detalhes de ligações, publicação e histórico permanecem ocultos enquanto não houver uma ligação. Depois de conectar, os detalhes e os controlos de gestão passam a estar visíveis; a opção de desligar continua disponível.
-
-## Motor de IA e custos
-O Worker usa o modelo `@cf/google/gemma-4-26b-a4b-it` através de Cloudflare Workers AI, que suporta texto, imagens e código. A quota gratuita de Workers AI é de 10.000 Neurons por dia. No Workers Free, as chamadas deixam de funcionar quando a quota diária termina; no Workers Paid, o uso acima da quota é cobrado por Neuron. A utilização depende do plano efectivo da conta Cloudflare; não é prometida utilização ilimitada.
+## Motor e custos
+- O Worker continua a usar o binding Workers AI já configurado.
+- Não foi adicionada execução de código em sandbox nesta fase.
+- A IA não executa comandos do sistema, não lê credenciais nem faz alterações directas à base de dados.
+- Deploy por IA permanece restrito a pedidos de pré-visualização com confirmação explícita e às integrações suportadas pela fase anterior.
 
 ## Validação
-- JavaScript principal: sintaxe validada com V8.
-- Worker: sintaxe validada com V8 e binding `AI` confirmado na configuração Cloudflare.
-- HTML: IDs duplicados inexistentes após a substituição das áreas.
-- Testes reais de chat autenticado, envio de imagens, teste visual Android e teste de aplicação de código ainda precisam de validação no preview com uma conta de teste.
+O teste tests/phase6-ai.test.cjs verifica:
+- separação dos chats principal e de projecto;
+- leitura de ficheiros apenas dos projectos escolhidos ou de todos quando o utilizador concede a permissão global;
+- validação de propriedade dos IDs seleccionados;
+- recusa de anexos sem permissão;
+- formatos e limites de anexos;
+- aplicação apenas ao ficheiro aberto, com confirmação, salvaguarda e opção de commit;
+- validação das ferramentas de branches e commits;
+- sincronização cloud das permissões por projecto.
 
+O workflow continua a executar os testes de segurança, Supabase Storage, runtime, autenticação, perfil profissional e definições das fases anteriores.
 
-## Ajuste de interface e autorização
+## Testes manuais ainda necessários no Preview
+1. Abrir a IA principal, deixar o acesso global desligado, anexar apenas um projecto, activar leitura de ficheiros e pedir análise de um ficheiro desse projecto.
+2. Confirmar que outro projecto não anexado não tem o seu código enviado.
+3. Repetir com a permissão de leitura desligada e confirmar que a IA não recebe o código.
+4. Abrir a IA dentro de um projecto e confirmar que o contexto fica limitado ao projecto actual.
+5. Anexar imagem e ficheiro de texto/código; confirmar nomes no histórico após terminar e voltar a entrar.
+6. Aplicar uma sugestão ao ficheiro aberto, confirmar a substituição e validar o working tree; testar commit separadamente.
+7. Alterar permissões do projecto, iniciar sessão noutro dispositivo/navegador e confirmar a recuperação.
+8. Verificar erros de quota do Workers AI e confirmar que o histórico local permanece acessível.
 
-A interface de conversa foi simplificada: o histórico e a criação de conversas, bem como as permissões, ficam no menu de três barras. A conversa ocupa a área principal e as mensagens não mostram avatares de perfil. No pedido de chat, a autenticação Firebase continua obrigatória, mas o Worker deixou de consultar directamente documentos do Firestore para validar IDs de projecto: a API não lê dados de projectos na base de dados; recebe apenas o contexto e os ficheiros que o utilizador autorizou a interface a enviar. Os IDs são tratados como referências de contexto, e as permissões continuam a ser filtradas no servidor.
-
-
-## Persistência cloud — sincronização multi-dispositivo
-
-O histórico da IA principal e da IA de projecto é sincronizado com `ai_conversations` e `ai_messages` do Supabase. As permissões globais e por projecto são sincronizadas com `ai_permission_settings`. A sincronização usa a sessão Supabase autenticada e as políticas RLS; cada escrita inclui o proprietário da sessão e a recuperação só consulta registos dessa conta. O histórico local e as respectivas cópias de recuperação continuam activos, e a primeira sincronização combina o conteúdo local com o remoto sem apagar conversas existentes.
-
-Os IDs locais antigos são associados a UUIDs remotos estáveis sem alterar os identificadores usados pela interface. A mensagem guarda apenas nomes e tipos dos anexos; os conteúdos binários/imagens enviados ao modelo não são copiados para as tabelas. Os IDs dos projectos associados a cada conversa são mantidos nos metadados das mensagens quando existe histórico. Uma conversa vazia sem mensagens ainda não contém metadados suficientes para sincronizar a selecção de projectos.
-
-A sincronização é tentada ao iniciar sessão, depois de alterações ao histórico/permissões e quando a ligação volta a estar disponível. Se o Supabase não responder, a cópia local não é descartada. A validação automática cobre o contrato e a sintaxe; o teste real em dois dispositivos/contas continua necessário no Preview.
+A conclusão dos testes automatizados não substitui estes testes reais de interface, conta e fornecedor.
