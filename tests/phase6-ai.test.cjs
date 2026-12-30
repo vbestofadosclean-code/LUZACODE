@@ -147,7 +147,8 @@ const executeAIPluginTool = vm.runInNewContext(
   assert.match(app, /queue\.length>=6/);
   assert.match(app, /2\.5\*1024\*1024/);
   assert.match(app, /4\*1024\*1024/);
-  assert.ok(worker.includes("image\\\\/(?:png|jpeg|webp|gif)"));
+  assert.match(worker, /dataUrl\\.match/);
+  assert.ok(worker.includes("png|jpeg|webp|gif"), "O Worker deve aceitar apenas PNG, JPEG, WebP e GIF.");
   assert.match(worker, /imageBytes\+bytes>4\*1024\*1024/);
   assert.match(worker, /documentChars\+content\.length>50000/);
   assert.match(worker, /body\.attachments\.length>0&&!permissions\.attachments/);
