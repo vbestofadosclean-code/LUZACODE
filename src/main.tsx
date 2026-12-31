@@ -5,6 +5,7 @@ import { ProfessionalProfilePage } from "./features/profile/profile-page";
 import { SettingsHeader, SettingsNavigation } from "./features/settings/settings-page";
 import { AiChatExperience } from "./features/ai/ai-chat-page";
 import { EditorHeaderToolbar, EditorFileTree, EditorFileTabs } from "./features/editor/editor-page";
+import { installEditorDomain } from "./features/editor/editor-domain";
 import { mountReactIsland } from "./react/mount-island";
 
 import "./features/dashboard/dashboard.css";
@@ -19,6 +20,8 @@ function mountIsland(id: string, node: Parameters<typeof mountReactIsland>[1]): 
   const container = document.getElementById(id);
   if (container) mountReactIsland(container, node);
 }
+
+installEditorDomain(window);
 
 function startReactPages(): void {
   mountIsland("dashboardReactIsland", <DashboardPage />);

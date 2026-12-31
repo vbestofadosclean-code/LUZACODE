@@ -75,9 +75,51 @@ declare global {
     getEditorState(): LuzaEditorSnapshot;
   }
 
+  type LuzaEditorMoveFailure =
+    | "missing-source"
+    | "missing-destination"
+    | "same-parent"
+    | "self"
+    | "descendant";
+
+  interface LuzaEditorDomainNode {
+    id: string | number;
+    name?: string | null;
+    parentId?: string | number | null;
+  }
+
+  interface LuzaEditorMoveValidation {
+    ok: boolean;
+    reason?: LuzaEditorMoveFailure;
+  }
+
+  interface LuzaCodeEditorDomain {
+    getDescendantFolderIds(folders: LuzaEditorDomainNode[], folderId: string | number): string[];
+    validateFileMove(
+      files: LuzaEditorDomainNode[],
+      folders: LuzaEditorDomainNode[],
+      fileId: string | number,
+      destinationFolderId: string | number | null | undefined
+    ): LuzaEditorMoveValidation;
+    validateFolderMove(
+      folders: LuzaEditorDomainNode[],
+      folderId: string | number,
+      destinationFolderId: string | number | null | undefined
+    ): LuzaEditorMoveValidation;
+    isNameTaken(
+      files: LuzaEditorDomainNode[],
+      folders: LuzaEditorDomainNode[],
+      name: string,
+      parentId: string | number | null | undefined,
+      kind: "file" | "folder",
+      ignoreId?: string | number | null
+    ): boolean;
+  }
+
   interface Window {
     LuzaCodeReactBridge?: LuzaCodeReactBridge;
     LuzaCodeEditorBridge?: LuzaCodeEditorBridge;
+    LuzaCodeEditorDomain?: LuzaCodeEditorDomain;
     luzaSettingsOpenCategory?: (name: string) => void;
     updateAccountUI?: () => void;
     renderProjects?: () => void;

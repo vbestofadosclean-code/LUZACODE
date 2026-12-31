@@ -3015,6 +3015,10 @@ function getChildrenFiles(parentId){
 }
 
 function isNameTaken(name,parentId,type,ignoreId=null){
+  const typedResult=window.LuzaCodeEditorDomain?.isNameTaken?.(
+    editorProject?.files||[],editorProject?.folders||[],name,parentId,type,ignoreId
+  );
+  if(typeof typedResult==="boolean")return typedResult;
   const wanted=String(name??"").normalize("NFC").toLocaleLowerCase("pt");
   const siblings=[
     ...(editorProject?.folders||[]).map(item=>({...item,__nodeType:"folder"})),
@@ -3834,8 +3838,22 @@ function moveFileToFolder(fileId,destinationFolderId){
   const file=getFileById(fileId);
   if(!file) return false;
   const parentId=destinationFolderId?String(destinationFolderId):null;
-  if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
-  if((file.parentId||null)===(parentId||null)){toast("O ficheiro já está nesta pasta.");return false;}
+  const typedValidation=window.LuzaCodeEditorDomain?.validateFileMove?.(
+    editorProject?.files||[],editorProject?.folders||[],String(fileId),parentId
+  );
+  if(typedValidation&&!typedValidation.ok){
+    const messages={
+      "missing-source":"O ficheiro já não existe.",
+      "missing-destination":"A pasta de destino já não existe.",
+      "same-parent":"O ficheiro já está nesta pasta."
+    };
+    toast(messages[typedValidation.reason]||"Não foi possível mover o ficheiro.");
+    return false;
+  }
+  if(!typedValidation){
+    if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
+    if((file.parentId||null)===(parentId||null)){toast("O ficheiro já está nesta pasta.");return false;}
+  }
   const historyBefore=beginTrackedEdit();
   syncTextareaToActiveFile();
   let renamed=false;
@@ -3860,6 +3878,10 @@ function uniqueMovedFolderName(folderName,parentId,ignoreId){
   return candidate;
 }
 function getDescendantFolderIds(folderId){
+  const typedResult=window.LuzaCodeEditorDomain?.getDescendantFolderIds?.(
+    editorProject?.folders||[],String(folderId)
+  );
+  if(Array.isArray(typedResult))return new Set(typedResult.map(String));
   const descendants=new Set([String(folderId)]);
   let changed=true;
   while(changed){
@@ -3875,11 +3897,27 @@ function moveFolderToFolder(folderId,destinationFolderId){
   const folder=getFolderById(folderId);
   if(!folder)return false;
   const parentId=destinationFolderId?String(destinationFolderId):null;
-  if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
-  if(parentId===String(folder.id)){toast("Uma pasta não pode ser movida para dentro de si própria.");return false;}
-  const descendants=getDescendantFolderIds(folder.id);
-  if(parentId&&descendants.has(parentId)){toast("Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.");return false;}
-  if((folder.parentId||null)===(parentId||null)){toast("A pasta já está neste local.");return false;}
+  const typedValidation=window.LuzaCodeEditorDomain?.validateFolderMove?.(
+    editorProject?.folders||[],String(folderId),parentId
+  );
+  if(typedValidation&&!typedValidation.ok){
+    const messages={
+      "missing-source":"A pasta já não existe.",
+      "missing-destination":"A pasta de destino já não existe.",
+      "self":"Uma pasta não pode ser movida para dentro de si própria.",
+      "descendant":"Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.",
+      "same-parent":"A pasta já está neste local."
+    };
+    toast(messages[typedValidation.reason]||"Não foi possível mover a pasta.");
+    return false;
+  }
+  if(!typedValidation){
+    if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
+    if(parentId===String(folder.id)){toast("Uma pasta não pode ser movida para dentro de si própria.");return false;}
+    const descendants=getDescendantFolderIds(folder.id);
+    if(parentId&&descendants.has(parentId)){toast("Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.");return false;}
+    if((folder.parentId||null)===(parentId||null)){toast("A pasta já está neste local.");return false;}
+  }
   const historyBefore=beginTrackedEdit();
   syncTextareaToActiveFile();
   let renamed=false;
