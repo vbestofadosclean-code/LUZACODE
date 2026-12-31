@@ -63,7 +63,7 @@ function ChatMenu({ scope }: { scope: AiScope }) {
         <div id={historyId} className="ai-history-list" aria-label={project ? "Conversas deste projecto" : learning ? "Conversas de aprendizagem" : "Conversas anteriores"} />
         <div className="ai-menu-drawer-footer">
           {!learning && <button type="button" className="ai-menu-permissions" data-ai-open-activity={scope}>
-            <span><Icon name="history" size={17} /></span> Histórico de ações
+            <span><Icon name="clock" size={17} /></span> Histórico de ações
           </button>}
           {!learning && <button type="button" className="ai-menu-permissions" data-ai-open-permissions={scope}>
             <span><Icon name="shield" size={17} /></span> Permissões da IA
