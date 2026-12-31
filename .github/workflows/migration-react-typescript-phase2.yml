@@ -54,3 +54,18 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 3
+
+      - name: Publicar build estático numa branch exclusiva do Preview
+        env:
+          PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase2-preview-artifacts
+        run: |
+          mkdir -p /tmp/luzacode-phase2-dist
+          cp -R dist/. /tmp/luzacode-phase2-dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan "$PREVIEW_ARTIFACT_BRANCH"
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -R /tmp/luzacode-phase2-dist/. .
+          git add -A
+          git commit -m "Preview build for React and TypeScript Phase 2"
+          git push --force origin "$PREVIEW_ARTIFACT_BRANCH"
