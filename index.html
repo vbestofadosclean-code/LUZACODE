@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://esm.sh" crossorigin>
+<meta name="description" content="LUZACODE V1 — aprender, criar, testar e guardar projetos de programação.">
+<title>LUZACODE V1</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/lib.es5/browser/index.min.js"></script>
+<script src="supabase-client.js"></script>
+<script src="supabase-data.js"></script>
+  <script type="module" crossorigin src="./assets/index-D-qwxKPb.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-iozqyWW5.css">
+</head>
+<body class="auth-required">
+<div id="authGate" class="auth-screen" role="main" aria-labelledby="authGateTitle">
+  <div class="auth-layout">
+    <aside class="auth-side-panel" aria-label="Sobre o LUZACODE">
+      <div class="auth-side-brand"><span class="logo">&lt;/&gt;</span><span><strong>LUZACODE</strong><small>Ambiente de desenvolvimento</small></span></div>
+      <div class="auth-side-copy">
+        <span class="eyebrow">APRENDER · CRIAR · EVOLUIR</span>
+        <h2>As tuas ideias merecem tornar-se <em>projectos reais.</em></h2>
+        <p>Um espaço para aprender programação, desenvolver projectos e acompanhar a tua evolução.</p>
+      </div>
+      <div class="auth-side-points">
+        <div><span class="auth-side-point-icon">01</span><span><strong>Aprende ao teu ritmo</strong><small>Consulta o manual e desenvolve novas competências.</small></span></div>
+        <div><span class="auth-side-point-icon">02</span><span><strong>Constrói os teus projectos</strong><small>Organiza ficheiros, código e repositórios num só lugar.</small></span></div>
+        <div><span class="auth-side-point-icon">03</span><span><strong>Conta com apoio inteligente</strong><small>Usa o LUZACODE AI para analisar e melhorar o teu trabalho.</small></span></div>
+      </div>
+      <p class="auth-side-footer">O teu espaço de desenvolvimento começa aqui.</p>
+    </aside>
+
+    <div class="auth-card">
+      <div class="auth-brand"><div class="logo">&lt;/&gt;</div><div><strong>LUZACODE</strong><small>Aprender • Criar • Testar</small></div></div>
+
+      <section id="authLoginView" aria-labelledby="authGateTitle">
+        <span class="eyebrow">BEM-VINDO DE VOLTA</span>
+        <h1 id="authGateTitle">Iniciar sessão</h1>
+        <p class="auth-intro">Entre na sua conta para continuar a trabalhar nos seus projectos.</p>
+        <p id="previewEnvironmentNotice" class="auth-status" hidden>Ambiente de testes: cria uma conta própria para o Preview. As contas da versão principal não funcionam aqui.</p>
+        <form id="authForm" novalidate>
+          <label for="authEmail">Email</label>
+          <input id="authEmail" name="email" type="email" autocomplete="username" placeholder="nome@exemplo.com" required>
+          <label for="authPassword">Palavra-passe</label>
+          <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Introduza a sua palavra-passe" required>
+          <button class="primary auth-submit" id="loginAuth" type="submit">Entrar na minha conta</button>
+          <p class="auth-error" id="authError" role="alert" aria-live="polite"></p>
+          <p class="auth-status" id="authStatus" aria-live="polite">A verificar o serviço de contas…</p>
+        </form>
+        <button id="forgotPasswordBtn" class="auth-local-btn auth-forgot-link" type="button">Esqueci-me da palavra-passe</button>
+        <div class="auth-switch-line"><span>Ainda não tens uma conta?</span><button id="showSignupView" class="auth-text-link" type="button">Criar conta</button></div>
+      </section>
+
+      <section id="authSignupView" hidden aria-labelledby="authSignupTitle">
+        <button id="backToLogin" class="auth-back-link" type="button">← Voltar ao início de sessão</button>
+        <span class="eyebrow">JUNTA-TE AO LUZACODE</span>
+        <h1 id="authSignupTitle">Criar conta</h1>
+        <p class="auth-intro">Preencha os seus dados e personalize o seu espaço de desenvolvimento.</p>
+        <form id="signupForm" novalidate>
+          <div class="auth-form-grid">
+            <div class="auth-field">
+              <label for="signupDisplayName">Nome de apresentação</label>
+              <input id="signupDisplayName" name="displayName" type="text" autocomplete="name" maxlength="80" placeholder="Como te devemos chamar?" required>
+            </div>
+            <div class="auth-field">
+              <label for="signupUsername">Nome de utilizador</label>
+              <input id="signupUsername" name="username" type="text" autocomplete="username" minlength="3" maxlength="24" autocapitalize="none" placeholder="ex.: adilson_dev" required>
+              <small class="auth-field-hint">3 a 24 caracteres: letras, números, ponto, hífen ou underscore.</small>
+            </div>
+          </div>
+
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" name="email" type="email" autocomplete="email" placeholder="nome@exemplo.com" required>
+
+          <label for="signupPreferredLanguage">Idioma preferido</label>
+          <select id="signupPreferredLanguage" name="preferredLanguage" class="auth-select">
+            <option value="pt-AO" selected>Português (Angola)</option>
+            <option value="pt-PT">Português (Portugal)</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+          </select>
+
+          <div class="auth-form-grid">
+            <div class="auth-field">
+              <label for="signupPassword">Palavra-passe</label>
+              <input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo de 8 caracteres" required>
+            </div>
+            <div class="auth-field">
+              <label for="signupConfirmPassword">Confirmar palavra-passe</label>
+              <input id="signupConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Repete a palavra-passe" required>
+            </div>
+          </div>
+          <p class="auth-field-hint auth-password-hint">Utilize pelo menos 8 caracteres. Evite palavras-passe que já utiliza noutros serviços.</p>
+
+          <div class="auth-disclosures">
+            <details class="auth-disclosure" id="signupPersonalization">
+              <summary><span><strong>Personalização inicial</strong><small>Escolha única</small></span><span class="auth-disclosure-chevron" aria-hidden="true">⌄</span></summary>
+              <div class="auth-disclosure-content">
+                <fieldset class="auth-choice-field">
+                  <legend>Qual é o teu nível actual de programação?</legend>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="beginner"><span><strong>Iniciante</strong><small>Estou a começar ou ainda tenho pouca experiência.</small></span></label>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="intermediate"><span><strong>Intermédio</strong><small>Já consigo desenvolver projectos com alguma autonomia.</small></span></label>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="advanced"><span><strong>Avançado</strong><small>Tenho experiência e trabalho com várias tecnologias.</small></span></label>
+                  <label class="auth-choice"><input type="radio" name="programmingLevel" value="professional"><span><strong>Profissional</strong><small>Desenvolvo software de forma profissional.</small></span></label>
+                </fieldset>
+                <p class="auth-optional-note">Podes deixar esta escolha em branco e alterá-la mais tarde.</p>
+              </div>
+            </details>
+
+            <details class="auth-disclosure" id="signupDevelopments">
+              <summary><span><strong>O que pretendes desenvolver?</strong><small>Múltiplas escolhas</small></span><span class="auth-disclosure-chevron" aria-hidden="true">⌄</span></summary>
+              <div class="auth-disclosure-content">
+                <fieldset class="auth-choice-field">
+                  <legend>Escolhe os tipos de projectos que te interessam.</legend>
+                  <div class="auth-check-grid">
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="websites"><span>Sites e páginas web</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="web-apps"><span>Aplicações web</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="mobile-apps"><span>Aplicações móveis</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="desktop-apps"><span>Aplicações desktop</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="games"><span>Jogos</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="systems"><span>Sistemas e plataformas</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="apis-backend"><span>APIs e serviços backend</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="ai-tools"><span>Ferramentas com inteligência artificial</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="automation"><span>Automações e ferramentas</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="developmentInterests" value="data-dashboards"><span>Dados e dashboards</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="auth-choice-field auth-sub-choice-field">
+                  <legend>Que tecnologias já conheces?</legend>
+                  <div class="auth-check-grid auth-check-grid-compact">
+                    <label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="HTML"><span>HTML</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="CSS"><span>CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="JavaScript"><span>JavaScript</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="TypeScript"><span>TypeScript</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Python"><span>Python</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="React"><span>React</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Next.js"><span>Next.js</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Vue.js"><span>Vue.js</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Vite"><span>Vite</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Tailwind CSS"><span>Tailwind CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Three.js"><span>Three.js</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="Phaser"><span>Phaser</span></label><label class="auth-check-choice"><input type="checkbox" name="knownTechnologies" value="SQL"><span>SQL</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="auth-choice-field auth-sub-choice-field">
+                  <legend>Que tecnologias gostarias de aprender?</legend>
+                  <div class="auth-check-grid auth-check-grid-compact">
+                    <label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="HTML"><span>HTML</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="CSS"><span>CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="JavaScript"><span>JavaScript</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="TypeScript"><span>TypeScript</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Python"><span>Python</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="React"><span>React</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Next.js"><span>Next.js</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Vue.js"><span>Vue.js</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Vite"><span>Vite</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Tailwind CSS"><span>Tailwind CSS</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Three.js"><span>Three.js</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="Phaser"><span>Phaser</span></label><label class="auth-check-choice"><input type="checkbox" name="learningTechnologies" value="SQL"><span>SQL</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="auth-choice-field auth-sub-choice-field">
+                  <legend>Quais são os teus objectivos?</legend>
+                  <div class="auth-check-grid">
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="first-project"><span>Criar o meu primeiro projecto</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="programming-basics"><span>Aprender os fundamentos</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="build-portfolio"><span>Construir um portefólio</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="build-applications"><span>Desenvolver aplicações completas</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="build-games"><span>Criar jogos</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="backend-databases"><span>Aprender backend e bases de dados</span></label>
+                    <label class="auth-check-choice"><input type="checkbox" name="learningGoals" value="career"><span>Preparar-me para trabalhar na área</span></label>
+                  </div>
+                </fieldset>
+                <p class="auth-optional-note">Todas estas escolhas são opcionais e podem ser alteradas no teu perfil.</p>
+              </div>
+            </details>
+          </div>
+
+          <button class="primary auth-submit" id="signupAuth" type="submit">Criar a minha conta</button>
+          <p class="auth-error" id="signupError" role="alert" aria-live="polite"></p>
+          <p class="auth-status" id="signupStatus" role="status" aria-live="polite"></p>
+        </form>
+        <div class="auth-switch-line"><span>Já tens uma conta?</span><button id="goToLogin" class="auth-text-link" type="button">Iniciar sessão</button></div>
+      </section>
+
+      <section id="passwordRecoveryPanel" class="auth-recovery-panel" hidden aria-labelledby="passwordRecoveryTitle">
+        <button id="cancelPasswordRecoveryBtn" class="auth-back-link" type="button">← Voltar ao início de sessão</button>
+        <h2 id="passwordRecoveryTitle">Criar nova palavra-passe</h2>
+        <p class="auth-status">Escolha uma nova palavra-passe para a sua conta LUZACODE.</p>
+        <form id="passwordRecoveryForm" novalidate>
+          <label for="authNewPassword">Nova palavra-passe</label>
+          <input id="authNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo de 8 caracteres" required>
+          <label for="authConfirmPassword">Confirmar palavra-passe</label>
+          <input id="authConfirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Repita a nova palavra-passe" required>
+          <div class="auth-actions"><button class="primary" id="saveNewPasswordBtn" type="submit">Guardar nova palavra-passe</button></div>
+        </form>
+        <p id="passwordRecoveryStatus" class="auth-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <button id="localModeBtn" class="auth-local-btn" type="button" hidden>Continuar sem conta (modo local)</button>
+      <p class="auth-footnote">Os projectos e o progresso são separados por conta.</p>
+    </div>
+  </div>
+</div>
+<div id="legacyImportPrompt" class="legacy-import-backdrop" hidden>
+  <section class="legacy-import-card" role="dialog" aria-modal="true" aria-labelledby="legacyImportTitle">
+    <span class="eyebrow">DADOS EXISTENTES</span>
+    <h2 id="legacyImportTitle">Encontrámos projectos antigos neste navegador</h2>
+    <p id="legacyImportDescription"></p>
+    <label class="legacy-consent"><input id="legacyImportConsent" type="checkbox"> Confirmo que estes dados me pertencem e não pertencem a outra conta.</label>
+    <div class="auth-actions"><button class="primary" id="legacyImportConfirm" type="button" disabled>Importar para esta conta</button><button class="secondary" id="legacyImportSkip" type="button">Manter separados</button></div>
+  </section>
+</div>
+<div class="app"><svg class="luza-icon-library" aria-hidden="true" focusable="false"><defs><symbol id="luza-icon-book-open" viewBox="0 0 24 24"><path d="M3.5 5.5A2.5 2.5 0 0 1 6 3h5v17H6a2.5 2.5 0 0 0-2.5 2z"/><path d="M20.5 5.5A2.5 2.5 0 0 0 18 3h-5v17h5a2.5 2.5 0 0 1 2.5 2z"/></symbol><symbol id="luza-icon-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M3 9h18"/></symbol><symbol id="luza-icon-layout-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></symbol><symbol id="luza-icon-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></symbol><symbol id="luza-icon-sparkles" viewBox="0 0 24 24"><path d="m12 3 2.1 6.1L20 11l-5.9 2.1L12 19l-2.1-5.9L4 11l5.9-1.9z"/><path d="m19 3 .7 2.3L22 6l-2.3.7L19 9l-.7-2.3L16 6l2.3-.7z"/></symbol><symbol id="luza-icon-cloud-upload" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.7-7.94A6.5 6.5 0 0 1 19 9.5h.5a3.5 3.5 0 0 1 0 7H17"/><path d="M12 21V11m-4 4 4-4 4 4"/></symbol><symbol id="luza-icon-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></symbol><symbol id="luza-icon-git-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 5h6a4 4 0 0 1 4 4v8M6 7v8a4 4 0 0 0 4 4h6"/></symbol><symbol id="luza-icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.8-1.8 3.1-2.1-.5a8 8 0 0 1-1.6.9l-.4 2.1h-3.6l-.4-2.1a8 8 0 0 1-1.6-.9l-2.1.5-1.8-3.1 1.1-1.8a7.8 7.8 0 0 1 0-1.9l-1.1-1.8L7 8.2l2.1.5a8 8 0 0 1 1.6-.9l.4-2.1h3.6l.4 2.1a8 8 0 0 1 1.6.9l2.1-.5 1.8 3.1-1.1 1.8a7.8 7.8 0 0 1 0 1.9z"/></symbol><symbol id="luza-icon-chevron-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol><symbol id="luza-icon-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></symbol><symbol id="luza-icon-sun-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol><symbol id="luza-icon-log-in" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></symbol><symbol id="luza-icon-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01M8 15h8"/></symbol><symbol id="luza-icon-message-square" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></symbol><symbol id="luza-icon-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></symbol><symbol id="luza-icon-paperclip" viewBox="0 0 24 24"><path d="m21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2L10.3 17a1.9 1.9 0 0 1-2.6-2.6l8.5-8.5"/></symbol><symbol id="luza-icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="luza-icon-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol><symbol id="luza-icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="luza-icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol><symbol id="luza-icon-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol><symbol id="luza-icon-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol><symbol id="luza-icon-file-code" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M10 13l-2 2 2 2M14 13l2 2-2 2"/></symbol><symbol id="luza-icon-file-json" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M10 12c-1 0-1 1-1 2s0 2-1 2M14 12c1 0 1 1 1 2s0 2 1 2"/></symbol><symbol id="luza-icon-file-plus" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></symbol><symbol id="luza-icon-folder-plus" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M3 9h18M12 12v5M9.5 14.5h5"/></symbol><symbol id="luza-icon-git-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 12h6M15 12h6"/></symbol><symbol id="luza-icon-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol><symbol id="luza-icon-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></symbol><symbol id="luza-icon-pencil" viewBox="0 0 24 24"><path d="m16 4 4 4L8 20H4v-4z"/><path d="m14 6 4 4"/></symbol><symbol id="luza-icon-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></symbol><symbol id="luza-icon-trash-2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></symbol><symbol id="luza-icon-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></symbol><symbol id="luza-icon-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3"/></symbol><symbol id="luza-icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol><symbol id="luza-icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol><symbol id="luza-icon-award" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="m8.2 13.2-1.4 8.3L12 19l5.2 2.5-1.4-8.3"/></symbol><symbol id="luza-icon-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/></symbol><symbol id="luza-icon-file-zip" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M10 9h2v2h-2zM12 13h2v2h-2zM10 17h2v2h-2z"/></symbol><symbol id="luza-icon-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></symbol><symbol id="luza-icon-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="luza-icon-refresh-cw" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></symbol><symbol id="luza-icon-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="luza-icon-files" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v13"/><path d="M18 6h-8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8z"/><path d="M13 6V2"/></symbol><symbol id="luza-icon-eraser" viewBox="0 0 24 24"><path d="m7 21 10-10M5 14l8-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8H8z"/><path d="M7 14h10"/></symbol><symbol id="luza-icon-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol></defs></svg>
+<main class="main">
+<header class="topbar">
+  <a class="topbar-brand" href="#" data-go="home" aria-label="LUZACODE — Dashboard">
+    <span class="logo">&lt;/&gt;</span>
+    <span><strong>LUZACODE</strong><small>Ambiente de desenvolvimento</small></span>
+  </a>
+  <div class="search" role="search">
+    <span aria-hidden="true"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-search"></use></svg></span>
+    <input id="globalSearch" type="search" placeholder="Pesquisar no LUZACODE..." autocomplete="off" aria-label="Pesquisar no LUZACODE" aria-controls="globalSearchResults" aria-expanded="false">
+    <div id="globalSearchResults" class="search-results" role="region" aria-label="Resultados da pesquisa" hidden></div>
+  </div>
+  <div class="topbar-actions">
+    <span id="accountStatus" class="account-status">A verificar conta…</span>
+    <button class="primary topbar-new-project" id="newBtn" type="button" title="Criar novo projecto" aria-label="Criar novo projecto">+ Novo projecto</button>
+    <div class="profile-menu-wrap">
+      <button class="profile-trigger" id="profileMenuBtn" type="button" aria-label="Abrir perfil e definições" aria-expanded="false" aria-controls="profileMenu">
+        <span class="profile-trigger-avatar" id="profileAvatarSmall">L</span>
+        <span class="profile-trigger-copy"><strong id="profileTriggerName">A sua conta</strong><small>Perfil e definições</small></span>
+        <svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-chevron-down"></use></svg>
+      </button>
+      <div class="profile-dropdown" id="profileMenu" hidden>
+        <div class="profile-dropdown-heading">
+          <span class="profile-trigger-avatar" id="profileAvatarMenu">L</span>
+          <span><strong id="profileMenuName">A sua conta</strong><small id="profileMenuEmail">Sem sessão iniciada</small></span>
+        </div>
+        <button class="profile-menu-item" type="button" data-go="profile">
+          <span class="profile-menu-icon">◎</span><span>Ver perfil profissional</span>
+        </button>
+        <button class="profile-menu-item" type="button" data-go="settings">
+          <span class="profile-menu-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-settings"></use></svg></span><span>Perfil e definições</span>
+        </button>
+        <button class="profile-menu-item" type="button" data-theme-toggle>
+          <span class="profile-menu-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-sun-moon"></use></svg></span><span>Ativar tema escuro</span>
+        </button>
+        <div class="profile-menu-divider"></div>
+        <button class="profile-menu-item account-action" id="accountBtn" type="button">
+          <span class="profile-menu-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-log-in"></use></svg></span><span data-account-label>Entrar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="home" class="page active" aria-label="Dashboard do LUZACODE">
+  <div id="dashboardReactIsland" class="dashboard-react-island" aria-live="polite"></div>
+</section>
+
+<section id="write" class="page">
+  <div id="editorReactIsland" class="editor-react-island"></div>
+  <div id="editorLegacyControls" hidden>
+      <div class="page-head">
+        <div><span class="eyebrow">EDITOR DE PROJETOS</span><h1>Editor</h1><p>Edite os ficheiros, execute o código e acompanhe o resultado.</p></div>
+        <div class="editor-actions">
+          <input id="projectName" class="project-name" placeholder="Nome do projeto" value="Meu projeto">
+          <select id="language"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
+          <button class="secondary" id="saveBtn">Guardar</button>
+          <button class="secondary" id="buildBtn" type="button" hidden>Build</button>
+          <button class="secondary" id="stopRuntimeBtn" type="button" hidden>Parar</button>
+          <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-git-commit"></use></svg> Commit</button>
+          <button class="primary" id="runBtn"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-play"></use></svg> Executar</button>
+        </div>
+      </div>
+    
+      <div class="toolbar" aria-label="Ferramentas do editor">
+        <label><input type="checkbox" id="lineNumbers"> Números de linhas</label>
+        <button id="fullscreenBtn" type="button" title="Expandir editor" aria-label="Expandir editor" aria-pressed="false"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-maximize"></use></svg> <span>Tela cheia</span></button>
+        <button id="fontMinus" type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto">A−</button><button id="fontPlus" type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto">A+</button>
+        <button id="formatBtn" type="button" title="Formatar código" aria-label="Formatar código"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-code"></use></svg> <span>Formatar</span></button>
+        <button id="editorSearchBtn" type="button" title="Localizar e substituir texto neste ficheiro (Ctrl+F)" aria-label="Localizar e substituir texto neste ficheiro"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-search"></use></svg> <span>Localizar</span></button>
+        <button id="clearBtn" type="button" title="Limpar ficheiro actual" aria-label="Limpar ficheiro"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-eraser"></use></svg> <span>Limpar</span></button>
+        <span class="shortcut">Ctrl + Shift + S para guardar • Ctrl + Enter para executar • Esc para sair da tela cheia</span>
+      </div>
+  </div>
+
+  <div class="mobile-editor-switcher" role="group" aria-label="Escolher área do editor">
+    <button class="mobile-editor-tab" type="button" data-editor-view="files" aria-label="Mostrar ficheiros" aria-pressed="false" title="Ficheiros"><span aria-hidden="true"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-files"></use></svg></span><span>Ficheiros</span></button>
+    <button class="mobile-editor-tab active" type="button" data-editor-view="code" aria-label="Mostrar código" aria-pressed="true" title="Código"><span aria-hidden="true">&lt;/&gt;</span><span>Código</span></button>
+    <button class="mobile-editor-tab" type="button" data-editor-view="preview" aria-label="Mostrar pré-visualização" aria-pressed="false" title="Pré-visualização"><span aria-hidden="true"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-eye"></use></svg></span><span>Prévia</span></button>
+  </div>
+
+  <div class="workspace" id="workspace" data-mobile-view="code">
+    <aside class="project-files-panel" id="projectFilesPanel">
+      <div class="files-head">
+        <div><strong>Arquivos</strong><small id="fileLocation">Raiz do projeto</small></div>
+      </div>
+      <div class="files-actions" aria-label="Acções dos ficheiros">
+        <button id="newFileBtn" type="button" title="Novo ficheiro" aria-label="Novo ficheiro">＋ <span>Ficheiro</span></button>
+        <button id="newFolderBtn" type="button" title="Nova pasta" aria-label="Nova pasta"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-folder-plus"></use></svg> <span>Pasta</span></button>
+        <button id="importFilesBtn" type="button" title="Importar ficheiros" aria-label="Importar ficheiros"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-upload"></use></svg> <span>Importar</span></button>
+        <input id="importFilesInput" type="file" multiple hidden aria-label="Selecionar ficheiros para importar">
+      </div>
+      <div id="fileTree" class="file-tree" aria-label="Estrutura de arquivos do projeto"><div id="editorFileTreeReactIsland" class="editor-file-tree-react-island"></div><div id="fileTreeLegacy" hidden aria-hidden="true"></div></div>
+    </aside>
+
+    <div class="code-panel" id="codePanel">
+      <div class="panel-head">
+        <div class="editor-title"><strong>Editor</strong><span id="activeFilePath">index.html</span></div>
+        <button class="exit-fullscreen" id="exitFullscreenBtn" type="button" title="Voltar ao editor normal" aria-label="Sair do ecrã cheio"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-arrow-left"></use></svg> Voltar</button>
+      </div>
+      <div class="file-tabs" id="fileTabs" role="tablist" aria-label="Arquivos abertos"><div id="editorFileTabsReactIsland" class="editor-file-tabs-react-island"></div><div id="fileTabsLegacy" hidden aria-hidden="true"></div></div>
+      <div class="editor-wrap">
+        <pre id="lineNums" aria-hidden="true"></pre>
+        <textarea id="codeEditor" spellcheck="false" aria-label="Editor de código"></textarea>
+      </div>
+    </div>
+    <div class="resize-handle" id="resizeHandle" title="Arraste para redimensionar"></div>
+    <div class="result-panel" id="resultPanel">
+      <div class="panel-head"><strong>Resultado</strong><div class="panel-head-actions"><button id="previewBackBtn" type="button" title="Página anterior" aria-label="Página anterior" disabled>←</button><button id="previewForwardBtn" type="button" title="Página seguinte" aria-label="Página seguinte" disabled>→</button><button id="resultFullscreenBtn">⛶ Tela cheia</button><button id="refreshPreview"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-refresh-cw"></use></svg> Atualizar</button><button class="result-exit-fullscreen" id="resultExitFullscreenBtn"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-arrow-left"></use></svg> Voltar</button></div></div>
+      <iframe id="preview" sandbox="allow-scripts allow-modals allow-forms allow-downloads allow-popups"></iframe>
+      <div class="console-head">Console</div>
+      <pre id="console">Pronto. Clique em “Executar”.</pre>
+    </div>
+  </div>
+</section>
+
+<section id="edit" class="page">
+  <div class="page-head"><div><span class="eyebrow">CONTINUAR</span><h1>Editar código</h1><p>Escolha um projeto salvo e continue a trabalhar.</p></div></div>
+  <div id="editProjects" class="project-grid"></div>
+</section>
+
+<section id="projects" class="page">
+  <div class="page-head">
+    <div><span class="eyebrow">ESPAÇO DE TRABALHO</span><h1>Os meus projectos</h1><p>Abra um projecto para entrar no seu ambiente de desenvolvimento.</p></div>
+    <button class="primary" id="newProjectFromPage" type="button">+ Novo projecto</button>
+  </div>
+  <div class="projects-tools">
+    <label class="projects-search" for="projectsSearch"><span aria-hidden="true"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-search"></use></svg></span><input id="projectsSearch" type="search" placeholder="Pesquisar projectos..." autocomplete="off"></label>
+    <label class="projects-filter-label" for="projectsFilter"><span class="sr-only">Filtrar projectos</span>
+      <select id="projectsFilter" aria-label="Filtrar projectos"><option value="all">Todos</option><option value="recent">Recentes</option><option value="favorites">Favoritos</option></select>
+    </label>
+    <span id="projectsCount" class="projects-count" hidden>0 projectos</span>
+  </div>
+  <div class="project-help"><strong>Espaço de trabalho:</strong><span>Cada projecto tem o seu próprio editor, repositório, deploy, bases de dados e definições.</span></div>
+  <div id="projectsReactIsland" class="projects-react-island"></div>
+  <div id="projectsLegacyGrid" hidden aria-hidden="true"></div>
+  <span id="projectsLegacyCount" hidden aria-hidden="true"></span>
+</section>
+
+<section id="project-workspace" class="page project-workspace-page" aria-label="Ambiente de projecto">
+  <header class="project-workspace-topbar">
+    <button id="projectWorkspaceBack" class="project-workspace-back" type="button" aria-label="Voltar à área normal do LUZACODE">← <span>Voltar</span></button>
+    <div class="project-workspace-heading">
+      <span class="eyebrow">PROJECTO ABERTO</span>
+      <strong id="projectWorkspaceName">Meu projecto</strong>
+    </div>
+    <span class="project-workspace-state" id="projectWorkspaceState">Ambiente do projecto</span>
+  </header>
+  <nav class="project-bottom-nav" id="projectBottomNav" aria-label="Áreas do projecto">
+    <button class="project-nav-item" type="button" data-project-area="deploy" aria-label="Deploy" title="Deploy"><span class="project-nav-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-cloud-upload"></use></svg></span><small>Deploy</small></button>
+    <button class="project-nav-item" type="button" data-project-area="database" aria-label="Base de dados" title="Base de dados"><span class="project-nav-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-database"></use></svg></span><small>Dados</small></button>
+    <button class="project-nav-item editor-project-nav active" type="button" data-project-area="editor" aria-label="Editor" title="Editor"><span class="project-nav-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-code"></use></svg></span><small>Editor</small></button>
+    <button class="project-nav-item" type="button" data-project-area="repository" aria-label="Repositório" title="Repositório"><span class="project-nav-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-git-branch"></use></svg></span><small>Repo</small></button>
+    <button class="project-nav-item" type="button" data-project-area="ai" aria-label="LUZA CODE AI" title="LUZA CODE AI"><span class="project-nav-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-sparkles"></use></svg></span><small>AI</small></button>
+    <button class="project-nav-item" type="button" data-project-area="settings" aria-label="Definições do projecto" title="Definições"><span class="project-nav-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-settings"></use></svg></span><small>Definições</small></button>
+  </nav>
+  <div class="project-module-stage">
+    <section id="projectDeployArea" class="project-module" data-project-module="deploy" hidden>
+      <div class="project-module-heading"><span class="eyebrow">PUBLICAÇÃO</span><h1>Deploy do projecto</h1><p>Conecte um serviço e publique os ficheiros da branch actualmente aberta.</p></div>
+      <div class="provider-grid">
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark cloudflare-mark">C</span><span class="provider-state" data-deploy-provider-state="cloudflare">Não ligado</span></div><h3>Cloudflare</h3><p>Publicação directa no Cloudflare Pages, com endereço próprio do projecto.</p><button type="button" class="secondary" data-deploy-provider="cloudflare">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark netlify-mark">N</span><span class="provider-state" data-deploy-provider-state="netlify">Não ligado</span></div><h3>Netlify</h3><p>Envio dos ficheiros do projecto através da API de Deploys do Netlify.</p><button type="button" class="secondary" data-deploy-provider="netlify">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark vercel-mark">▲</span><span class="provider-state" data-deploy-provider-state="vercel">Não ligado</span></div><h3>Vercel</h3><p>Deploy directo dos ficheiros para um projecto Vercel existente ou criado pela API.</p><button type="button" class="secondary" data-deploy-provider="vercel">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark render-mark">R</span><span class="provider-state" data-deploy-provider-state="render">Não ligado</span></div><h3>Render</h3><p>Conecte um serviço Render já ligado a um repositório Git e dispare uma nova publicação.</p><button type="button" class="secondary" data-deploy-provider="render">Conectar</button></article>
+      </div>
+      <section class="deploy-management-panel" data-deploy-managed-panel hidden aria-labelledby="deployPublishTitle">
+        <div class="deploy-panel-heading"><div><span class="eyebrow">PUBLICAR</span><h2 id="deployPublishTitle">Publicar este projecto</h2><p>O LUZACODE envia os ficheiros actualmente guardados na branch activa.</p></div></div>
+        <div class="deploy-publish-controls">
+          <div class="deploy-control-field"><label for="deployTargetProvider">Serviço conectado</label><select id="deployTargetProvider"><option value="">Conecte um serviço primeiro</option></select></div>
+          <div class="deploy-control-field"><label for="deployEnvironment">Ambiente</label><select id="deployEnvironment"><option value="preview">Pré-visualização</option><option value="production">Produção</option></select></div>
+          <button id="deployCurrentProject" class="primary" type="button" disabled>Publicar projecto</button>
+        </div>
+        <div id="deployProviderNotice" class="deploy-provider-notice" role="status" hidden></div>
+        <p class="deploy-build-note"><strong>Nota:</strong> esta fase publica os ficheiros que já existem no projecto. Ainda não executa comandos como <code>npm install</code> ou <code>npm run build</code>. Retire ficheiros <code>.env</code> e chaves privadas antes de publicar.</p>
+      </section>
+      <section class="deploy-management-panel" data-deploy-managed-panel hidden aria-labelledby="deployConnectionsTitle">
+        <div class="deploy-panel-heading"><div><span class="eyebrow">CONTAS LIGADAS</span><h2 id="deployConnectionsTitle">Serviços deste projecto</h2><p>As credenciais ficam cifradas no servidor e não são devolvidas ao navegador.</p></div><button id="refreshDeployConnections" class="secondary" type="button">Actualizar</button></div>
+        <div id="deployConnectionsList" class="deploy-connections-list" aria-live="polite"><div class="deploy-empty">Ainda não há serviços conectados.</div></div>
+      </section>
+      <section class="deploy-management-panel" data-deploy-history-panel hidden aria-labelledby="deployHistoryTitle">
+        <div class="deploy-panel-heading"><div><span class="eyebrow">ACTIVIDADE</span><h2 id="deployHistoryTitle">Histórico de publicações</h2><p>Os últimos deployments efectuados neste projecto.</p></div></div>
+        <div id="deployHistoryList" class="deploy-history-list" aria-live="polite"><div class="deploy-empty">Ainda não existem publicações.</div></div>
+      </section>
+      <div id="deployConnectionModal" class="provider-modal" hidden>
+        <button class="provider-modal-backdrop" type="button" data-close-deploy-modal aria-label="Fechar janela de ligação"></button>
+        <section class="provider-modal-card" role="dialog" aria-modal="true" aria-labelledby="deployConnectionTitle">
+          <div class="provider-modal-heading"><div><span class="eyebrow">LIGAR SERVIÇO</span><h2 id="deployConnectionTitle">Conectar serviço</h2><p id="deployConnectionDescription">Introduza os dados de acesso do fornecedor.</p></div><button class="provider-modal-close" type="button" data-close-deploy-modal aria-label="Fechar">×</button></div>
+          <form id="deployConnectionForm" novalidate>
+            <div id="deployConnectionFields" class="provider-modal-fields"></div>
+            <div id="deployConnectionFeedback" class="provider-modal-feedback" role="status" hidden></div>
+            <div class="provider-modal-actions"><button class="secondary" type="button" data-close-deploy-modal>Cancelar</button><button class="primary" type="submit" id="saveDeployConnection">Testar e conectar</button></div>
+          </form>
+          <p class="provider-modal-security-note">Usa um token de acesso com as permissões mínimas necessárias. O token é transmitido por HTTPS e guardado cifrado no servidor. Nunca o coloques no código do projecto.</p>
+        </section>
+      </div>
+    </section>
+    <section id="projectDatabaseArea" class="project-module" data-project-module="database" hidden>
+      <div class="project-module-heading"><span class="eyebrow">DADOS E BACKEND</span><h1>Base de dados</h1><p>Escolha o serviço que pretende ligar ao seu projecto.</p></div>
+      <div class="provider-grid">
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark supabase-mark">S</span><span class="provider-state" data-database-provider-state="supabase">Não ligado</span></div><h3>Supabase</h3><p>PostgreSQL, autenticação, armazenamento e APIs.</p><button type="button" class="secondary" data-database-provider="supabase" data-provider-connect="supabase" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark firebase-mark">F</span><span class="provider-state" data-database-provider-state="firebase">Não ligado</span></div><h3>Firebase</h3><p>Autenticação, Firestore e serviços da plataforma Google.</p><button type="button" class="secondary" data-database-provider="firebase" data-provider-connect="firebase" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark neon-mark">N</span><span class="provider-state" data-database-provider-state="neon">Não ligado</span></div><h3>Neon</h3><p>Base de dados PostgreSQL gerida na nuvem.</p><button type="button" class="secondary" data-database-provider="neon" data-provider-connect="neon" data-provider-type="database">Conectar</button></article>
+        <article class="provider-card"><div class="provider-card-top"><span class="provider-mark mongodb-mark">M</span><span class="provider-state" data-database-provider-state="mongodb">Não ligado</span></div><h3>MongoDB</h3><p>Base de dados documental para dados flexíveis.</p><button type="button" class="secondary" data-database-provider="mongodb" data-provider-connect="mongodb" data-provider-type="database">Conectar</button></article>
+      </div>
+      <section class="database-connections-panel" data-database-details-panel hidden aria-labelledby="databaseConnectionsTitle">
+        <div class="database-connections-heading">
+          <div><span class="eyebrow">GESTÃO DE LIGAÇÕES</span><h2 id="databaseConnectionsTitle">Ligações deste projecto</h2><p>As credenciais são cifradas no servidor e nunca são devolvidas ao navegador.</p></div>
+          <button class="secondary" type="button" id="refreshDatabaseConnections">Actualizar</button>
+        </div>
+        <div id="databaseConnectionsList" class="database-connections-list" aria-live="polite">
+          <div class="database-connections-empty">As ligações deste projecto serão apresentadas aqui.</div>
+        </div>
+      </section>
+      <div id="databaseConnectionModal" class="provider-modal" hidden>
+        <button class="provider-modal-backdrop" type="button" data-close-database-modal aria-label="Fechar janela de ligação"></button>
+        <section class="provider-modal-card" role="dialog" aria-modal="true" aria-labelledby="databaseConnectionTitle">
+          <div class="provider-modal-heading">
+            <div><span class="eyebrow">NOVA LIGAÇÃO</span><h2 id="databaseConnectionTitle">Conectar base de dados</h2><p id="databaseConnectionDescription">Introduza os dados de ligação do serviço.</p></div>
+            <button class="provider-modal-close" type="button" data-close-database-modal aria-label="Fechar">×</button>
+          </div>
+          <form id="databaseConnectionForm" novalidate>
+            <div id="databaseConnectionFields" class="provider-modal-fields"></div>
+            <div id="databaseConnectionFeedback" class="provider-modal-feedback" role="status" hidden></div>
+            <div class="provider-modal-actions">
+              <button class="secondary" type="button" data-close-database-modal>Cancelar</button>
+              <button class="primary" type="submit" id="saveDatabaseConnection">Testar e conectar</button>
+            </div>
+          </form>
+          <p class="provider-modal-security-note">Nunca introduza chaves service_role, palavras-passe de administrador da plataforma ou credenciais internas do LUZACODE. Use credenciais próprias do projecto que pretende ligar.</p>
+        </section>
+      </div>
+    </section>
+    <div id="projectEditorHost" class="project-editor-host" hidden></div>
+    <section id="projectRepositoryArea" class="project-module" data-project-module="repository" hidden>
+      <div class="project-module-heading repository-project-heading"><div><span class="eyebrow">CONTROLO DE VERSÕES</span><h1>Repositório do projecto</h1><p>Branches, ficheiros, commits e histórico deste projecto.</p></div><div class="project-repository-status"><span id="repositorySyncStatus" class="repository-sync-status" aria-live="polite">Repositório privado</span><span id="projectRepositoryVisibility" class="repository-visibility-badge"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-lock"></use></svg> Privado</span></div></div>
+      <div id="repositoryLayout" class="repository-layout project-repository-layout">
+        <section id="repositoryDetail" class="repository-detail" aria-live="polite"></section>
+      </div>
+    </section>
+    <section id="projectAiArea" class="project-module" data-project-module="ai" hidden>
+      <div id="projectAiReactIsland" class="ai-react-island"></div>
+    </section>
+    <section id="projectSettingsArea" class="project-module" data-project-module="settings" hidden>
+      <div class="project-module-heading"><span class="eyebrow">CONFIGURAÇÃO</span><h1>Definições do projecto</h1><p>Personalize as informações e as preferências deste projecto.</p></div>
+      <form id="projectSettingsForm" class="project-settings-form">
+        <label for="projectSettingsName">Nome do projecto</label><input id="projectSettingsName" maxlength="80" required>
+        <label for="projectSettingsDescription">Descrição</label><textarea id="projectSettingsDescription" rows="4" maxlength="500" placeholder="O que pretende construir neste projecto?"></textarea>
+        <label for="projectSettingsLanguage">Tecnologia principal</label><select id="projectSettingsLanguage"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
+        <div class="project-settings-note"><strong>Repositório</strong><span>Este projecto tem o seu próprio repositório privado, com branches e histórico.</span></div>
+        <button class="primary" type="submit">Guardar definições</button>
+      </form>
+    </section>
+    <div id="projectProviderNotice" class="project-provider-notice" role="status" hidden></div>
+  </div>
+</section>
+
+<section id="favorites" class="page">
+  <div class="page-head"><div><span class="eyebrow">GUARDADOS</span><h1>Favoritos</h1><p>Projetos que marcou para encontrar rapidamente.</p></div></div>
+  <div id="favoritesGrid" class="project-grid"></div>
+</section>
+
+<section id="manual" class="page">
+  <div class="page-head manual-v3-page-head">
+    <div><span class="eyebrow">APRENDER</span><h1>Manual de códigos</h1><p>Explicações simples, exemplos e a finalidade de cada comando.</p></div>
+    <label class="manual-filter-control" for="manualFilter"><span>LINGUAGEM</span>
+      <select id="manualFilter"><option value="all">Todas as linguagens</option><option value="html">HTML</option><option value="css">CSS</option><option value="javascript">JavaScript</option><option value="python">Python</option></select>
+    </label>
+  </div>
+  <div class="manual-v3">
+    <div id="manualReactIsland" class="manual-react-island"></div>
+    <main class="manual-v3-content">
+      <div class="manual-v3-content-heading">
+        <div><span class="manual-v3-content-eyebrow">EXPLICAÇÕES E EXEMPLOS</span><h2>Aprende passo a passo</h2><p>Consulta os temas, experimenta os exemplos e envia código directamente para o editor.</p></div>
+        <span class="manual-v3-learning-badge"><span aria-hidden="true">✦</span> Aprender ao teu ritmo</span>
+      </div>
+      <div id="manualContent" class="manual-content"></div>
+    </main>
+  </div>
+  <aside class="manual-nav manual-nav-legacy" id="manualNav" aria-hidden="true" hidden></aside>
+</section>
+
+<section id="courses" class="page">
+  <div class="page-head"><div><span class="eyebrow">APRENDIZAGEM</span><h1>Cursos</h1><p>Aprenda passo a passo, começando pelo mais fácil.</p></div><button class="secondary" id="resetCoursesBtn">↻ Reiniciar cursos</button></div>
+  <div id="coursesGrid" class="learning-grid"></div>
+  <div class="achievements-section"><div class="section-title"><div><span class="eyebrow">CONQUISTAS</span><h2>As suas conquistas</h2></div></div><div id="achievementsGrid" class="achievement-grid"></div></div>
+</section>
+
+<section id="challenges" class="page">
+  <div class="page-head"><div><span class="eyebrow">PRÁTICA</span><h1>Desafios</h1><p>Teste o que aprendeu. Escolha a dificuldade que combina consigo.</p></div></div>
+  <article class="daily-challenge" id="dailyChallenge"></article>
+  <div class="difficulty-guide">
+    <span class="easy">🟢 Fácil <small>Primeiros passos</small></span>
+    <span class="medium">🟡 Médio <small>Já conhece o básico</small></span>
+    <span class="hard">🔴 Difícil <small>Quer testar mais</small></span>
+  </div>
+  <div id="challengesGrid" class="learning-grid"></div>
+</section>
+
+<section id="ai" class="page">
+  <div id="aiReactIsland" class="ai-react-island"></div>
+</section>
+
+<section id="profile" class="page">
+  <div id="profileReactIsland" class="profile-react-island"></div>
+</section>
+<div id="profileEditModal" class="provider-modal profile-edit-modal" hidden>
+  <button class="provider-modal-backdrop" type="button" data-close-profile-modal aria-label="Fechar edição do perfil"></button>
+  <section class="provider-modal-card profile-edit-card" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
+    <div class="provider-modal-heading">
+      <div><span class="eyebrow">PERFIL PROFISSIONAL</span><h2 id="profileEditTitle">Editar perfil</h2><p>Actualiza as informações que queres apresentar.</p></div>
+      <button class="provider-modal-close" type="button" data-close-profile-modal aria-label="Fechar">×</button>
+    </div>
+    <form id="profileEditForm" novalidate>
+      <div class="provider-form-field"><label for="profileEditDisplayName">Nome de apresentação</label><input id="profileEditDisplayName" maxlength="80" placeholder="O teu nome público" required></div>
+      <div class="provider-form-field"><label for="profileEditUsername">Nome de utilizador</label><input id="profileEditUsername" maxlength="24" minlength="3" autocapitalize="none" placeholder="ex.: programador_dev" required><small>3 a 24 caracteres: letras, números, ponto, hífen ou underscore.</small></div>
+      <div class="provider-form-field"><label for="profileEditBio">Biografia</label><textarea id="profileEditBio" maxlength="500" rows="4" placeholder="Conta um pouco sobre o que gostas de desenvolver..."></textarea><small>Máximo de 500 caracteres.</small></div>
+      <div class="provider-form-field"><label for="profileEditLevel">Nível de programação</label><select id="profileEditLevel"><option value="">Não definido</option><option value="beginner">Iniciante</option><option value="intermediate">Intermédio</option><option value="advanced">Avançado</option><option value="professional">Profissional</option></select></div>
+      <div class="provider-form-field"><label for="profileEditTechnologies">Tecnologias que conheces</label><input id="profileEditTechnologies" maxlength="1200" placeholder="HTML, CSS, JavaScript, Python"><small>Separa cada tecnologia por vírgulas.</small></div>
+      <div class="provider-form-field"><label for="profileEditSpecialties">Especialidades</label><input id="profileEditSpecialties" maxlength="1200" placeholder="Frontend, Backend, Desenvolvimento web"><small>Separa cada especialidade por vírgulas.</small></div>
+      <div class="provider-form-field"><label for="profileEditGoals">Objectivos</label><input id="profileEditGoals" maxlength="1200" placeholder="Criar aplicações, aprender Python"><small>Separa cada objectivo por vírgulas.</small></div>
+      <div class="profile-edit-links-heading"><span class="eyebrow">LINKS EXTERNOS</span><strong>Os teus espaços online</strong></div>
+      <div class="provider-form-field"><label for="profileEditWebsite">Website</label><input id="profileEditWebsite" type="url" maxlength="300" placeholder="https://exemplo.com"></div>
+      <div class="provider-form-field"><label for="profileEditGithub">GitHub</label><input id="profileEditGithub" type="url" maxlength="300" placeholder="https://github.com/teu-utilizador"></div>
+      <div class="provider-form-field"><label for="profileEditLinkedin">LinkedIn</label><input id="profileEditLinkedin" type="url" maxlength="300" placeholder="https://www.linkedin.com/in/..."></div>
+      <div class="provider-form-field"><label for="profileEditPortfolio">Portefólio</label><input id="profileEditPortfolio" type="url" maxlength="300" placeholder="https://meu-portfolio.com"></div>
+      <p id="profileEditFeedback" class="provider-modal-feedback" role="status" aria-live="polite"></p>
+      <div class="provider-modal-actions"><button class="secondary" type="button" data-close-profile-modal>Cancelar</button><button class="primary" type="submit" id="profileEditSaveBtn">Guardar perfil</button></div>
+    </form>
+  </section>
+</div>
+
+<section id="settings" class="page settings-page">
+  <div id="settingsHeaderReactIsland" class="settings-header-react-island"></div>
+  <div class="settings-layout">
+    <nav class="settings-category-nav" id="settingsNav" role="tablist" aria-label="Categorias de definições" aria-orientation="vertical">
+      <div id="settingsNavReactIsland"></div>
+    </nav>
+    <div class="settings-panels" id="settingsPanels">
+      <section class="settings-panel active" id="settingsPanelAccount" role="tabpanel" data-settings-panel="account" aria-labelledby="settingsPanelAccountTitle">
+        <header class="settings-panel-heading"><span class="eyebrow">A TUA CONTA</span><h2 id="settingsPanelAccountTitle">Conta</h2><p>Consulta os dados da tua conta e gere as informações pessoais.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Perfil profissional</strong><p>Actualiza a fotografia, biografia, tecnologias, projectos e informações públicas.</p></div>
+          <button class="secondary" type="button" data-settings-action="open-profile">Abrir perfil</button>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Idioma preferido</strong><p>Guarda o idioma associado à tua conta. A tradução completa da interface depende da disponibilização de cada idioma.</p></div>
+          <select id="settingPreferredLanguage" data-setting-path="account.language" aria-label="Idioma preferido">
+            <option value="pt-AO">Português (Angola)</option><option value="pt-PT">Português (Portugal)</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option>
+          </select>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Estado da conta</strong><p id="settingsAccountDetail">As informações da conta aparecem aqui depois de iniciares sessão.</p></div>
+          <span class="settings-readonly-tag">Conta Supabase</span>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAppearance" role="tabpanel" data-settings-panel="appearance" aria-labelledby="settingsPanelAppearanceTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">PERSONALIZAÇÃO VISUAL</span><h2 id="settingsPanelAppearanceTitle">Aparência</h2><p>Ajusta o tema e a apresentação para o teu dispositivo.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Tema</strong><p>Escolhe o tema claro, escuro ou segue a preferência do dispositivo.</p></div>
+          <select data-setting-path="appearance.theme" id="settingTheme" aria-label="Tema de visualização"><option value="system">Igual ao dispositivo</option><option value="light">Claro</option><option value="dark">Escuro</option></select>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Densidade da interface</strong><p>Controla o espaço entre cartões e elementos.</p></div>
+          <select data-setting-path="appearance.density" id="settingDensity" aria-label="Densidade da interface"><option value="comfortable">Confortável</option><option value="compact">Compacta</option></select>
+        </article>
+        <label class="settings-switch-row" for="landscapePreference"><span><strong>Preferir orientação horizontal</strong><small>Adapta a disposição quando utilizas o telemóvel na horizontal. O bloqueio depende do navegador.</small></span><input id="landscapePreference" data-setting-path="appearance.preferLandscape" type="checkbox" role="switch" aria-label="Preferir orientação horizontal"></label>
+        <p class="settings-inline-status" id="landscapePreferenceHint">Ajustar a interface quando o ecrã estiver na horizontal.</p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelEditor" role="tabpanel" data-settings-panel="editor" aria-labelledby="settingsPanelEditorTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">AMBIENTE DE CÓDIGO</span><h2 id="settingsPanelEditorTitle">Editor</h2><p>Configura a forma como o código é apresentado e guardado.</p></header>
+        <label class="settings-switch-row"><span><strong>Guardar automaticamente</strong><small>Guarda o projecto após uma pausa na escrita. Continua disponível o comando Guardar.</small></span><input type="checkbox" role="switch" data-setting-path="editor.autoSave"></label>
+        <label class="settings-switch-row"><span><strong>Quebra automática de linha</strong><small>Apresenta linhas compridas em várias linhas visuais.</small></span><input type="checkbox" role="switch" data-setting-path="editor.wordWrap"></label>
+        <label class="settings-switch-row"><span><strong>Mostrar números de linha</strong><small>Exibe a numeração junto ao código.</small></span><input type="checkbox" role="switch" data-setting-path="editor.lineNumbers"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Tamanho da letra do editor</strong><p>Escolhe um tamanho confortável para ler e escrever código.</p></div>
+          <label class="settings-range"><input type="range" min="12" max="20" step="1" data-setting-path="editor.fontSize" id="settingEditorFontSize"><output id="settingEditorFontSizeValue">14 px</output></label>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Indentação da tecla Tab</strong><p>Define o número de espaços para cada nível de indentação.</p></div>
+          <select data-setting-path="editor.tabSize" aria-label="Tamanho da indentação"><option value="2">2 espaços</option><option value="4">4 espaços</option></select>
+        </article>
+        <p class="settings-note">As preferências do editor são aplicadas ao editor actual. Alguns formatos e extensões podem ter regras próprias de indentação.</p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAI" role="tabpanel" data-settings-panel="ai" aria-labelledby="settingsPanelAITitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">EXPERIÊNCIA DE ASSISTÊNCIA</span><h2 id="settingsPanelAITitle">Inteligência artificial</h2><p>Personaliza a forma como as IAs apresentam explicações e exemplos.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Estilo das respostas</strong><p>Define a quantidade de detalhe preferida nas respostas.</p></div>
+          <select data-setting-path="ai.responseStyle" aria-label="Estilo das respostas"><option value="concise">Directo e breve</option><option value="balanced">Equilibrado</option><option value="detailed">Detalhado e passo a passo</option></select>
+        </article>
+        <label class="settings-switch-row"><span><strong>Explicar o código apresentado</strong><small>Prefere que o código venha acompanhado de explicações sobre o seu funcionamento.</small></span><input type="checkbox" role="switch" data-setting-path="ai.explainCode"></label>
+        <label class="settings-switch-row"><span><strong>Dar prioridade a exemplos práticos</strong><small>Incentiva exemplos aplicados nos pedidos enviados às IAs.</small></span><input type="checkbox" role="switch" data-setting-path="ai.practicalExamples"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Permissões e operações</strong><p>As permissões reais são geridas separadamente e verificadas no servidor. Operações críticas continuam a exigir confirmação.</p></div>
+          <button class="secondary" type="button" data-settings-action="open-ai-permissions">Gerir permissões</button>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelNotifications" role="tabpanel" data-settings-panel="notifications" aria-labelledby="settingsPanelNotificationsTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">ALERTAS E ACTUALIZAÇÕES</span><h2 id="settingsPanelNotificationsTitle">Notificações</h2><p>Escolhe que avisos o LUZACODE pode apresentar neste dispositivo.</p></header>
+        <label class="settings-switch-row"><span><strong>Notificações dentro da aplicação</strong><small>Permite apresentar avisos enquanto utilizas o LUZACODE.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.inApp"></label>
+        <label class="settings-switch-row"><span><strong>Respostas e tarefas de IA</strong><small>Avisos quando uma tarefa de IA terminar, desde que a funcionalidade emissora esteja ligada ao sistema de notificações.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.ai"></label>
+        <label class="settings-switch-row"><span><strong>Deploy e projectos</strong><small>Avisos sobre publicação e estado de projectos.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.deploy"></label>
+        <label class="settings-switch-row"><span><strong>Segurança da conta</strong><small>Avisos de segurança gerados pelo LUZACODE.</small></span><input type="checkbox" role="switch" data-setting-path="notifications.security"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Notificações do dispositivo</strong><p id="settingsBrowserNotificationStatus">Permite avisos do navegador quando o LUZACODE estiver em segundo plano. O navegador pedirá autorização.</p></div>
+          <button class="secondary" id="settingsEnableBrowserNotifications" type="button">Activar no dispositivo</button>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelPrivacy" role="tabpanel" data-settings-panel="privacy-security" aria-labelledby="settingsPanelPrivacyTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">PROTECÇÃO DA CONTA</span><h2 id="settingsPanelPrivacyTitle">Privacidade e segurança</h2><p>Consulta os controlos de privacidade e protege o acesso à tua conta.</p></header>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Privacidade do perfil</strong><p>Controla separadamente a visibilidade do perfil, fotografia, biografia, tecnologias, links e projectos.</p></div>
+          <button class="secondary" type="button" data-settings-action="profile-privacy">Gerir privacidade</button>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Alterar palavra-passe</strong><p>Define uma nova palavra-passe para a tua conta. São exigidos pelo menos 8 caracteres.</p></div>
+          <form id="settingsPasswordForm" class="settings-password-form">
+            <input id="settingsNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Nova palavra-passe" required aria-label="Nova palavra-passe">
+            <input id="settingsConfirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Confirmar palavra-passe" required aria-label="Confirmar palavra-passe">
+            <button class="secondary" type="submit">Actualizar palavra-passe</button>
+          </form>
+        </article>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Outras sessões</strong><p>Termina as outras sessões desta conta sem terminar a sessão actual.</p></div>
+          <button class="secondary" id="settingsSignOutOthers" type="button">Terminar outras sessões</button>
+        </article>
+        <div class="settings-security-rule"><strong>Confirmação de operações críticas activa</strong><p>Acções como eliminar dados, alterar recursos importantes ou publicar em produção exigem autorização explícita. Esta protecção não pode ser desactivada por uma preferência visual.</p></div>
+        <p class="settings-inline-status" id="settingsSecurityStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelIntegrations" role="tabpanel" data-settings-panel="integrations" aria-labelledby="settingsPanelIntegrationsTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">SERVIÇOS EXTERNOS</span><h2 id="settingsPanelIntegrationsTitle">Integrações</h2><p>Gere ligações a serviços usados pelos teus projectos e pelas IAs.</p></header>
+        <article class="settings-integration-card"><span class="settings-integration-mark">AI</span><div><strong>Plugins da conta</strong><p>Conecta contas de bases de dados e Deploy à IA principal. As credenciais são enviadas ao Worker seguro e não são guardadas neste dispositivo.</p></div><button class="secondary" type="button" data-settings-action="open-plugins">Gerir plugins</button></article>
+        <article class="settings-integration-card"><span class="settings-integration-mark">DB</span><div><strong>Bases de dados do projecto</strong><p>Supabase, Firebase, Neon e MongoDB. Cada ligação pertence ao projecto seleccionado.</p></div><button class="secondary" type="button" data-settings-action="open-project-database">Abrir projectos</button></article>
+        <article class="settings-integration-card"><span class="settings-integration-mark">↗</span><div><strong>Serviços de Deploy</strong><p>Cloudflare Pages, Netlify, Vercel e Render, conforme os conectores e as permissões disponíveis.</p></div><button class="secondary" type="button" data-settings-action="open-project-deploy">Abrir projectos</button></article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelStorage" role="tabpanel" data-settings-panel="storage" aria-labelledby="settingsPanelStorageTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">DADOS E CÓPIAS DE SEGURANÇA</span><h2 id="settingsPanelStorageTitle">Armazenamento e dados</h2><p>Consulta uma estimativa de utilização neste navegador e exporta uma cópia dos teus dados de trabalho.</p></header>
+        <div class="settings-storage-summary">
+          <div><span>Projectos nesta conta</span><strong id="settingsStorageProjectCount">—</strong></div>
+          <div><span>Dados locais estimados</span><strong id="settingsStorageLocalSize">A calcular…</strong></div>
+          <div><span>Armazenamento do navegador</span><strong id="settingsStorageQuota">A calcular…</strong></div>
+        </div>
+        <div class="settings-storage-actions"><button class="primary" id="settingsExportDataBtn" type="button">Exportar os meus dados</button><button class="secondary" id="settingsRefreshStorageBtn" type="button">Actualizar estimativa</button></div>
+        <p class="settings-note">A estimativa do navegador inclui dados deste site e não representa a quota total do Supabase. A exportação inclui os projectos e repositórios carregados nesta sessão e as preferências; verifica o ficheiro exportado antes de o guardar noutro serviço.</p>
+        <p class="settings-inline-status" id="settingsStorageStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAccessibility" role="tabpanel" data-settings-panel="accessibility" aria-labelledby="settingsPanelAccessibilityTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">CONFORTO DE UTILIZAÇÃO</span><h2 id="settingsPanelAccessibilityTitle">Acessibilidade</h2><p>Adapta a leitura, o movimento e os controlos às tuas necessidades.</p></header>
+        <label class="settings-switch-row"><span><strong>Reduzir animações</strong><small>Desactiva transições e movimentos não essenciais.</small></span><input type="checkbox" role="switch" data-setting-path="accessibility.reduceMotion"></label>
+        <label class="settings-switch-row"><span><strong>Contraste reforçado</strong><small>Aumenta a separação visual entre texto, fundos e controlos.</small></span><input type="checkbox" role="switch" data-setting-path="accessibility.highContrast"></label>
+        <label class="settings-switch-row"><span><strong>Controlos maiores</strong><small>Aumenta as áreas de toque e os alvos dos botões.</small></span><input type="checkbox" role="switch" data-setting-path="accessibility.largeTargets"></label>
+        <article class="settings-option-card">
+          <div class="settings-option-copy"><strong>Tamanho do texto</strong><p>Escolhe o tamanho base do texto da interface.</p></div>
+          <select data-setting-path="accessibility.fontScale" aria-label="Tamanho do texto"><option value="normal">Normal</option><option value="large">Grande</option><option value="extra-large">Muito grande</option></select>
+        </article>
+      </section>
+
+      <section class="settings-panel" id="settingsPanelAbout" role="tabpanel" data-settings-panel="about" aria-labelledby="settingsPanelAboutTitle" hidden>
+        <header class="settings-panel-heading"><span class="eyebrow">INFORMAÇÕES DA PLATAFORMA</span><h2 id="settingsPanelAboutTitle">Sobre o LUZACODE</h2><p>Informações sobre esta instalação e os recursos de ajuda.</p></header>
+        <article class="settings-about-card"><div class="settings-about-logo">&lt;/&gt;</div><div><strong>LUZACODE</strong><p>Ambiente de aprendizagem e desenvolvimento de projectos.</p><small>Versão web · V1</small></div></article>
+        <article class="settings-option-card"><div class="settings-option-copy"><strong>Ambiente actual</strong><p id="settingsEnvironmentLabel">A identificar o ambiente…</p></div><span class="settings-readonly-tag">Sessões isoladas</span></article>
+        <article class="settings-option-card"><div class="settings-option-copy"><strong>Manual de utilização</strong><p>Consulta os conteúdos de programação e os guias disponíveis.</p></div><button class="secondary" type="button" data-settings-action="open-manual">Abrir manual</button></article>
+        <article class="settings-option-card"><div class="settings-option-copy"><strong>Código e histórico do projecto</strong><p>Consulta o repositório e as alterações de desenvolvimento.</p></div><a class="settings-external-link" href="https://github.com/vbestofadosclean-code/LUZACODE" target="_blank" rel="noopener noreferrer">GitHub ↗</a></article>
+      </section>
+    </div>
+  </div>
+</section>
+
+<nav class="bottom-nav" aria-label="Navegação principal">
+  <button class="nav-item" data-page="manual" type="button" aria-label="Manual"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-book-open"></use></svg><span>Manual</span></button>
+  <button class="nav-item" data-page="projects" type="button" aria-label="Projetos"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-folder"></use></svg><span>Projetos</span></button>
+  <button class="nav-item dashboard-nav active" data-page="home" type="button" aria-label="Dashboard"><span class="dashboard-nav-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-layout-dashboard"></use></svg></span><span>Dashboard</span></button>
+  <button class="nav-item" data-page="write" type="button" aria-label="Editor"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-code"></use></svg><span>Editor</span></button>
+  <button class="nav-item" data-page="ai" type="button" aria-label="LUZA CODE AI"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-sparkles"></use></svg><span>LUZA CODE AI</span></button>
+</nav>
+<div id="toast" class="toast"></div>
+
+<div id="aiPermissionsModal" class="ai-permissions-modal" hidden>
+  <button type="button" class="ai-modal-backdrop" data-ai-close-permissions aria-label="Fechar permissões"></button>
+  <section class="ai-permissions-card ai-permissions-page" role="dialog" aria-modal="true" aria-labelledby="aiPermissionsTitle">
+    <header><div><span class="eyebrow">CONTROLO DE ACESSO</span><h2 id="aiPermissionsTitle">Permissões da IA</h2><p>Active apenas as capacidades de que a IA necessita. As alterações são guardadas nesta conta.</p></div><button type="button" class="provider-modal-close" data-ai-close-permissions aria-label="Fechar">×</button></header>
+    <div class="ai-permission-scope"><strong id="aiPermissionsScopeLabel">Modo geral</strong><small id="aiPermissionsScopeDescription">Permissões da IA principal.</small></div>
+    <div class="ai-permission-groups">
+      <section class="ai-global-only"><h3>Projectos e informação</h3>
+        <label class="ai-permission-row"><span><strong>Aceder a todos os meus projectos</strong><small>Permite à IA principal trabalhar com qualquer projecto desta conta. Desligado por padrão.</small></span><input type="checkbox" id="aiPermissionAllProjects" data-ai-permission="allProjects"></label>
+        <label class="ai-permission-row"><span><strong>Consultar a lista de projectos</strong><small>Permite conhecer nomes e descrições, sem ler automaticamente o código.</small></span><input type="checkbox" id="aiPermissionProjectList" data-ai-permission="projectList"></label>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permite enviar à IA o código dos projectos autorizados para análise.</small></span><input type="checkbox" id="aiPermissionReadFiles" data-ai-permission="readFiles"></label>
+        <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar imagens e ficheiros que anexar à conversa.</small></span><input type="checkbox" id="aiPermissionAttachments" data-ai-permission="attachments"></label>
+      </section>
+      <section class="ai-project-only"><h3>Projecto actual</h3>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permite analisar os ficheiros apenas deste projecto.</small></span><input type="checkbox" id="aiPermissionReadFilesProject" data-ai-permission="readFilesProject"></label>
+        <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar anexos nesta conversa do projecto.</small></span><input type="checkbox" id="aiPermissionAttachmentsProject" data-ai-permission="attachmentsProject"></label>
+        <label class="ai-permission-row"><span><strong>Alterar ficheiros</strong><small>Permite aplicar código sugerido, sempre após confirmação.</small></span><input type="checkbox" id="aiPermissionEditFiles" data-ai-permission="editFiles"></label>
+        <label class="ai-permission-row"><span><strong>Utilizar a base de dados deste projecto</strong><small>Permite consultar o estado da ligação. Operações SQL e alterações de tabelas ainda não estão disponíveis.</small></span><input type="checkbox" id="aiPermissionDatabaseProject" data-ai-permission="databaseProject"></label>
+        <label class="ai-permission-row"><span><strong>Fazer Deploy deste projecto</strong><small>Permite preparar pré-visualizações nos serviços compatíveis. Cada publicação exige confirmação; Render não é executado pela IA.</small></span><input type="checkbox" id="aiPermissionDeployProject" data-ai-permission="deployProject"></label>
+        <label class="ai-permission-row"><span><strong>Criar commits</strong><small>Permite à IA propor commits; confirma cada commit antes de o gravar.</small></span><input type="checkbox" id="aiPermissionCommits" data-ai-permission="commits"></label>
+        <label class="ai-permission-row"><span><strong>Criar branches</strong><small>Permite propor uma nova branch. A criação só acontece após confirmação.</small></span><input type="checkbox" id="aiPermissionBranches" data-ai-permission="branches"></label>
+      </section>
+      <section class="ai-global-only"><h3>Plugins da conta</h3>
+        <label class="ai-permission-row"><span><strong>Plugin de bases de dados</strong><small>Permite à IA consultar a conta de base de dados ligada e usar as operações que forem autorizadas e implementadas. Não concede acesso automático ao código dos projectos.</small></span><input type="checkbox" id="aiPermissionDatabase" data-ai-permission="database"></label>
+        <label class="ai-permission-row"><span><strong>Plugin de Deploy</strong><small>Permite à IA consultar a conta de publicação ligada e usar as operações de Deploy que forem activadas. O acesso aos ficheiros de um projecto continua a depender de permissões próprias.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy"></label>
+      </section>
+    </div>
+    <div class="ai-permissions-safety"><strong>Limites de segurança</strong><p>A IA de um projecto não pode aceder a outros projectos. Palavras-passe, tokens e chaves privadas nunca são partilhados com o modelo. Alterações em ficheiros, commits, branches e Deploys exigem confirmação. A permissão de base de dados permite apenas consultar a ligação nesta fase.</p></div>
+    <footer><button type="button" class="secondary" data-ai-reset-permissions>Restaurar padrões</button><button type="button" class="primary" data-ai-save-permissions>Guardar permissões</button></footer>
+  </section>
+</div>
+<div id="aiProjectPickerModal" class="ai-permissions-modal" hidden>
+  <button type="button" class="ai-modal-backdrop" data-ai-close-project-picker aria-label="Fechar selecção"></button>
+  <section class="ai-permissions-card ai-project-picker-card" role="dialog" aria-modal="true" aria-labelledby="aiProjectPickerTitle">
+    <header><div><span class="eyebrow">CONTEXTO ADICIONAL</span><h2 id="aiProjectPickerTitle">Adicionar projecto</h2><p>Escolha os projectos que pretende incluir nesta conversa.</p></div><button type="button" class="provider-modal-close" data-ai-close-project-picker aria-label="Fechar">×</button></header>
+    <div id="aiProjectPickerList" class="ai-project-picker-list"></div>
+    <footer><button type="button" class="secondary" data-ai-close-project-picker>Cancelar</button><button type="button" class="primary" id="aiProjectPickerConfirm">Adicionar seleccionados</button></footer>
+  </section>
+</div>
+<div id="aiPluginsModal" class="ai-permissions-modal ai-plugins-modal" hidden>
+  <button type="button" class="ai-modal-backdrop" data-ai-close-plugins aria-label="Fechar Plugins"></button>
+  <section class="ai-permissions-card ai-plugins-card ai-plugins-hub" role="dialog" aria-modal="true" aria-labelledby="aiPluginsTitle">
+    <header><div><span class="eyebrow">CENTRO DE INTEGRAÇÕES</span><h2 id="aiPluginsTitle">Plugins</h2><p>Conecte a IA principal às suas contas existentes. Cada ligação fica associada à sua conta LUZACODE e pode ser reutilizada em qualquer projecto.</p></div><button type="button" class="provider-modal-close" data-ai-close-plugins aria-label="Fechar">×</button></header>
+    <div class="ai-plugins-info"><strong>Uma ligação por conta, não por projecto</strong><p>O botão «Conectar» valida o acesso à sua conta no próprio serviço. Depois de ligada, a conta pode ser reutilizada nos projectos sem voltar a introduzir credenciais.</p><small>As credenciais são cifradas no servidor e nunca são enviadas ao modelo. A ligação da conta não dá automaticamente à IA acesso ao código de todos os projectos; as permissões de projectos continuam separadas. As operações reais de criação, gestão de bases de dados e publicação serão activadas por serviço depois de testes específicos.</small></div>
+    <div class="ai-plugins-provider-groups">
+      <section><div class="ai-plugins-group-heading"><div><span class="eyebrow">BASES DE DADOS</span><h3>Conecte a sua base de dados</h3></div><span>4 serviços</span></div><div id="aiPluginDatabaseGrid" class="ai-plugin-provider-grid"></div></section>
+      <section><div class="ai-plugins-group-heading"><div><span class="eyebrow">DEPLOY</span><h3>Conecte o serviço de publicação</h3></div><span>4 serviços</span></div><div id="aiPluginDeployGrid" class="ai-plugin-provider-grid"></div></section>
+    </div>
+    <div id="aiPluginsStatus" class="ai-plugins-status" role="status" aria-live="polite">A consultar as ligações da conta…</div>
+    <footer><button type="button" class="secondary" data-ai-close-plugins>Fechar</button></footer>
+  </section>
+</div>
+</main>
+</div>
+<div id="projectWizardModal" class="project-wizard-modal" hidden>
+  <button type="button" class="pw-backdrop" data-wizard-close aria-label="Fechar assistente de criação"></button>
+  <section class="pw-dialog" role="dialog" aria-modal="true" aria-labelledby="projectWizardTitle">
+    <header class="pw-header">
+      <div><span class="eyebrow">NOVO PROJECTO</span><h2 id="projectWizardTitle">Criar projecto</h2><p>Escolha o tipo, o modelo e os detalhes iniciais.</p></div>
+      <button type="button" id="projectWizardCancel" class="pw-close" aria-label="Cancelar criação">×</button>
+    </header>
+    <div id="projectWizardContent" class="pw-content"></div>
+    <div id="projectWizardStatus" class="pw-status" role="status" aria-live="polite"></div>
+    <footer class="pw-footer">
+      <button type="button" id="projectWizardBack" class="secondary" hidden>Voltar</button>
+      <span class="pw-footer-spacer"></span>
+      <button type="button" id="projectWizardNext" class="primary" disabled>Continuar</button>
+      <button type="button" id="projectWizardCreate" class="primary" hidden>Criar projecto</button>
+    </footer>
+  </section>
+</div>
+<script src="profile.js"></script>
+<script src="runtime-config.js"></script>
+<script src="browser-runtime.js"></script>
+<script src="runtime-client.js"></script>
+<script src="runtime-lsp-client.js"></script>
+<script src="app.js"></script>
+<script src="fase8.js"></script>
+
+</body>
+</html>
