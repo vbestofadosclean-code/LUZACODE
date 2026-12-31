@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, cp, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,6 +21,8 @@ const legacyAssets = [
   "editor-codemirror.mjs"
 ];
 
+const legacyDirectories = ["runtime"];
+
 for (const asset of legacyAssets) {
   const source = resolve(repositoryRoot, asset);
   const destination = resolve(outputRoot, asset);
@@ -29,3 +31,12 @@ for (const asset of legacyAssets) {
 }
 
 process.stdout.write(`Recursos legados preservados: ${legacyAssets.length}\n`);
+
+for (const directory of legacyDirectories) {
+  const source = resolve(repositoryRoot, directory);
+  const destination = resolve(outputRoot, directory);
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(source, destination, { recursive: true, force: true });
+}
+
+process.stdout.write(`Pastas legadas preservadas: ${legacyDirectories.length}\n`);
