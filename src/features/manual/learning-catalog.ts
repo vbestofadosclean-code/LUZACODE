@@ -1,7 +1,7 @@
 import { coreLearningTracks } from "./learning-core.ts";
 import { frameworkLearningTracks } from "./learning-frameworks.ts";
 import { platformLearningTracks } from "./learning-platform.ts";
-export * from "./learning-types";
+export * from "./learning-types.ts";
 export const learningTracks = [
   ...coreLearningTracks,
   ...frameworkLearningTracks,
