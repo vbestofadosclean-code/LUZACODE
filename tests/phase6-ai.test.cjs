@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 
 const app = fs.readFileSync("app.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
+const aiComponent = fs.readFileSync("src/features/ai/ai-chat-page.tsx", "utf8");
+const aiMarkup = html + "\n" + aiComponent;
 const worker = fs.readFileSync("workers/ai-api.js", "utf8");
 const fase8 = fs.readFileSync("fase8.js", "utf8");
 const workflow = fs.readFileSync(".github/workflows/phase2-security.yml", "utf8");
@@ -22,13 +24,13 @@ for (const id of [
   "projectAiMessages", "projectAiComposer", "projectAiPlusBtn", "projectAiAttachmentTray",
   "aiProjectPickerModal", "aiPermissionsModal"
 ]) {
-  assert.ok(html.includes('id="' + id + '"'), "Interface de IA incompleta: " + id);
+  assert.ok(aiMarkup.includes('id="' + id + '"'), "Interface de IA incompleta: " + id);
 }
-assert.match(html, /data-ai-scope="global"/);
-assert.match(html, /data-ai-scope="project"/);
-assert.match(html, /data-project-ai-attach="photo"/);
-assert.match(html, /data-project-ai-attach="file"/);
-assert.match(html, /data-ai-attach="project"/);
+assert.match(aiComponent, /data-ai-scope=\{scopeName\}/);
+assert.match(aiComponent, /"data-project-ai-attach": "photo"/);
+assert.match(aiComponent, /"data-project-ai-attach": "file"/);
+assert.match(aiComponent, /data-ai-attach="project"/);
+assert.match(app, /window\.luzaAiRebind=function/);
 
 // 2. A IA principal envia IDs escolhidos separadamente dos metadados/lista geral.
 assert.match(app, /selectedProjectIds:scope==="global"/);
