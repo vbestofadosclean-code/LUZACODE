@@ -111,6 +111,6 @@ assert.match(main, /installEditorProjectLifecycle\(window\)/);
 assert.match(app, /LuzaCodeEditorProjectLifecycle\?\.normalizeProject/);
 assert.match(app, /LuzaCodeEditorProjectLifecycle\?\.createProjectSession/);
 assert.match(app, /LuzaCodeEditorProjectLifecycle\?\.ensureEditorProjectState/);
-assert.match(types, /interface LuzaCodeEditorProjectLifecycle/);
+assert.match(types, /interface LuzaEditorProjectLifecycle/);
 
 process.stdout.write("Fase 6C — modelos tipados, normalização e ciclo de vida dos projectos: aprovado.\n");
