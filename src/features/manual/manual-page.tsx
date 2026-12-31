@@ -40,49 +40,35 @@ export function ManualPage() {
   );
 
   return (
-    <div className="manual-v3">
-      <aside className="manual-v3-nav" aria-label="Escolher linguagem ou guia">
-        <div className="manual-v3-nav-heading">
-          <span className="manual-v3-nav-eyebrow">BIBLIOTECA DE APRENDIZAGEM</span>
-          <strong>Conteúdos</strong>
-        </div>
+    <aside className="manual-v3-nav" aria-label="Escolher linguagem ou guia">
+      <div className="manual-v3-nav-heading">
+        <span className="manual-v3-nav-eyebrow">BIBLIOTECA DE APRENDIZAGEM</span>
+        <strong>Conteúdos</strong>
+      </div>
+      <button
+        type="button"
+        className={active.shortcutsActive ? "manual-v3-nav-item is-active" : "manual-v3-nav-item"}
+        aria-current={active.shortcutsActive ? "page" : undefined}
+        onClick={() => bridge?.selectShortcutManual()}
+      >
+        <span className="manual-v3-nav-icon"><Icon name="keyboard" size={18} /></span>
+        <span className="manual-v3-nav-copy"><strong>Atalhos do LUZACODE</strong><small>15 atalhos do editor</small></span>
+        <Icon name="chevron-right" size={16} />
+      </button>
+      {visibleGroups.map((group) => (
         <button
           type="button"
-          className={active.shortcutsActive ? "manual-v3-nav-item is-active" : "manual-v3-nav-item"}
-          aria-current={active.shortcutsActive ? "page" : undefined}
-          onClick={() => bridge?.selectShortcutManual()}
+          key={group.id}
+          className={!active.shortcutsActive && active.language === group.id ? "manual-v3-nav-item is-active" : "manual-v3-nav-item"}
+          aria-current={!active.shortcutsActive && active.language === group.id ? "page" : undefined}
+          onClick={() => bridge?.selectManualLanguage(group.id)}
         >
-          <span className="manual-v3-nav-icon"><Icon name="keyboard" size={18} /></span>
-          <span className="manual-v3-nav-copy"><strong>Atalhos do LUZACODE</strong><small>15 atalhos do editor</small></span>
+          <span className="manual-v3-language-mark">{group.name.slice(0, 2).toUpperCase()}</span>
+          <span className="manual-v3-nav-copy"><strong>{group.name}</strong><small>{group.count} temas</small></span>
           <Icon name="chevron-right" size={16} />
         </button>
-        {visibleGroups.map((group) => (
-          <button
-            type="button"
-            key={group.id}
-            className={!active.shortcutsActive && active.language === group.id ? "manual-v3-nav-item is-active" : "manual-v3-nav-item"}
-            aria-current={!active.shortcutsActive && active.language === group.id ? "page" : undefined}
-            onClick={() => bridge?.selectManualLanguage(group.id)}
-          >
-            <span className="manual-v3-language-mark">{group.name.slice(0, 2).toUpperCase()}</span>
-            <span className="manual-v3-nav-copy"><strong>{group.name}</strong><small>{group.count} temas</small></span>
-            <Icon name="chevron-right" size={16} />
-          </button>
-        ))}
-        {visibleGroups.length === 0 && <p className="manual-v3-no-languages">Não existem conteúdos para este filtro.</p>}
-      </aside>
-      <main className="manual-v3-content">
-        <div className="manual-v3-content-heading">
-          <div>
-            <span className="manual-v3-content-eyebrow">EXPLICAÇÕES E EXEMPLOS</span>
-            <h2>{active.shortcutsActive ? "Atalhos do editor" : (groups.find((group) => group.id === active.language)?.name ?? "Manual de códigos")}</h2>
-            <p>Aprende passo a passo, consulta exemplos e experimenta o código no editor.</p>
-          </div>
-          <span className="manual-v3-learning-badge"><Icon name="graduation-cap" size={16} /> Aprender ao teu ritmo</span>
-        </div>
-        {/* O conteúdo dos exemplos continua a ser gerado pelo manual existente. */}
-        <div id="manualContent" className="manual-content" />
-      </main>
-    </div>
+      ))}
+      {visibleGroups.length === 0 && <p className="manual-v3-no-languages">Não existem conteúdos para este filtro.</p>}
+    </aside>
   );
 }
