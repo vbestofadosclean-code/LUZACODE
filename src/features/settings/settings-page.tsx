@@ -9,6 +9,8 @@ type SettingsCategory = {
   description: string;
 };
 
+const panelIds: Record<string, string> = { account: "settingsPanelAccount", appearance: "settingsPanelAppearance", editor: "settingsPanelEditor", ai: "settingsPanelAI", notifications: "settingsPanelNotifications", "privacy-security": "settingsPanelPrivacy", integrations: "settingsPanelIntegrations", storage: "settingsPanelStorage", accessibility: "settingsPanelAccessibility", about: "settingsPanelAbout" };
+
 const categories: SettingsCategory[] = [
   { id: "account", number: "01", label: "Conta", icon: "user", description: "Dados da conta e perfil" },
   { id: "appearance", number: "02", label: "Aparência", icon: "palette", description: "Tema e apresentação" },
@@ -76,7 +78,7 @@ export function SettingsNavigation() {
           className={active === category.id ? "settings-category active" : "settings-category"}
           role="tab"
           aria-selected={active === category.id}
-          aria-controls={"settingsPanel" + category.id.split("-").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join("")}
+          aria-controls={panelIds[category.id]}
           data-settings-tab={category.id}
           tabIndex={active === category.id ? 0 : -1}
           onClick={() => setActive(category.id)}
