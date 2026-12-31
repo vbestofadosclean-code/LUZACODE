@@ -77,7 +77,7 @@ assert.match(settings, /settings-category active/);
 assert.doesNotMatch(dashboard, /Organiza as tuas ideias/);
 assert.doesNotMatch(dashboard, /Não precisas de fazer tudo sozinho/);
 assert.match(dashboardCss, /\.dashboard-button-secondary\s*\{[\s\S]*min-height:\s*39px/);
-assert.match(baseCss, /\.topbar-new-project\s*\{[\s\S]*min-height:\s*36px/);
+assert.match(baseCss, /\.topbar\s+\.topbar-new-project\s*\{[\s\S]*min-height:\s*36px/);
 assert.match(editorCss, /\.editor-react-island/);
 assert.match(editorCss, /\.editor-file-tree-react-island/);
 
