@@ -535,7 +535,7 @@
   font-weight: 800;
   text-overflow: ellipsis;
 }
-.ai-header-new-chat {
+.ai-react-v6 .ai-header-new-chat {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -554,13 +554,13 @@
   cursor: pointer;
   transition: background .16s ease, border-color .16s ease, transform .16s ease;
 }
-.ai-header-new-chat:hover {
+.ai-react-v6 .ai-header-new-chat:hover {
   border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
   background: var(--soft);
   transform: translateY(-1px);
 }
-.ai-header-new-chat:active { transform: translateY(0); }
-.ai-header-new-chat:focus-visible {
+.ai-react-v6 .ai-header-new-chat:active { transform: translateY(0); }
+.ai-react-v6 .ai-header-new-chat:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--primary) 32%, transparent);
   outline-offset: 2px;
 }
