@@ -149,8 +149,8 @@ declare global {
     name: string;
     parentId: string | null;
     content: string;
-    binary: boolean;
-    mimeType: string;
+    binary?: boolean;
+    mimeType?: string;
     order: number;
   }
 
