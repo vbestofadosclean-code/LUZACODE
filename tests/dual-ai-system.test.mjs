@@ -28,7 +28,7 @@ assert.equal(filePermission.otherProjectsRead,true);
 assert.equal(filePermission.otherProjectsReadFiles,true);
 
 // Server-side project filtering: cross-project content is only present with explicit file-read permission.
-const safeText=extract(worker,"function safeText(value,max){","function validateProjectReference(");
+const safeText=extract(worker,"function safeText(value,max){","function normalizeStoredAIPermissions(");
 const safePath=extract(worker,"function safeFilePath(value){","function cleanProjects(");
 const clean=vm.runInNewContext(safeText+"\n"+safePath+"\n"+extract(worker,"function cleanProjects(","function cleanHistory(")+"\ncleanProjects",{Set});
 const projects=[
