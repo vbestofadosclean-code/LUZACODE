@@ -4040,6 +4040,14 @@ function moveFileToFolder(fileId,destinationFolderId){
   if(!file)return false;
   syncTextareaToActiveFile();
   const parentId=destinationFolderId?String(destinationFolderId):null;
+  const legacyValidation=window.LuzaCodeEditorDomain?.validateFileMove?.(
+    editorProject?.files||[],editorProject?.folders||[],String(fileId),parentId
+  );
+  if(legacyValidation&&!legacyValidation.ok){
+    const messages={"missing-source":"O ficheiro já não existe.","missing-destination":"A pasta de destino já não existe.","same-parent":"O ficheiro já está nesta pasta."};
+    toast(messages[legacyValidation.reason]||"Não foi possível mover o ficheiro.");
+    return false;
+  }
   const typedMove=window.LuzaCodeEditorFiles?.moveFile?.({
     files:editorProject.files||[],folders:editorProject.folders||[],
     fileId:String(fileId),destinationFolderId:parentId
@@ -4106,6 +4114,14 @@ function moveFolderToFolder(folderId,destinationFolderId){
   if(!folder)return false;
   syncTextareaToActiveFile();
   const parentId=destinationFolderId?String(destinationFolderId):null;
+  const legacyValidation=window.LuzaCodeEditorDomain?.validateFolderMove?.(
+    editorProject?.folders||[],String(folderId),parentId
+  );
+  if(legacyValidation&&!legacyValidation.ok){
+    const messages={"missing-source":"A pasta já não existe.","missing-destination":"A pasta de destino já não existe.","self":"Uma pasta não pode ser movida para dentro de si própria.","descendant":"Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.","same-parent":"A pasta já está neste local."};
+    toast(messages[legacyValidation.reason]||"Não foi possível mover a pasta.");
+    return false;
+  }
   const typedMove=window.LuzaCodeEditorFiles?.moveFolder?.({
     files:editorProject.files||[],folders:editorProject.folders||[],
     folderId:String(folderId),destinationFolderId:parentId
