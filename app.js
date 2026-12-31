@@ -3687,6 +3687,9 @@ function createProjectFromWizard() {
   closeProjectWizard(); showPage("write"); $("#codeEditor").focus();
   toast("Projecto \"" + name + "\" criado com o modelo " + template.name + ".");
   scheduleRecoveryDraft(100);
+  window.dispatchEvent(new CustomEvent("luzacode:project-created",{detail:{
+    projectId:String(project.id),name:String(project.name||""),aiActionId:String(projectWizardState.aiActionId||"")
+  }}));
   return true;
 }
 function collectProjectWizardFields() {
@@ -9015,24 +9018,19 @@ function aiCloudConversationRow(conversation,uid,validProjectIds){
 function aiCloudPermissionPayload(scope,projectId){
   const permissions=aiGetPermissions(scope);
   if(scope==="project")return {
-    readFiles:!!permissions.readFiles,
-    attachments:!!permissions.attachments,
-    editFiles:!!permissions.editFiles,
-    database:!!permissions.database,
-    deploy:!!permissions.deploy,
-    commits:!!permissions.commits,
-    branches:!!permissions.branches,
-    projectList:false,allProjects:false,runCode:false
+    readFiles:!!permissions.readFiles,attachments:!!permissions.attachments,
+    editFiles:!!permissions.editFiles,database:!!permissions.database,deploy:!!permissions.deploy,
+    commits:!!permissions.commits,branches:!!permissions.branches,
+    otherProjectsRead:!!permissions.otherProjectsRead,
+    otherProjectsReadFiles:!!permissions.otherProjectsRead&&!!permissions.otherProjectsReadFiles,
+    projectList:false,allProjects:false,runCode:false,createProjects:false
   };
   return {
-    projectList:!!permissions.projectList,
-    allProjects:!!permissions.allProjects,
-    readFiles:!!permissions.readFiles,
-    attachments:!!permissions.attachments,
-    editFiles:false,
-    database:!!permissions.database,
-    deploy:!!permissions.deploy,
-    runCode:false
+    projectList:!!permissions.projectList,allProjects:!!permissions.allProjects,
+    readFiles:!!permissions.readFiles,attachments:!!permissions.attachments,
+    createProjects:!!permissions.createProjects,editFiles:false,
+    database:!!permissions.database,deploy:!!permissions.deploy,
+    runCode:false,otherProjectsRead:false,otherProjectsReadFiles:false
   };
 }
 function aiCloudReadTimestamp(scope,projectId){
@@ -9431,6 +9429,66 @@ function aiUpdateComposer(scope){
   const button=$(scope==="project"?"#projectAiSendBtn":scope==="learning"?"#learningAiSendBtn":"#aiSendBtn");
   if(textarea&&button)button.disabled=aiSending||(!textarea.value.trim()&&!(aiPending[scope]||[]).length);
 }
+window.luzaRecordAIActivity=async function(scope,projectId,actionKey,summary,details={},outcome="success"){
+  try{
+    if(!["global","project"].includes(scope))return false;
+    const uid=String(activeAccountId()||"");
+    if(!uid||!supabaseClient)return false;
+    if(scope==="project"&&!projects.some(item=>String(item.id)===String(projectId)))return false;
+    const safeDetails={};
+    for(const [key,value] of Object.entries(details&&typeof details==="object"?details:{}).slice(0,12)){
+      if(/token|password|secret|credential|private.?key|service.?role/i.test(key))continue;
+      if(["string","number","boolean"].includes(typeof value))
+        safeDetails[String(key).slice(0,60)]=typeof value==="string"?String(value).slice(0,240):value;
+    }
+    const row={owner_id:uid,scope:scope,project_id:scope==="project"?String(projectId):null,
+      actor:scope==="project"?"project_ai":"main_ai",
+      action_key:String(actionKey||"ai.action").slice(0,100),
+      outcome:["success","denied","failed","pending","cancelled"].includes(outcome)?outcome:"success",
+      summary:String(summary||"Acção da IA").slice(0,500),details:safeDetails};
+    const result=await supabaseClient.from("ai_activity_log").insert(row);
+    if(result.error)throw result.error;
+    return true;
+  }catch(error){console.warn("LUZACODE AI: não foi possível guardar a actividade.",error);return false;}
+};
+function aiActivityOutcomeLabel(value){
+  return ({success:"Concluída",denied:"Não autorizada",failed:"Falhou",pending:"Pendente",cancelled:"Cancelada"})[String(value||"")]||"Registada";
+}
+function aiActivityActionLabel(value){
+  return ({"chat.response":"Resposta da IA","deploy.preview.requested":"Pré-visualização solicitada",
+    "project.create":"Criação de projecto","repository.branch.create":"Criação de branch",
+    "repository.commit.create":"Criação de commit"})[String(value||"")]||String(value||"Acção da IA");
+}
+async function aiOpenActivity(scope){
+  if(!["global","project"].includes(scope))return;
+  const modal=$("#aiActivityModal"),target=$("#aiActivityList"),title=$("#aiActivityTitle"),description=$("#aiActivityDescription");
+  if(!modal||!target)return;
+  const uid=String(activeAccountId()||""),projectId=scope==="project"?String(activeProjectWorkspaceId||""):"";
+  if(!uid||!supabaseClient){target.textContent="Inicie sessão para consultar o histórico.";modal.hidden=false;return;}
+  if(scope==="project"&&!projectId){target.textContent="Não foi possível identificar o projecto actual.";modal.hidden=false;return;}
+  if(title)title.textContent=scope==="project"?"Histórico de acções do projecto":"Histórico de acções da IA principal";
+  if(description)description.textContent=scope==="project"?"Registos da IA associados apenas ao projecto actualmente aberto.":"Registos das acções realizadas pela IA principal nesta conta.";
+  modal.dataset.activityScope=scope;target.innerHTML='<div class="ai-activity-loading">A carregar o histórico…</div>';modal.hidden=false;
+  try{
+    let query=supabaseClient.from("ai_activity_log").select("id,scope,project_id,actor,action_key,outcome,summary,details,created_at")
+      .eq("owner_id",uid).eq("scope",scope);
+    query=scope==="project"?query.eq("project_id",projectId):query.is("project_id",null);
+    const result=await query.order("created_at",{ascending:false}).limit(100);
+    if(result.error)throw result.error;
+    const rows=Array.isArray(result.data)?result.data:[];
+    if(!rows.length){target.innerHTML='<div class="ai-activity-empty">Ainda não existem acções registadas neste âmbito.</div>';return;}
+    target.innerHTML=rows.map(item=>{
+      const date=item.created_at?new Date(item.created_at):null;
+      const when=date&&!Number.isNaN(date.getTime())?date.toLocaleString("pt-PT",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+      const state=aiActivityOutcomeLabel(item.outcome),outcomeClass=item.outcome==="success"?"is-success":item.outcome==="failed"||item.outcome==="denied"?"is-error":"";
+      return '<article class="ai-activity-item"><div class="ai-activity-item-top"><strong>'+escapeHtml(aiActivityActionLabel(item.action_key))+'</strong><span class="ai-activity-state '+outcomeClass+'">'+escapeHtml(state)+'</span></div><p>'+escapeHtml(item.summary||"Acção registada.")+'</p><small>'+escapeHtml(when)+'</small></article>';
+    }).join("");
+  }catch(error){
+    target.innerHTML='<div class="ai-activity-error">Não foi possível carregar o histórico. Verifique a ligação à conta e tente novamente.</div>';
+    console.warn("LUZACODE AI: leitura do histórico falhou.",error);
+  }
+}
+
 function aiOpenScope(scope){
   if(!aiLoadAccountState())return;
   aiSetMenuOpen(scope,false);
@@ -9519,14 +9577,34 @@ async function aiLoadProjectFiles(project,limit=80){
   return {branch:branch,files:files.slice(0,limit).map(file=>({path:projectNodePath({folders},file),content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)})).filter(file=>aiSafeProjectFilePath(file.path)),truncated:files.length>limit};
 }
 async function aiBuildProjectContext(scope,permissions,conversation){
-  // O Professor IA não consulta projectos, ficheiros, repositórios ou metadados.
   if(scope==="learning")return [];
   const selected=[];
   if(scope==="project"){
-    const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
-    if(project){
-      const tree=permissions.readFiles?await aiLoadProjectFiles(project,100):{branch:"main",files:[],truncated:false};
-      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:String(activeRepositoryDetail?.branchName||tree.branch||"main"),files:tree.files,filesTruncated:tree.truncated});
+    const current=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+    if(current){
+      const tree=permissions.readFiles?await aiLoadProjectFiles(current,100):{branch:"main",files:[],truncated:false};
+      selected.push({id:String(current.id),name:current.name||"",description:current.description||"",
+        branch:String(activeRepositoryDetail?.branchName||tree.branch||"main"),
+        files:tree.files,filesTruncated:tree.truncated,current:true});
+    }
+    if(permissions.otherProjectsRead){
+      let remainingChars=240000;
+      const others=projects.filter(item=>String(item.id)!==String(activeProjectWorkspaceId)).slice(0,30);
+      for(const project of others){
+        let files=[],branch="",truncated=false;
+        if(permissions.otherProjectsReadFiles&&remainingChars>0){
+          const tree=await aiLoadProjectFiles(project,40);branch=tree.branch;truncated=tree.truncated;
+          files=tree.files.map(file=>{
+            if(remainingChars<=0)return null;
+            const content=String(file.content||"").slice(0,Math.min(6000,remainingChars));
+            remainingChars-=content.length;
+            return {...file,content};
+          }).filter(Boolean);
+          if(remainingChars<=0)truncated=true;
+        }
+        selected.push({id:String(project.id),name:project.name||"",description:project.description||"",
+          branch:branch,files:files,filesTruncated:truncated,current:false});
+      }
     }
   }else{
     let targets=[];
@@ -9549,7 +9627,8 @@ async function aiBuildProjectContext(scope,permissions,conversation){
           return {...file,content};
         }).filter(Boolean);
       }
-      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:branch,files:files,filesTruncated:remainingChars<=0});
+      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",
+        branch:branch,files:files,filesTruncated:remainingChars<=0});
     }
   }
   return selected;
@@ -9841,6 +9920,9 @@ document.addEventListener("click",event=>{
   if(menuToggle){aiSetMenuOpen(menuToggle.dataset.aiToggleMenu);return;}
   const menuClose=event.target.closest("[data-ai-close-menu]");
   if(menuClose){aiSetMenuOpen(menuClose.dataset.aiCloseMenu,false);return;}
+  const activityOpen=event.target.closest("[data-ai-open-activity]");if(activityOpen){void aiOpenActivity(activityOpen.dataset.aiOpenActivity);return;}
+  if(event.target.closest("[data-ai-close-activity]")){$("#aiActivityModal").hidden=true;return;}
+  if(event.target.closest("[data-ai-refresh-activity]")){const modal=$("#aiActivityModal");if(modal)void aiOpenActivity(modal.dataset.activityScope||"global");return;}
   const open=event.target.closest("[data-ai-open-permissions]");if(open){aiOpenPermissions(open.dataset.aiOpenPermissions);return;}
   if(event.target.closest("[data-ai-open-plugins]")){aiOpenPlugins();return;}
   if(event.target.closest("[data-ai-close-plugins]")){$("#aiPluginsModal").hidden=true;return;}
@@ -9859,6 +9941,7 @@ document.addEventListener("keydown",event=>{
     if($("#aiPermissionsModal")&&!$("#aiPermissionsModal").hidden)$("#aiPermissionsModal").hidden=true;
     if($("#aiProjectPickerModal")&&!$("#aiProjectPickerModal").hidden)$("#aiProjectPickerModal").hidden=true;
     if($("#aiPluginsModal")&&!$("#aiPluginsModal").hidden)$("#aiPluginsModal").hidden=true;
+    if($("#aiActivityModal")&&!$("#aiActivityModal").hidden)$("#aiActivityModal").hidden=true;
     if($("#aiAttachMenu"))$("#aiAttachMenu").hidden=true;if($("#projectAiAttachMenu"))$("#projectAiAttachMenu").hidden=true;
   }
 });

@@ -73,10 +73,12 @@ function normalizeStoredAIPermissions(value,scope){
   const has=(...keys)=>keys.some(key=>source[key]===true);
   const allProjects=scope==="global"&&has("projects.read_all","allProjects");
   const otherProjectsReadFiles=scope==="project"&&has("projects.read_other_files","otherProjectsReadFiles");
+  const otherProjectsRead=scope==="project"&&(otherProjectsReadFiles||has("projects.read_other_metadata","otherProjectsRead"));
   return {
     allProjects:allProjects,
+    createProjects:scope==="global"&&has("projects.create","createProjects"),
     projectList:scope==="global"&&(allProjects||has("projects.read_list","projectList")),
-    otherProjectsRead:scope==="project"&&(otherProjectsReadFiles||has("projects.read_other_metadata","otherProjectsRead")),
+    otherProjectsRead:otherProjectsRead,
     otherProjectsReadFiles:otherProjectsReadFiles,
     readFiles:has("files.read","readFiles"),
     attachments:has("attachments.read","attachments"),
@@ -220,10 +222,16 @@ function cleanAttachments(raw,permissions){
 }
 function buildContextText(body,permissions,projects,documents,scope){
   const out=[];
-  if(scope==="project")out.push("MODO DE PROJECTO: concentra-te exclusivamente no projecto aberto abaixo. Não mistures outros projectos. Só podes propor alterações nesse projecto.");
+  if(scope==="project")out.push("MODO DE PROJECTO: só podes alterar ficheiros, criar commits, branches ou preparar Deploy no projecto actualmente aberto. Outros projectos só podem ser consultados em leitura se as permissões específicas estiverem activas; nunca os alteres.");
   else if(permissions.allProjects)out.push("MODO PRINCIPAL: o utilizador concedeu acesso a todos os projectos da conta. Usa a ferramenta read_project_files para consultar o código de um projecto específico quando necessário.");
   else out.push("MODO PRINCIPAL: podes ajudar em programação, aprendizagem, planeamento e nos projectos anexados ou disponibilizados nesta conversa.");
-  if((permissions.projectList||permissions.allProjects)&&projects.length){
+  if(scope==="project"&&permissions.otherProjectsRead&&projects.length){
+    out.push("OUTROS PROJECTOS AUTORIZADOS APENAS PARA CONSULTA:");
+    for(const project of projects){
+      if(String(project.id)===String(body.projectId||""))continue;
+      out.push("- ID: "+project.id+" | "+project.name+(project.description?" — "+project.description:"")+(project.branch?" [branch "+project.branch+"]":""));
+    }
+  }else if((permissions.projectList||permissions.allProjects)&&projects.length){
     out.push("PROJECTOS AUTORIZADOS PELO UTILIZADOR:");
     for(const project of projects)out.push("- ID: "+project.id+" | "+project.name+(project.description?" — "+project.description:"")+(project.branch?" [branch "+project.branch+"]":""));
   }
@@ -244,6 +252,8 @@ function buildContextText(body,permissions,projects,documents,scope){
     "; alterações directas="+(scope==="project"&&permissions.editFiles?"só no projecto aberto, sempre após confirmação":"não autorizadas")+
     "; plugin de bases de dados="+(permissions.database?"consulta apenas o estado e os metadados da ligação, sem SQL, criação de tabelas ou alterações":"não autorizado")+
     "; plugin de Deploy="+(permissions.deploy?"pode preparar pré-visualizações em Cloudflare Pages, Netlify ou Vercel, sempre após confirmação; Render não é executado pela IA":"não autorizado")+
+    "; leitura de outros projectos="+(scope==="project"&&permissions.otherProjectsRead?(permissions.otherProjectsReadFiles?"metadados e ficheiros apenas em leitura":"apenas nomes e descrições"):"não autorizada")+
+    "; criação de projectos="+(scope==="global"&&permissions.createProjects?"pode propor um projecto; a pessoa tem de rever e confirmar no assistente":"não autorizada")+
     "; commits="+(scope==="project"&&permissions.commits?"pode pedir confirmação para um commit":"não autorizados")+
     "; branches="+(scope==="project"&&permissions.branches?"pode pedir confirmação para criar uma branch":"não autorizadas")+
     ". Nunca acedas a tokens, palavras-passe, chaves privadas ou credenciais.");
@@ -271,6 +281,7 @@ function aiPluginTools(scope,permissions){
   const canUseAccountPlugins=scope==="global"&&(permissions.database===true||permissions.deploy===true);
   const canUseProjectPlugins=scope==="project";
   const canManageProjectPlugins=canUseProjectPlugins||(scope==="global"&&permissions.allProjects===true);
+  const canCreateProjects=scope==="global"&&permissions.createProjects===true;
   if(canUseAccountPlugins)tools.push({type:"function",function:{
     name:"list_account_plugin_connections",
     description:"Consulta as contas externas conectadas à conta LUZACODE, sem ler projectos nem devolver credenciais. Só mostra categorias autorizadas nas permissões.",
@@ -286,9 +297,14 @@ function aiPluginTools(scope,permissions){
       parameters:{type:"object",properties:{provider:{type:"string",enum:providers}},required:["provider"]}
     }});
   }
+  if(canCreateProjects)tools.push({type:"function",function:{
+    name:"request_project_creation",
+    description:"Propõe a criação de um novo projecto na conta do utilizador. Recolhe um nome e descrição. Apenas cria um pedido pendente; nunca cria o projecto automaticamente. A pessoa tem de abrir o assistente, escolher tipo e modelo e confirmar.",
+    parameters:{type:"object",properties:{projectName:{type:"string",description:"Nome sugerido, entre 2 e 80 caracteres."},description:{type:"string",description:"Descrição do projecto, até 500 caracteres."}},required:["projectName"],additionalProperties:false}
+  }});
   if(canRead)tools.push({type:"function",function:{
-    name:"read_project_files",description:"Lê ficheiros e código apenas do projecto autorizado, para análise.",
-    parameters:{type:"object",properties:{projectId:{type:"string",description:"ID do projecto actual ou autorizado."}},required:["projectId"]}
+    name:"read_project_files",description:"Lê ficheiros e código apenas de projectos autorizados para consulta. A IA de projecto só pode ler ficheiros de outros projectos se a permissão específica de leitura cruzada estiver activa.",
+    parameters:{type:"object",properties:{projectId:{type:"string",description:"ID do projecto actual ou autorizado apenas para leitura."}},required:["projectId"]}
   }});
   if((canManageProjectPlugins)&&(permissions.database||permissions.deploy))tools.push({type:"function",function:{
     name:"list_project_integrations",description:"Consulta apenas nomes de fornecedores, tipo e estado das ligações de base de dados e Deploy. Nunca devolve credenciais, nem executa SQL ou altera dados.",
@@ -348,6 +364,17 @@ async function executeAIPluginTool(call,context){
       return {ok:false,error:"O serviço seguro de Plugins não respondeu. A ligação precisa de estar publicada e configurada."};
     }
   }
+  if(fn.name==="request_project_creation"){
+    if(context.scope!=="global"||context.permissions.createProjects!==true)
+      return {ok:false,error:"A criação de projectos só está disponível na IA principal e exige permissão própria."};
+    const projectName=safeText(args.projectName,80).trim(),description=safeText(args.description,500).trim();
+    if(projectName.length<2)return {ok:false,error:"O nome do projecto deve ter pelo menos 2 caracteres."};
+    const action={id:crypto.randomUUID(),type:"create_project",scope:"global",projectName:projectName,
+      description:description,status:"awaiting_confirmation"};
+    context.pendingActions.push(action);
+    return {ok:true,pendingConfirmation:true,actionId:action.id,projectName:projectName,
+      message:"Pedido de criação preparado. Aguarda a revisão e confirmação do utilizador no assistente de criação."};
+  }
   if(fn.name==="list_account_plugin_resources"){
     if(context.scope!=="global")return {ok:false,error:"A consulta da conta externa só está disponível na IA principal."};
     const provider=safeText(args.provider,24).toLowerCase();
@@ -387,10 +414,14 @@ async function executeAIPluginTool(call,context){
     return {ok:true,project:project.name,branch:project.branch||"main",fileCount:files.length,files:selected,truncated:project.filesTruncated===true||files.length>selected.length||remaining<=0};
   }
   if(fn.name==="list_project_integrations"){
+    if(isProjectScope&&!isCurrentProject)return {ok:false,error:"A IA de projecto só pode consultar integrações do projecto aberto. A leitura cruzada de outros projectos é apenas de metadados e ficheiros."};
+    if(!isProjectScope&&!isGlobalScope)return {ok:false,error:"Projecto fora do âmbito autorizado para esta IA."};
     if(!context.permissions.database&&!context.permissions.deploy)return {ok:false,error:"Plugins de integração não autorizados."};
     return {ok:true,...await readProjectIntegrations(projectId,context.auth,context.permissions)};
   }
   if(fn.name==="request_project_preview_deploy"){
+    if(isProjectScope&&!isCurrentProject)return {ok:false,error:"A IA de projecto só pode preparar Deploy no projecto aberto."};
+    if(!isProjectScope&&!isGlobalScope)return {ok:false,error:"A IA principal precisa de acesso global autorizado para preparar este Deploy."};
     if(!context.permissions.deploy)return {ok:false,error:"Plugin de Deploy não autorizado."};
     const provider=safeText(args.provider,24).toLowerCase();
     if(!PLUGIN_PREVIEW_PROVIDERS.includes(provider))return {ok:false,error:"Fornecedor não disponível para pré-visualização."};
@@ -404,7 +435,7 @@ async function executeAIPluginTool(call,context){
     return {ok:true,pendingConfirmation:true,actionId:action.id,environment:"preview",project:project.name,provider:provider,message:"Pedido preparado; aguarda confirmação humana no cartão."};
   }
   if(fn.name==="request_project_branch"){
-    if(!isProjectScope||!context.permissions.branches)return {ok:false,error:"Criar branches não está autorizado neste projecto."};
+    if(!isProjectScope||!isCurrentProject||!context.permissions.branches)return {ok:false,error:"Criar branches só está autorizado no projecto actualmente aberto."};
     const branchName=safeText(args.branchName,40).trim();
     if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/.test(branchName))return {ok:false,error:"O nome da branch não é válido."};
     const action={id:crypto.randomUUID(),type:"create_branch",scope:"project",projectId:projectId,projectName:project.name,branchName:branchName,status:"awaiting_confirmation"};
@@ -412,7 +443,7 @@ async function executeAIPluginTool(call,context){
     return {ok:true,pendingConfirmation:true,actionId:action.id,branchName:branchName,message:"A branch aguarda confirmação humana."};
   }
   if(fn.name==="request_project_commit"){
-    if(!isProjectScope||!context.permissions.commits)return {ok:false,error:"Criar commits não está autorizado neste projecto."};
+    if(!isProjectScope||!isCurrentProject||!context.permissions.commits)return {ok:false,error:"Criar commits só está autorizado no projecto actualmente aberto."};
     const message=safeText(args.message,180).trim();
     if(!message)return {ok:false,error:"A mensagem do commit está vazia."};
     const action={id:crypto.randomUUID(),type:"create_commit",scope:"project",projectId:projectId,projectName:project.name,message:message,status:"awaiting_confirmation"};
@@ -560,7 +591,7 @@ async function handleChat(request,env,cors){
     "Não inventes factos, funcionalidades, nomes de APIs, resultados de testes, ficheiros, ligações ou estados de serviços. Usa apenas o contexto recebido e resultados reais das ferramentas. Se não tiveres dados suficientes, diz exactamente o que falta e faz no máximo uma pergunta essencial.",
     "Distingue sempre o que foi confirmado, o que é uma proposta e o que ainda precisa de ser testado. Quando houver incerteza, declara-a em vez de adivinhar. Não transformes uma possibilidade numa garantia.",
     "Quando propuseres código, usa blocos de código Markdown e indica o nome do ficheiro no cabeçalho quando souberes qual é. Explica o motivo da mudança e os passos necessários, sem repetir detalhes irrelevantes.",
-    "A IA principal só consulta metadados de projectos quando a permissão correspondente está activa e só acede ao conteúdo de todos os projectos quando a permissão de acesso global está activa. A IA dentro de um projecto pode consultar outros projectos apenas em leitura, quando as permissões de leitura cruzada estão activas; nunca pode modificar outros projectos. Alterações, commits, branches e Deploy exigem permissões guardadas no servidor e confirmação explícita para operações críticas.",
+    "A IA principal só consulta metadados quando a permissão correspondente está activa e só lê código quando a permissão de leitura de ficheiros está activa. A permissão de acesso a todos os projectos não activa automaticamente a leitura do código. Se a permissão criar projectos estiver activa, pode propor um projecto através de request_project_creation; a ferramenta apenas cria um pedido pendente e a pessoa escolhe tipo/modelo e confirma no assistente. A IA de projecto pode consultar outros projectos em leitura quando isso estiver explicitamente autorizado, mas só pode modificar ficheiros, criar commits, branches ou preparar Deploy no projecto actualmente aberto. Operações críticas exigem confirmação explícita.",
     "As ligações globais dos Plugins pertencem à conta externa do utilizador, não a um projecto LUZACODE. As permissões de Bases de dados e Deploy são independentes da permissão de acesso a todos os projectos. Consulta apenas o estado das ligações autorizadas; não afirmes que executaste operações externas que ainda não estejam implementadas e confirmadas.",
     "Na IA principal, os Plugins de conta podem consultar o estado das ligações e listar recursos existentes nas contas externas conectadas, apenas em leitura. Não criam, alteram ou apagam recursos nesta fase. Nunca revelam credenciais. A ligação não concede acesso ao código dos projectos LUZACODE.",
     "Plugins de Deploy podem preparar pré-visualizações apenas em Cloudflare Pages, Netlify e Vercel; o Render não é acionado pela IA. Nunca publiques em produção. Cada acção exige confirmação explícita.",

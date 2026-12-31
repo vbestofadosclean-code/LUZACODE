@@ -240,3 +240,19 @@
 @media (prefers-reduced-motion:reduce) {
   .ai-react-v4 * { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Histórico de acções das duas IAs principais. */
+.ai-activity-card{width:min(680px,calc(100vw - 28px));max-height:min(82vh,760px);display:flex;flex-direction:column}
+.ai-activity-list{display:grid;gap:10px;overflow:auto;min-height:120px;max-height:58vh;padding:2px 2px 10px}
+.ai-activity-item{padding:13px 14px;border:1px solid var(--ai-border,rgba(127,127,127,.22));border-radius:14px;background:var(--ai-surface,rgba(127,127,127,.05))}
+.ai-activity-item-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ai-activity-item-top strong{font-size:13px;font-weight:700}
+.ai-activity-item p{margin:8px 0 5px;font-size:13px;line-height:1.5;color:var(--ai-text,inherit);overflow-wrap:anywhere}
+.ai-activity-item small{font-size:11px;color:var(--ai-muted,#858585)}
+.ai-activity-state{white-space:nowrap;font-size:10px;border-radius:999px;padding:4px 8px;background:rgba(128,128,128,.13);color:var(--ai-muted,#858585)}
+.ai-activity-state.is-success{color:#16834a;background:rgba(22,131,74,.10)}
+.ai-activity-state.is-error{color:#c13a3a;background:rgba(193,58,58,.10)}
+.ai-activity-loading,.ai-activity-empty,.ai-activity-error{padding:22px 14px;text-align:center;font-size:13px;color:var(--ai-muted,#858585)}
+.ai-activity-error{color:#c13a3a}
+.ai-activity-card>footer{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}

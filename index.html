@@ -681,11 +681,14 @@
       <section class="ai-global-only"><h3>Projectos e informação</h3>
         <label class="ai-permission-row"><span><strong>Aceder a todos os meus projectos</strong><small>Permite à IA principal trabalhar com qualquer projecto desta conta. Desligado por padrão.</small></span><input type="checkbox" id="aiPermissionAllProjects" data-ai-permission="allProjects"></label>
         <label class="ai-permission-row"><span><strong>Consultar a lista de projectos</strong><small>Permite conhecer nomes e descrições, sem ler automaticamente o código.</small></span><input type="checkbox" id="aiPermissionProjectList" data-ai-permission="projectList"></label>
-        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permite enviar à IA o código dos projectos autorizados para análise.</small></span><input type="checkbox" id="aiPermissionReadFiles" data-ai-permission="readFiles"></label>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permissão independente: permite ler o código dos projectos autorizados.</small></span><input type="checkbox" id="aiPermissionReadFiles" data-ai-permission="readFiles"></label>
+        <label class="ai-permission-row"><span><strong>Criar projectos</strong><small>Permite à IA principal preparar uma proposta. O assistente só cria o projecto depois de escolheres o tipo, o modelo e confirmares.</small></span><input type="checkbox" id="aiPermissionCreateProjects" data-ai-permission="createProjects"></label>
         <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar imagens e ficheiros que anexar à conversa.</small></span><input type="checkbox" id="aiPermissionAttachments" data-ai-permission="attachments"></label>
       </section>
       <section class="ai-project-only"><h3>Projecto actual</h3>
         <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permite analisar os ficheiros apenas deste projecto.</small></span><input type="checkbox" id="aiPermissionReadFilesProject" data-ai-permission="readFilesProject"></label>
+        <label class="ai-permission-row"><span><strong>Consultar outros projectos (só metadados)</strong><small>Permite ver nomes e descrições de outros projectos, sem os alterar.</small></span><input type="checkbox" id="aiPermissionOtherProjectsRead" data-ai-permission="otherProjectsRead"></label>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros de outros projectos (só leitura)</strong><small>Permite consultar o código de outros projectos. Nunca permite editar, criar commits ou fazer Deploy neles.</small></span><input type="checkbox" id="aiPermissionOtherProjectsReadFiles" data-ai-permission="otherProjectsReadFiles" disabled></label>
         <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar anexos nesta conversa do projecto.</small></span><input type="checkbox" id="aiPermissionAttachmentsProject" data-ai-permission="attachmentsProject"></label>
         <label class="ai-permission-row"><span><strong>Alterar ficheiros</strong><small>Permite aplicar código sugerido, sempre após confirmação.</small></span><input type="checkbox" id="aiPermissionEditFiles" data-ai-permission="editFiles"></label>
         <label class="ai-permission-row"><span><strong>Utilizar a base de dados deste projecto</strong><small>Permite consultar o estado da ligação. Operações SQL e alterações de tabelas ainda não estão disponíveis.</small></span><input type="checkbox" id="aiPermissionDatabaseProject" data-ai-permission="databaseProject"></label>
@@ -698,8 +701,16 @@
         <label class="ai-permission-row"><span><strong>Plugin de Deploy</strong><small>Permite à IA consultar a conta de publicação ligada e usar as operações de Deploy que forem activadas. O acesso aos ficheiros de um projecto continua a depender de permissões próprias.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy"></label>
       </section>
     </div>
-    <div class="ai-permissions-safety"><strong>Limites de segurança</strong><p>A IA de um projecto não pode aceder a outros projectos. Palavras-passe, tokens e chaves privadas nunca são partilhados com o modelo. Alterações em ficheiros, commits, branches e Deploys exigem confirmação. A permissão de base de dados permite apenas consultar a ligação nesta fase.</p></div>
+    <div class="ai-permissions-safety"><strong>Limites de segurança</strong><p>A IA de projecto só consulta outros projectos quando autorizares expressamente a leitura correspondente; nunca os pode alterar. Palavras-passe, tokens e chaves privadas nunca são partilhados com o modelo. Alterações no projecto aberto, commits, branches e Deploys exigem confirmação. As permissões de Plugins não concedem acesso automático ao código.</p></div>
     <footer><button type="button" class="secondary" data-ai-reset-permissions>Restaurar padrões</button><button type="button" class="primary" data-ai-save-permissions>Guardar permissões</button></footer>
+  </section>
+</div>
+<div id="aiActivityModal" class="ai-permissions-modal ai-activity-modal" hidden>
+  <button type="button" class="ai-modal-backdrop" data-ai-close-activity aria-label="Fechar histórico"></button>
+  <section class="ai-permissions-card ai-activity-card" role="dialog" aria-modal="true" aria-labelledby="aiActivityTitle">
+    <header><div><span class="eyebrow">REGISTO DE ACTIVIDADE</span><h2 id="aiActivityTitle">Histórico de acções</h2><p id="aiActivityDescription">Acções efectuadas pela IA.</p></div><button type="button" class="provider-modal-close" data-ai-close-activity aria-label="Fechar">×</button></header>
+    <div id="aiActivityList" class="ai-activity-list" role="log" aria-live="polite"><div class="ai-activity-loading">O histórico será carregado ao abrir esta área.</div></div>
+    <footer><button type="button" class="secondary" data-ai-close-activity>Fechar</button><button type="button" class="primary" data-ai-refresh-activity>Actualizar</button></footer>
   </section>
 </div>
 <div id="aiProjectPickerModal" class="ai-permissions-modal" hidden>
