@@ -6,7 +6,7 @@ const source = await readFile("src/features/editor/editor-domain.ts", "utf8");
 const compiled = ts.transpileModule(source, {
   compilerOptions: {
     module: 99, // ModuleKind.ESNext
-    target: 9 // ScriptTarget.ES2022,
+    target: 9, // ScriptTarget.ES2022
     strict: true
   },
   reportDiagnostics: true
