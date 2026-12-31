@@ -120,6 +120,7 @@ declare global {
     undo: unknown[];
     redo: unknown[];
     pendingTextBefore: unknown | null;
+    textTimer: ReturnType<typeof setTimeout> | null;
     lastState: unknown | null;
     restoring: boolean;
   }

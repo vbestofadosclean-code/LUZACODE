@@ -2,6 +2,7 @@ export interface EditorHistoryRuntimeState {
   undo: unknown[];
   redo: unknown[];
   pendingTextBefore: unknown | null;
+  textTimer: ReturnType<typeof setTimeout> | null;
   lastState: unknown | null;
   restoring: boolean;
 }
@@ -81,7 +82,8 @@ export const editorHistoryApi = {
   },
   reset(state: EditorHistoryRuntimeState, snapshot: unknown): true {
     state.undo.length = 0; state.redo.length = 0;
-    state.pendingTextBefore = null; state.lastState = snapshot; state.restoring = false;
+    state.pendingTextBefore = null; state.textTimer = null;
+    state.lastState = snapshot; state.restoring = false;
     return true;
   },
   beginTextEdit(state: EditorHistoryRuntimeState, snapshot: unknown): true {
