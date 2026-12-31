@@ -1,4 +1,4 @@
-name: LUZACODE — Migração React e TypeScript (Fase 6A)
+name: LUZACODE — Migração React e TypeScript (Fase 6 — Editor)
 
 on:
   push:
@@ -12,9 +12,14 @@ on:
 permissions:
   contents: write
 
+# Push e Pull Request usam a mesma chave para não publicar o Preview em paralelo.
+concurrency:
+  group: phase6-preview-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   verify:
-    name: TypeScript, build e regressão do domínio do Editor
+    name: TypeScript, build e regressão do motor do Editor
     runs-on: ubuntu-latest
     steps:
       - name: Obter código
@@ -35,13 +40,13 @@ jobs:
       - name: Compilar aplicação estática
         run: npm run build
 
-      - name: Executar regressões das fases anteriores e da Fase 6A
+      - name: Executar regressões das fases anteriores e das Fases 6A/6B
         run: npm test
 
       - name: Guardar artefacto compilado para Preview isolado
         uses: actions/upload-artifact@v4
         with:
-          name: luzacode-react-typescript-phase6a-dist
+          name: luzacode-react-typescript-phase6b-dist
           path: dist/
           if-no-files-found: error
           retention-days: 5
@@ -50,7 +55,7 @@ jobs:
         env:
           PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase6-preview-artifacts
         run: |
-          mkdir -p /tmp/luzacode-phase6a-dist
+          mkdir -p /tmp/luzacode-phase6b-dist
           cp -R dist/. /tmp/luzacode-phase6a-dist/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -58,5 +63,5 @@ jobs:
           git clean -fdx
           cp -R /tmp/luzacode-phase6a-dist/. .
           git add -A
-          git commit -m "Preview build for React and TypeScript Phase 6A"
+          git commit -m "Preview build for React and TypeScript Phase 6B"
           git push --force origin "$PREVIEW_ARTIFACT_BRANCH"

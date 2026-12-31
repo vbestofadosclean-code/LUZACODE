@@ -35,3 +35,17 @@ Esta é a primeira subfase da migração do motor interno, não a conclusão da 
 ## Verificação
 
 O workflow da Fase 6 executa instalação reproduzível, verificação TypeScript, build Vite e toda a suite de regressão existente, acrescentando os testes unitários do domínio do Editor. O artefacto de build é publicado numa branch separada para o Preview; a branch `main` não é modificada.
+
+
+# Fase 6B — Histórico, estado de edição e separadores em TypeScript
+
+- Regras de comparação dos snapshots do projecto e do Editor.
+- Pilhas Undo/Redo, limite de 80 operações e limpeza da pilha Redo após uma nova alteração.
+- Agrupamento da escrita de texto usando o intervalo de 450 ms já existente.
+- Operações de histórico para registar, reiniciar, desfazer e refazer alterações.
+- Normalização dos separadores abertos para remover IDs repetidos ou ficheiros inexistentes.
+- A lista de separadores devolvida ao React é normalizada pelo domínio TypeScript.
+
+O controlador JavaScript mantém temporariamente o estado em memória e a coordenação do DOM/temporizador. A lógica de comparação e manipulação do histórico é executada pelo módulo TypeScript, com fallback legado durante o arranque. O CodeMirror, a persistência e os serviços Supabase não foram substituídos nesta subfase.
+
+Os testes da Fase 6B cobrem snapshots, alterações de conteúdo, limites do histórico, Undo/Redo, agrupamento de texto, deduplicação e remoção de separadores. O workflow serializa as execuções de Push e Pull Request que publicam o mesmo artefacto Preview.
