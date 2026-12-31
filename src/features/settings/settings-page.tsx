@@ -81,7 +81,15 @@ export function SettingsNavigation() {
           aria-controls={panelIds[category.id]}
           data-settings-tab={category.id}
           tabIndex={active === category.id ? 0 : -1}
-          onClick={() => setActive(category.id)}
+          onClick={() => {
+            setActive(category.id);
+            window.luzaSettingsOpenCategory?.(category.id);
+            if (window.matchMedia("(max-width:900px)").matches) {
+              window.requestAnimationFrame(() => {
+                document.getElementById(panelIds[category.id])?.scrollIntoView({ behavior: "auto", block: "start" });
+              });
+            }
+          }}
         >
           <span className="settings-category-number">{category.number}</span>
           <Icon className="settings-category-icon" name={category.icon} size={17} />
