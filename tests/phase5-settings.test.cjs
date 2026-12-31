@@ -39,7 +39,7 @@ for (const id of [
   "settingsSignOutOthers", "settingsEnableBrowserNotifications",
   "settingsExportDataBtn", "settingsRefreshStorageBtn", "settingsStorageQuota"
 ]) {
-  assert.ok(html.includes('id="' + id + '"'), "Controlo em falta: " + id);
+  assert.ok(settingsMarkup.includes('id="' + id + '"'), "Controlo em falta: " + id);
 }
 
 for (const path of [
