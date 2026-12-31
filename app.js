@@ -9265,9 +9265,15 @@ function aiWireScope(scope){
   });
   $("#"+(scope==="project"?"projectAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-prompt]");if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}});
   document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
+  if(scope==="global")$("#aiHistorySearch")?.addEventListener("input",()=>aiRenderHistory("global"));
 }
 aiWireScope("global");aiWireScope("project");
-$("#aiHistorySearch")?.addEventListener("input",()=>aiRenderHistory("global"));
+// A montagem React substitui os elementos HTML estáticos. Reassociamos os eventos
+// directos aos novos controlos React, sem duplicar os listeners globais delegados.
+window.luzaAiRebind=function(){
+  aiWireScope("global");
+  aiWireScope("project");
+};
 $("#aiProjectPickerConfirm")?.addEventListener("click",()=>{
   const chosen=Array.from($("#aiProjectPickerList")?.querySelectorAll('input[type="checkbox"]:checked')||[]).map(input=>String(input.value));
   const chat=aiCurrentConversation("global");chat.projectIds=[...new Set(chosen)].filter(id=>projects.some(project=>String(project.id)===id));
