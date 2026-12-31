@@ -93,7 +93,7 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
   const scopeName = scope;
 
   return (
-    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4 ai-react-v5" : learning ? "ai-app-shell ai-learning-shell ai-react-v4" : "ai-app-shell ai-global-shell ai-react-v4 ai-react-v5"} data-ai-scope={scopeName}>
+    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4 ai-react-v5 ai-react-v6" : learning ? "ai-app-shell ai-learning-shell ai-react-v4" : "ai-app-shell ai-global-shell ai-react-v4 ai-react-v5 ai-react-v6"} data-ai-scope={scopeName}>
       <section className="ai-chat-panel" aria-label={project ? "Conversa sobre este projecto" : learning ? "Conversa com o Professor IA de Aprendizagem" : "Conversa com LUZACODE AI"}>
         <header className="ai-chat-header ai-react-header">
           <button type="button" className="ai-menu-toggle" data-ai-toggle-menu={scope} aria-label="Abrir menu da IA" aria-expanded="false" aria-controls={project ? "projectAiMenuDrawer" : learning ? "learningAiMenuDrawer" : "aiMenuDrawer"}>
@@ -111,6 +111,16 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
             : learning
               ? <span className="ai-react-context-chip"><Icon name="shield" size={13} /> Aprendizagem isolada</span>
               : <span className="ai-react-context-chip"><Icon name="shield" size={13} /> Assistente principal</span>}
+          <button
+            type="button"
+            className="ai-header-new-chat"
+            data-ai-new-chat={scope}
+            aria-label="Iniciar nova conversa"
+            title="Nova conversa"
+          >
+            <Icon name="plus" size={16} />
+            <span>Nova conversa</span>
+          </button>
         </header>
 
         <div id={welcomeId} className="ai-welcome-panel ai-react-welcome">
