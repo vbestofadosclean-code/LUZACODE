@@ -49,8 +49,11 @@ result=renameEditorFileSystemNode({...base,id:"app",kind:"file",name:"main.ts"})
 assert.equal(result.ok,true);
 assert.equal(result.item.name,"main.ts");
 assert.equal(result.files.find(file=>file.id==="app").content,"console.log(1)");
-result=renameEditorFileSystemNode({...base,id:"app",kind:"file",name:"index.html"});
+const conflictState={...base,files:[...files,{id:"other-app",name:"existing.js",parentId:"src",content:"",order:3}]};
+result=renameEditorFileSystemNode({...conflictState,id:"app",kind:"file",name:"existing.js"});
 assert.deepEqual(result,{ok:false,reason:"name-taken"});
+result=renameEditorFileSystemNode({...base,id:"app",kind:"file",name:"index.html"});
+assert.equal(result.ok,true,"Nomes iguais em pastas diferentes são permitidos.");
 result=renameEditorFileSystemNode({...base,id:"missing",kind:"file",name:"ghost.js"});
 assert.deepEqual(result,{ok:false,reason:"missing-source"});
 
