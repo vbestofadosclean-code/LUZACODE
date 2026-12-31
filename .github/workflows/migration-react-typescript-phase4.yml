@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -42,3 +42,18 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 5
+
+      - name: Preparar branch estática de Preview
+        env:
+          PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase4-preview-artifacts
+        run: |
+          mkdir -p /tmp/luzacode-phase4-dist
+          cp -R dist/. /tmp/luzacode-phase4-dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan "$PREVIEW_ARTIFACT_BRANCH"
+          git clean -fdx
+          cp -R /tmp/luzacode-phase4-dist/. .
+          git add -A
+          git commit -m "Preview build for React and TypeScript Phase 4"
+          git push --force origin "$PREVIEW_ARTIFACT_BRANCH"
