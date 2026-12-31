@@ -56,6 +56,7 @@ export function getDescendantFolderIds(
 
   for (let index = 0; index < queue.length; index += 1) {
     const parentId = queue[index];
+    if (!parentId) continue;
     for (const childId of childrenByParent.get(parentId) ?? []) {
       if (visited.has(childId)) continue;
       visited.add(childId);
