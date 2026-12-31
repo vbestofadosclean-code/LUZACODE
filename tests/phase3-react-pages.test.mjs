@@ -33,8 +33,7 @@ for (const id of [
   "settingsPanelEditor", "settingsPanelAI", "settingsPanelNotifications",
   "settingsPanelPrivacy", "settingsPanelIntegrations", "settingsPanelStorage",
   "settingsPanelAccessibility", "settingsPanelAbout",
-  "profileEditModal", "profileEditForm", "profileAvatarInput", "profileCoverInput",
-  "manualContent", "projectsLegacyGrid", "projectsLegacyCount"
+  "profileEditModal", "profileEditForm", "manualContent", "projectsLegacyGrid", "projectsLegacyCount"
 ]) {
   assert.ok(html.includes(`id="${id}"`),
     `O elemento de compatibilidade ${id} deve permanecer.`);
@@ -60,6 +59,10 @@ assert.match(app, /luzacode:settings-category-changed/, "Os separadores React de
 assert.match(profile, /profileSavePrivacy/, "A gravação de privacidade existente deve continuar disponível.");
 assert.match(profile, /profileUploadImage/, "O envio de imagens existente deve continuar disponível.");
 assert.match(profile, /profileSaveFeaturedProjects/, "A selecção de projectos destacados deve continuar disponível.");
+
+const profileComponent = await readFile(join(root, "src/features/profile/profile-page.tsx"), "utf8");
+assert.match(profileComponent, /id="profileAvatarInput"/, "O input de avatar deve pertencer ao novo Perfil React.");
+assert.match(profileComponent, /id="profileCoverInput"/, "O input de capa deve pertencer ao novo Perfil React.");
 
 const sourceFiles = [
   "src/features/projects/projects-page.tsx",
