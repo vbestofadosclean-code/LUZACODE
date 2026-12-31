@@ -15,8 +15,8 @@ const base={
 };
 
 assert.deepEqual(resolveEditorPreviewPlan({...base}),{kind:"html-project",file:html});
-assert.deepEqual(resolveEditorPreviewPlan({...base,activeFile:js,activeLanguage:"javascript"}),{kind:"javascript-file",file:js});
-assert.deepEqual(resolveEditorPreviewPlan({...base,activeFile:css,activeLanguage:"css"}),{kind:"css-file",file:css});
+assert.deepEqual(resolveEditorPreviewPlan({...base,activeFile:js,primaryHtmlFile:null,activeLanguage:"javascript"}),{kind:"javascript-file",file:js});
+assert.deepEqual(resolveEditorPreviewPlan({...base,activeFile:css,primaryHtmlFile:null,activeLanguage:"css"}),{kind:"css-file",file:css});
 assert.deepEqual(resolveEditorPreviewPlan({...base,activeFile:css,activeLanguage:"css",primaryHtmlFile:html}),{kind:"html-project",file:html});
 
 assert.equal(resolveEditorPreviewPlan({...base,project:{...project,files:[]},activeFile:null,primaryHtmlFile:null}).kind,"empty-project");
