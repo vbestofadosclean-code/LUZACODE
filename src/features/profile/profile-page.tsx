@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import { Icon } from "../../shared/ui/icon";
 
 function ProfileCard({ eyebrow, title, children, action }: {
   eyebrow: string;
   title: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
+  children: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <section className="profile-content-card">
