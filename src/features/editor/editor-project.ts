@@ -6,8 +6,8 @@ export interface EditorProjectFile {
   name: string;
   parentId: string | null;
   content: string;
-  binary: boolean;
-  mimeType: string;
+  binary?: boolean;
+  mimeType?: string;
   order: number;
   [key: string]: unknown;
 }
@@ -258,8 +258,6 @@ export function createDefaultEditorProject(options: EditorProjectFactoryOptions)
       parentId: null,
       order: 0,
       content: `<!DOCTYPE html>\n<html lang="pt">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>Meu projeto</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Olá, LUZACODE!</h1>\n  <p>Edite os arquivos do projeto e execute para ver o resultado.</p>\n  <button id="btnSaudar">Clique aqui</button>\n  <script src="scripts.js"></script>\n</body>\n</html>`,
-      binary: false,
-      mimeType: "text/plain"
     },
     {
       id: cssId,
@@ -267,8 +265,6 @@ export function createDefaultEditorProject(options: EditorProjectFactoryOptions)
       parentId: null,
       order: 1,
       content: `body {\n  font-family: Arial, sans-serif;\n  padding: 40px;\n}\n\nh1 {\n  color: #4f46e5;\n}\n\nbutton {\n  padding: 10px 15px;\n  cursor: pointer;\n}`,
-      binary: false,
-      mimeType: "text/css"
     },
     {
       id: jsId,
@@ -276,8 +272,6 @@ export function createDefaultEditorProject(options: EditorProjectFactoryOptions)
       parentId: null,
       order: 2,
       content: `const botao = document.getElementById("btnSaudar");\n\nbotao?.addEventListener("click", () => {\n  console.log("Botão clicado.");\n  alert("Você executou JavaScript!");\n});`,
-      binary: false,
-      mimeType: "text/javascript"
     }
   ];
   return {

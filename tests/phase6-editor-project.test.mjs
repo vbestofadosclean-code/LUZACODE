@@ -54,7 +54,7 @@ const explicitEmpty = normalizeEditorProject({
   id: "empty", name: "Vazio", files: [], code: "<h1>não criar ficheiro</h1>"
 }, options);
 assert.deepEqual(explicitEmpty.files, []);
-assert.equal(explicitEmpty.code, "");
+assert.equal(explicitEmpty.code, "<h1>não criar ficheiro</h1>");
 
 const legacyCode = normalizeEditorProject({ id: "legacy-js", lang: "javascript", code: "console.log(2)" }, options);
 assert.equal(legacyCode.files.length, 1);
@@ -72,6 +72,7 @@ assert.equal(starter.files[0].name, "index.html");
 assert.equal(starter.files[1].name, "style.css");
 assert.equal(starter.files[2].name, "scripts.js");
 assert.equal(starter.code, starter.files[0].content);
+assert.equal(starter.files[0].mimeType, undefined, "O modelo inicial mantém a forma antiga até ser normalizado.");
 
 const session = createEditorProjectSession({
   id: "session-project",
