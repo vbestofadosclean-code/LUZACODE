@@ -1,4 +1,4 @@
-import type { LearningTrack, LearningLevel } from "./learning-types";
+import type { LearningTrack, LearningLevel } from "./learning-types.ts";
 
 export interface LearningTrackProgress {
   completedLessons: string[];
@@ -74,8 +74,8 @@ export function setProjectMilestoneCompleted(map: LearningProgressMap, trackId: 
     projectMilestones:{ ...current.projectMilestones, [milestoneId]:completed }
   }));
 }
-export function setLastLearningLesson(map: LearningProgressMap, trackId: string, lessonId: string): LearningProgressMap {
-  return updateTrack(map, trackId, (current) => ({ ...current, lastLessonId:lessonId }));
+export function setLastLearningLesson(map: LearningProgressMap, trackId: string, lessonId: string, now = new Date().toISOString()): LearningProgressMap {
+  return updateTrack(map, trackId, (current) => ({ ...current, lastLessonId:lessonId }), now);
 }
 export function getTrackProgress(track: LearningTrack, progress?: LearningTrackProgress | null) {
   const current = progress || emptyTrackProgress();
