@@ -6,6 +6,7 @@ const app = fs.readFileSync("app.js", "utf8");
 const css = fs.readFileSync("style.css", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261229153000_phase2_security_foundation.sql", "utf8");
 const settingsPage = fs.readFileSync("src/features/settings/settings-page.tsx", "utf8");
+const settingsMarkup = html + "\\n" + settingsPage;
 
 const categories = [
   ["account", "Conta", "settingsPanelAccount"],
