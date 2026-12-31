@@ -34,18 +34,26 @@ for (const id of [
   "settingsPanelPrivacy", "settingsPanelIntegrations", "settingsPanelStorage",
   "settingsPanelAccessibility", "settingsPanelAbout",
   "profileEditModal", "profileEditForm", "profileAvatarInput", "profileCoverInput",
-  "manualContent", "projectsLegacyGrid"
+  "manualContent", "projectsLegacyGrid", "projectsLegacyCount"
 ]) {
-  if (id === "manualContent") continue; // é criado pelo componente React no bundle.
-  if (id === "projectsLegacyGrid") continue; // alvo oculto do renderer antigo.
-  assert.ok(html.includes(`id="${id}"`) || id === "manualContent",
+  assert.ok(html.includes(`id="${id}"`),
     `O elemento de compatibilidade ${id} deve permanecer.`);
+  if (id === "manualContent" || id === "manualNav" || id === "manualFilter") {
+    assert.ok(html.indexOf(`id="${id}"`) < appScriptPosition,
+      `${id} deve existir antes de app.js executar o motor do Manual.`);
+  }
 }
 
 assert.match(html, /id="settingsNavReactIsland"/, "A navegação das Definições deve ser React.");
 assert.match(html, /data-setting-path=/, "Os controlos persistidos das Definições devem permanecer no HTML.");
 assert.match(app, /window\.LuzaCodeReactBridge\s*=\s*\{/, "A ponte React deve existir.");
 assert.match(app, /getProjects\(\)\s*\{[\s\S]*?fileCount:/, "A ponte de projectos deve expor apenas metadados.");
+const bridgeStart = app.indexOf("window.LuzaCodeReactBridge = {");
+const bridgeEnd = app.indexOf("\n};", bridgeStart);
+assert.ok(bridgeStart >= 0 && bridgeEnd > bridgeStart, "A ponte deve ter limites verificáveis.");
+const bridgeSource = app.slice(bridgeStart, bridgeEnd);
+assert.doesNotMatch(bridgeSource, /\.content\b|\bfile\.content\b|files:\s*project/i,
+  "A ponte visual não deve expor conteúdo nem árvores completas de ficheiros.");
 assert.match(app, /luzacode:projects-updated/, "A lista React deve receber actualizações do renderer legado.");
 assert.match(app, /luzacode:manual-updated/, "A navegação React do Manual deve receber actualizações.");
 assert.match(app, /luzacode:settings-category-changed/, "Os separadores React devem sincronizar a categoria activa.");
