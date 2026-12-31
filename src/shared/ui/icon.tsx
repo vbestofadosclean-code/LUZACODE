@@ -6,7 +6,7 @@ export type IconName =
   | "shield" | "bell" | "palette" | "monitor" | "lock" | "plug" | "hard-drive"
   | "accessibility" | "info" | "globe" | "image" | "camera" | "external-link"
   | "link" | "target" | "graduation-cap" | "check" | "chevron-right" | "file"
-  | "database" | "eye" | "key" | "sun" | "moon" | "mail" | "keyboard";
+  | "database" | "eye" | "key" | "sun" | "moon" | "mail" | "keyboard" | "send" | "paperclip";
 
 const paths: Record<IconName, ReactNode> = {
   code: <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" /></>,
@@ -48,7 +48,9 @@ const paths: Record<IconName, ReactNode> = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
   moon: <><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 9 9 0 1 0 20.5 14z" /></>,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
-  keyboard: <><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01M8 15h8" /></>
+  keyboard: <><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01M8 15h8" /></>,
+  send: <><path d="m22 2-7 20-4-9-9-4z" /><path d="M22 2 11 13" /></>,
+  paperclip: <><path d="m21 11.5-8.5 8.5a5 5 0 0 1-7.1-7.1l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></>
 };
 
 interface IconProps extends SVGProps<SVGSVGElement> {
