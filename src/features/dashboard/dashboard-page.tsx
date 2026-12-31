@@ -149,24 +149,6 @@ export function DashboardPage(): ReactNode {
         </div>
       </section>
 
-      <section className="dashboard-guidance" aria-label="Sugestões para começar">
-        <article className="dashboard-guidance-card">
-          <span className="dashboard-guidance-icon"><Icon name="folder" size={20} /></span>
-          <div>
-            <h3>Organiza as tuas ideias</h3>
-            <p>Cria um projecto para manter os ficheiros, o código e as alterações no mesmo espaço.</p>
-            <button type="button" className="dashboard-text-link" onClick={openProjectWizard}>Criar um projecto <Icon name="arrow" size={15} /></button>
-          </div>
-        </article>
-        <article className="dashboard-guidance-card dashboard-guidance-card-ai">
-          <span className="dashboard-guidance-icon"><Icon name="sparkles" size={20} /></span>
-          <div>
-            <h3>Não precisas de fazer tudo sozinho</h3>
-            <p>A LUZACODE AI pode explicar conceitos, analisar código e sugerir melhorias.</p>
-            <button type="button" className="dashboard-text-link" onClick={() => navigateTo("ai")}>Explorar a LUZACODE AI <Icon name="arrow" size={15} /></button>
-          </div>
-        </article>
-      </section>
-    </div>
+   </div>
   );
 }
