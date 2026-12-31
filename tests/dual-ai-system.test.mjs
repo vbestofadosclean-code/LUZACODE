@@ -29,7 +29,7 @@ assert.equal(filePermission.otherProjectsReadFiles,true);
 
 // Client-side: all-projects access must not imply code/file reading.
 const clientPermissions=vm.runInNewContext(
-  extract(app,"function aiGetPermissions(","function aiEnsureConversation(")+"\\naiGetPermissions",
+  extract(app,"function aiGetPermissions(","function aiEnsureConversation(")+"\naiGetPermissions",
   {
     aiLoadAccountState:()=>true,
     aiDefaultPermissions:()=>({projectList:false,allProjects:false,readFiles:false,attachments:false}),

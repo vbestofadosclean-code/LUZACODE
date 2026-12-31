@@ -93,7 +93,7 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
   const scopeName = scope;
 
   return (
-    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4" : learning ? "ai-app-shell ai-learning-shell ai-react-v4" : "ai-app-shell ai-global-shell ai-react-v4"} data-ai-scope={scopeName}>
+    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4 ai-react-v5" : learning ? "ai-app-shell ai-learning-shell ai-react-v4" : "ai-app-shell ai-global-shell ai-react-v4 ai-react-v5"} data-ai-scope={scopeName}>
       <section className="ai-chat-panel" aria-label={project ? "Conversa sobre este projecto" : learning ? "Conversa com o Professor IA de Aprendizagem" : "Conversa com LUZACODE AI"}>
         <header className="ai-chat-header ai-react-header">
           <button type="button" className="ai-menu-toggle" data-ai-toggle-menu={scope} aria-label="Abrir menu da IA" aria-expanded="false" aria-controls={project ? "projectAiMenuDrawer" : learning ? "learningAiMenuDrawer" : "aiMenuDrawer"}>
@@ -122,6 +122,49 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
             : learning
               ? "Pede uma explicação mais simples, uma pista para o exercício ou uma revisão do teu raciocínio. O professor adapta a explicação ao nível e à lição que estás a estudar."
               : "Conversa sobre programação, aprendizagem e os teus projectos. Podes pedir explicações, ideias e sugestões de código."}</p>
+          {!learning && (
+            <div className="ai-v5-prompt-grid" aria-label={project ? "Sugestões para este projecto" : "Sugestões para a IA principal"}>
+              {project ? (
+                <>
+                  <button type="button" data-ai-prompt="Com base apenas no contexto autorizado deste projecto, explica a sua estrutura e os principais ficheiros.">
+                    <span className="ai-v5-prompt-icon"><Icon name="code" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Compreender o código</strong><small>Explora a estrutura e os ficheiros autorizados.</small></span>
+                  </button>
+                  <button type="button" data-ai-prompt="Ajuda-me a rever o código deste projecto. Identifica possíveis problemas e explica como posso corrigi-los.">
+                    <span className="ai-v5-prompt-icon"><Icon name="search" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Rever o projecto</strong><small>Procura problemas e oportunidades de melhoria.</small></span>
+                  </button>
+                  <button type="button" data-ai-prompt="Ajuda-me a planear uma funcionalidade para este projecto. Divide o trabalho em passos claros.">
+                    <span className="ai-v5-prompt-icon"><Icon name="sparkles" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Planear uma funcionalidade</strong><small>Transforma uma ideia num plano de trabalho.</small></span>
+                  </button>
+                  <button type="button" data-ai-prompt="Analisa a organização actual deste projecto e sugere melhorias sem alterar ficheiros.">
+                    <span className="ai-v5-prompt-icon"><Icon name="folder" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Organizar o projecto</strong><small>Recebe sugestões sem aplicar alterações.</small></span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" data-ai-prompt="Ajuda-me a planear um novo projecto no LUZACODE. Começa por clarificar o objectivo, as tecnologias e os passos principais.">
+                    <span className="ai-v5-prompt-icon"><Icon name="folder" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Planear um projecto</strong><small>Define o objectivo e as tecnologias.</small></span>
+                  </button>
+                  <button type="button" data-ai-prompt="Explica-me um conceito de programação de forma simples, com um exemplo prático.">
+                    <span className="ai-v5-prompt-icon"><Icon name="book" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Explicar código</strong><small>Aprende com exemplos claros.</small></span>
+                  </button>
+                  <button type="button" data-ai-prompt="Ajuda-me a comparar formas de resolver um problema e indica vantagens, limitações e boas práticas.">
+                    <span className="ai-v5-prompt-icon"><Icon name="sparkles" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Melhorar uma solução</strong><small>Compara abordagens e boas práticas.</small></span>
+                  </button>
+                  <button type="button" data-ai-prompt="Ajuda-me a transformar esta ideia numa lista organizada de tarefas e etapas.">
+                    <span className="ai-v5-prompt-icon"><Icon name="code" size={17} /></span>
+                    <span className="ai-v5-prompt-copy"><strong>Organizar tarefas</strong><small>Divide a ideia em passos possíveis.</small></span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           <div className="ai-react-prompt-note">
             <span><Icon name={learning ? "book" : project ? "code" : "graduation-cap"} size={16} /></span>
             <small>{project
@@ -152,7 +195,7 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
               </div>
               <span className="ai-react-composer-hint"><Icon name="paperclip" size={13} /> {project ? "Anexos deste projecto" : "Anexos e projectos opcionais"}</span>
             </div>}
-            <textarea id={composerId} rows={2} maxLength={8000} placeholder={project ? "Escreve uma mensagem sobre este projecto..." : learning ? "Pergunta sobre a lição, o exemplo ou o exercício..." : "Escreve a tua mensagem para o LUZACODE AI..."} aria-label={learning ? "Escrever pergunta ao Professor IA" : "Escrever mensagem"} />
+            <textarea id={composerId} rows={2} maxLength={8000} placeholder={project ? "Escreve uma mensagem sobre este projecto..." : learning ? "Pergunta sobre a lição, o exemplo ou o exercício..." : "Escreve a tua mensagem para o LUZACODE AI..."} aria-label={learning ? "Escrever pergunta ao Professor IA" : project ? "Escrever mensagem sobre o projecto" : "Escrever mensagem para a IA principal"} />
             <div className="ai-composer-bottom ai-react-composer-bottom">
               <small>{learning ? "Enter para enviar · Shift + Enter para nova linha" : "Enter para enviar · Shift + Enter para nova linha"}</small>
               <button type="button" id={sendId} className="ai-send-btn ai-react-send" disabled aria-label="Enviar mensagem"><Icon name="send" size={17} /></button>

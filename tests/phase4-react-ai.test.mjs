@@ -74,6 +74,13 @@ for (const selector of [
 ]) assert.ok(app.includes(selector), `O motor antigo deve continuar a reconhecer ${selector}.`);
 
 assert.match(css, /\.ai-react-v4\.ai-app-shell/);
+assert.match(ai, /ai-react-v5/);
+assert.match(ai, /ai-v5-prompt-grid/);
+assert.match(ai, /Planear um projecto/);
+assert.match(ai, /Compreender o código/);
+assert.match(css, /\.ai-react-v5\.ai-app-shell/);
+assert.match(css, /\.ai-react-v5 \.ai-message-row:not\(\.is-user\) \.ai-message-bubble/);
+assert.match(css, /@media \(max-width: ?350px\)/);
 assert.match(css, /@media \(max-width:760px\)/);
 assert.match(css, /prefers-reduced-motion/);
 
@@ -96,5 +103,7 @@ const bundledCss = await readFile(join(root, "dist/assets", cssFile), "utf8");
 assert.match(bundled, /O TEU ASSISTENTE DE DESENVOLVIMENTO/);
 assert.match(bundled, /CONTEXTO DO PROJECTO/);
 assert.match(bundledCss, /ai-react-v4/);
+assert.match(bundledCss, /ai-react-v5/);
+assert.match(bundled, /Compreender o código/);
 
 process.stdout.write("Fase 4: IA global e IA do projecto em React; motor, permissões e Worker preservados.\n");
