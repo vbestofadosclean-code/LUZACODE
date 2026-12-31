@@ -430,3 +430,15 @@
     transform: none;
   }
 }
+
+/* A acção secundária de criar projecto fica mais discreta que a acção principal. */
+.dashboard-button-secondary {
+  min-height: 39px;
+  gap: 7px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.dashboard-button-secondary svg {
+  width: 16px;
+  height: 16px;
+}
