@@ -55,8 +55,7 @@ export function ProjectsPage() {
   }, []);
 
   const visibleProjects = useMemo(() => {
-    const query = String(document.getElementById("projectsSearch")?.getAttribute("value") ??
-      (document.getElementById("projectsSearch") as HTMLInputElement | null)?.value ?? "")
+    const query = String((document.getElementById("projectsSearch") as HTMLInputElement | null)?.value ?? "")
       .trim().toLocaleLowerCase("pt");
     const mode = (document.getElementById("projectsFilter") as HTMLSelectElement | null)?.value ?? "all";
     const newest = [...projects].sort((a, b) =>
