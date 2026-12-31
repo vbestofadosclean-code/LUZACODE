@@ -1,0 +1,242 @@
+/* Fase 4 — LUZACODE AI em React: apresentação partilhada entre os dois contextos. */
+.ai-react-island { width: 100%; min-width: 0; }
+.ai-react-v4.ai-app-shell {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: min(78vh, 850px);
+  min-height: 620px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 21px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  isolation: isolate;
+}
+.ai-react-v4.ai-project-shell {
+  height: min(72vh, 790px);
+  min-height: 600px;
+}
+.ai-react-v4 .ai-chat-panel {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.ai-react-v4 .ai-react-header {
+  min-height: 70px;
+  justify-content: flex-start;
+  gap: 13px;
+  padding: 12px 18px;
+  background: color-mix(in srgb,var(--panel) 94%,var(--soft));
+}
+.ai-react-v4 .ai-menu-toggle {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color .16s,background .16s,transform .16s;
+}
+.ai-react-v4 .ai-menu-toggle:hover { border-color: var(--primary); background: var(--soft); }
+.ai-react-v4 .ai-menu-toggle:active { transform: scale(.96); }
+.ai-react-v4 .ai-menu-toggle span { display: block; width: 15px; height: 1.7px; border-radius: 2px; background: currentColor; }
+.ai-react-v4 .ai-chat-identity { flex: 1; }
+.ai-react-v4 .ai-chat-avatar { border-radius: 13px; }
+.ai-react-v4 .ai-chat-identity strong { font-size: 13px; letter-spacing: -.15px; }
+.ai-react-v4 .ai-chat-identity small { font-size: 10px; }
+.ai-react-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.ai-react-v4 .ai-scope-chip {
+  max-width: 36%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--soft);
+  color: var(--primary);
+}
+.ai-react-v4 .ai-react-welcome {
+  gap: 0;
+  padding: 25px 20px;
+  background:
+    radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--soft) 80%,transparent),transparent 55%),
+    var(--panel);
+}
+.ai-react-welcome-kicker {
+  margin-bottom: 12px;
+  color: var(--primary);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.5px;
+}
+.ai-react-v4 .ai-welcome-orb {
+  width: 62px;
+  height: 62px;
+  margin-bottom: 15px;
+  border: 1px solid color-mix(in srgb,var(--primary) 22%,transparent);
+  border-radius: 20px;
+}
+.ai-react-v4 .ai-welcome-panel h2 { font-size: clamp(23px,3vw,31px); }
+.ai-react-v4 .ai-welcome-panel>p { max-width: 510px; font-size: 12px; }
+.ai-react-prompt-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(100%,440px);
+  margin-top: 22px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb,var(--bg) 72%,var(--panel));
+  text-align: left;
+}
+.ai-react-prompt-note>span {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--primary);
+}
+.ai-react-prompt-note small { color: var(--muted); font-size: 10px; line-height: 1.45; }
+.ai-react-v4 .ai-messages { background: var(--panel); }
+.ai-react-v4 .ai-composer-area {
+  padding: 10px clamp(12px,2.4vw,25px) 12px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb,var(--bg) 38%,var(--panel));
+}
+.ai-react-v4 .ai-composer-card {
+  max-width: 900px;
+  border-radius: 17px;
+  background: var(--panel);
+  box-shadow: 0 7px 24px rgba(15,23,42,.06);
+  transition: border-color .16s,box-shadow .16s;
+}
+.ai-react-v4 .ai-composer-card:focus-within {
+  border-color: color-mix(in srgb,var(--primary) 55%,var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb,var(--primary) 10%,transparent),0 7px 24px rgba(15,23,42,.06);
+}
+.ai-react-v4 .ai-composer-toolbar { align-items: center; gap: 9px; padding: 9px 11px 0; }
+.ai-react-v4 .ai-react-plus {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  font-size: 0;
+}
+.ai-react-v4 .ai-react-composer-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.ai-react-v4 .ai-composer-card textarea {
+  min-height: 62px;
+  padding: 12px 14px;
+  font-size: 12px;
+}
+.ai-react-v4 .ai-react-composer-bottom { padding: 0 11px 10px 14px; }
+.ai-react-v4 .ai-react-composer-bottom small { font-size: 9px; }
+.ai-react-v4 .ai-react-send {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  box-shadow: 0 5px 12px color-mix(in srgb,var(--primary) 22%,transparent);
+}
+.ai-react-v4 .ai-react-footer-note {
+  max-width: 900px;
+  margin: 7px auto 0;
+  padding: 0 3px;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.4;
+}
+.ai-react-v4 .ai-menu-drawer { border-right: 1px solid var(--border); }
+.ai-react-v4 .ai-menu-drawer-heading { gap: 10px; }
+.ai-react-drawer-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.ai-react-drawer-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--soft);
+  color: var(--primary);
+}
+.ai-react-v4 .ai-menu-drawer-heading>button { display: grid; place-items: center; transform: rotate(45deg); }
+.ai-react-v4 .ai-menu-new-chat,.ai-react-v4 .ai-menu-permissions {
+  min-height: 45px;
+  border-radius: 12px;
+}
+.ai-react-v4 .ai-menu-new-chat span,.ai-react-v4 .ai-menu-permissions span { display: grid; place-items: center; }
+.ai-react-v4 .ai-history-search { min-height: 38px; }
+.ai-react-v4 .ai-history-search svg { flex: 0 0 auto; }
+.ai-react-v4 .ai-attach-menu { width: 245px; border-radius: 14px; padding: 7px; }
+.ai-react-v4 .ai-attach-menu button {
+  min-height: 47px;
+  grid-template-columns: 33px 1fr;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.ai-react-v4 .ai-attach-menu button>span { display: grid; place-items: center; }
+.ai-react-v4 .ai-attach-menu button strong { font-size: 11px; }
+.ai-react-v4 .ai-attach-menu button small { font-size: 9px; }
+.ai-react-v4 .ai-attachment-tray { max-width: 900px; margin: 0 auto; }
+.ai-react-v4 .ai-attached-projects { max-width: 900px; margin: 0 auto 6px; }
+.ai-react-v4 .ai-send-btn:focus-visible,.ai-react-v4 .ai-plus-btn:focus-visible,
+.ai-react-v4 .ai-menu-toggle:focus-visible,.ai-react-v4 .ai-menu-drawer button:focus-visible {
+  outline: 3px solid color-mix(in srgb,var(--primary) 38%,transparent);
+  outline-offset: 2px;
+}
+@media (max-width:760px) {
+  .ai-react-v4.ai-app-shell,
+  .ai-react-v4.ai-project-shell {
+    height: calc(100dvh - 155px);
+    min-height: 450px;
+    border-radius: 15px;
+  }
+  .ai-react-v4 .ai-react-header { min-height: 58px; padding: 8px 10px; gap: 9px; }
+  .ai-react-v4 .ai-menu-toggle { width: 35px; height: 35px; flex-basis: 35px; border-radius: 10px; }
+  .ai-react-v4 .ai-chat-avatar { width: 33px; height: 33px; border-radius: 11px; }
+  .ai-react-v4 .ai-chat-identity strong { font-size: 11px; }
+  .ai-react-v4 .ai-chat-identity small { font-size: 9px; }
+  .ai-react-context-chip { padding: 6px 8px; font-size: 8px; }
+  .ai-react-v4 .ai-scope-chip { max-width: 31%; padding: 6px 7px; font-size: 8px; }
+  .ai-react-v4 .ai-react-welcome { padding: 20px 14px; }
+  .ai-react-v4 .ai-welcome-orb { width: 53px; height: 53px; border-radius: 17px; }
+  .ai-react-v4 .ai-welcome-panel h2 { font-size: 22px; }
+  .ai-react-v4 .ai-welcome-panel>p { font-size: 11px; }
+  .ai-react-prompt-note { margin-top: 16px; padding: 9px 10px; }
+  .ai-react-v4 .ai-composer-area { padding: 8px 8px 9px; }
+  .ai-react-v4 .ai-composer-card { border-radius: 14px; }
+  .ai-react-v4 .ai-react-composer-hint { font-size: 8px; }
+  .ai-react-v4 .ai-composer-card textarea { min-height: 55px; max-height: 145px; padding: 10px 12px; font-size: 12px; }
+  .ai-react-v4 .ai-react-footer-note { font-size: 7px; }
+}
+@media (max-width:390px) {
+  .ai-react-context-chip { display: none; }
+  .ai-react-v4 .ai-scope-chip { max-width: 26%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ai-react-v4 * { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
