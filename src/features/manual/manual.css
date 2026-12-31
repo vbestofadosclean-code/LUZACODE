@@ -32,3 +32,11 @@
   .manual-v3-learning-badge { white-space: normal; }
   .manual-v3 .manual-intro { padding: 15px; }
 }
+
+.manual-v3-page-head { align-items: flex-end; }
+.manual-filter-control { display: grid; gap: 5px; min-width: 190px; }
+.manual-filter-control>span { color: var(--muted); font-size: 9px; font-weight: 850; letter-spacing: 1px; }
+.manual-filter-control select { width: 100%; min-height: 42px; padding: 0 34px 0 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; }
+.manual-filter-control select:focus-visible { outline: 3px solid color-mix(in srgb,var(--primary) 35%,transparent); outline-offset: 2px; }
+.manual-v3-nav-item:focus-visible { outline: 3px solid color-mix(in srgb,var(--primary) 35%,transparent); outline-offset: 2px; }
+@media (max-width:760px) { .manual-v3-page-head { align-items: flex-start; flex-direction: column; } .manual-filter-control { width: 100%; } }
