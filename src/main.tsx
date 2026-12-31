@@ -8,6 +8,7 @@ import { EditorHeaderToolbar, EditorFileTree, EditorFileTabs } from "./features/
 import { installEditorDomain } from "./features/editor/editor-domain";
 import { installEditorHistory } from "./features/editor/editor-history";
 import { installEditorTabs } from "./features/editor/editor-tabs";
+import { installEditorProjectLifecycle } from "./features/editor/editor-project";
 import { mountReactIsland } from "./react/mount-island";
 
 import "./features/dashboard/dashboard.css";
@@ -26,6 +27,7 @@ function mountIsland(id: string, node: Parameters<typeof mountReactIsland>[1]): 
 installEditorDomain(window);
 installEditorHistory(window);
 installEditorTabs(window);
+installEditorProjectLifecycle(window);
 
 function startReactPages(): void {
   mountIsland("dashboardReactIsland", <DashboardPage />);

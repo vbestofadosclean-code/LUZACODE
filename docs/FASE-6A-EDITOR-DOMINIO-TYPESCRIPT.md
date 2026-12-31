@@ -49,3 +49,23 @@ O workflow da Fase 6 executa instalação reproduzível, verificação TypeScrip
 O controlador JavaScript mantém temporariamente o estado em memória e a coordenação do DOM/temporizador. A lógica de comparação e manipulação do histórico é executada pelo módulo TypeScript, com fallback legado durante o arranque. O CodeMirror, a persistência e os serviços Supabase não foram substituídos nesta subfase.
 
 Os testes da Fase 6B cobrem snapshots, alterações de conteúdo, limites do histórico, Undo/Redo, agrupamento de texto, deduplicação e remoção de separadores. O workflow serializa as execuções de Push e Pull Request que publicam o mesmo artefacto Preview.
+
+
+# Fase 6C — Modelos e ciclo de vida dos projectos em TypeScript
+
+## O que foi migrado
+
+- Modelos tipados de projecto, ficheiro e pasta, preservando metadados adicionais existentes.
+- Normalização de projectos, incluindo compatibilidade com o campo legado `code`, hierarquia, nomes, tipos de projecto e runtime.
+- Normalização e selecção do ficheiro principal do projecto.
+- Criação do projecto vazio e do projecto inicial com os três ficheiros de exemplo.
+- Construção do estado de sessão ao abrir, reiniciar ou criar projectos no assistente.
+- Garantia de um ficheiro activo válido quando o controlador precisa de recuperar um projecto já carregado.
+
+## Compatibilidade
+
+A confirmação de alterações por guardar, as chamadas de persistência Supabase, a navegação, os controlos visuais e o CodeMirror continuam no controlador existente. O módulo TypeScript fornece os modelos e decisões puras do ciclo de vida. O controlador mantém fallback para o arranque clássico e dados de versões anteriores.
+
+## Testes
+
+Os testes cobrem projectos antigos, listas vazias intencionais, nomes de ficheiros, pastas órfãs, ficheiro principal, modelos vazio/inicial, sessão de projecto e recuperação de ficheiro activo. O workflow continua a validar TypeScript, build e todos os testes acumulados das fases anteriores.

@@ -2614,7 +2614,7 @@ function getFileLanguage(file){
   return "text";
 }
 
-function normalizeProject(project){
+function normalizeProjectLegacy(project){
   const p={...(project||{})};
   p.id=String(p.id||createNodeId("project"));
   p.name=p.name||"Meu projeto";
@@ -2656,10 +2656,8 @@ function normalizeProject(project){
       order:Number.isFinite(file.order)?file.order:i
     })).filter(file=>file.name);
   }else if(Array.isArray(project?.files)){
-    // Uma lista vazia é um projeto intencionalmente vazio; não criar ficheiros automaticamente.
     p.files=[];
   }else if(String(p.code||"")){
-    // Compatibilidade com projetos antigos que guardavam apenas o campo "code".
     const filename=p.lang==="javascript"?"script.js":"index.html";
     p.files=[{id:createNodeId("file"),name:filename,parentId:null,content:String(p.code||defaultCode),order:0}];
   }else{
@@ -2670,8 +2668,20 @@ function normalizeProject(project){
   p.code=primary?.content||p.code||"";
   return p;
 }
+function normalizeProject(project){
+  const typed=window.LuzaCodeEditorProjectLifecycle?.normalizeProject?.(project,{
+    createId:createNodeId,
+    now:new Date().toISOString(),
+    defaultCode
+  });
+  return typed||normalizeProjectLegacy(project);
+}
 
 function cleanNodeName(name){
+  const typed=window.LuzaCodeEditorProjectLifecycle?.cleanNodeName?.(name);
+  return typeof typed==="string"?typed:cleanNodeNameLegacy(name);
+}
+function cleanNodeNameLegacy(name){
   let value=String(name??"")
     .normalize("NFC")
     .replace(/[\u0000-\u001f\u007f]/g,"")
@@ -2687,6 +2697,10 @@ function cleanNodeName(name){
 }
 
 function getPrimaryFile(project){
+  const typed=window.LuzaCodeEditorProjectLifecycle?.getPrimaryFile?.(project);
+  return typed||getPrimaryFileLegacy(project);
+}
+function getPrimaryFileLegacy(project){
   if(!project||!Array.isArray(project.files)) return null;
   const htmlFiles=project.files.filter(f=>["html","htm"].includes(getFileExtension(f.name))&&!f.binary);
   // Quando existem várias páginas, index.html na raiz é sempre a entrada principal preferida.
@@ -3158,7 +3172,7 @@ function loadActiveFile(fileId,focus=false){
   syncHistoryBaseline();
 }
 
-function makeDefaultProject(){
+function makeDefaultProjectLegacy(){
   const indexId=createNodeId("file");
   const cssId=createNodeId("file");
   const jsId=createNodeId("file");
@@ -3169,19 +3183,58 @@ function makeDefaultProject(){
   ];
   return {id:null,name:"Meu projeto",lang:"html",code:files[0].content,files,folders:[],favorite:false,updated:new Date().toISOString(),created:new Date().toISOString()};
 }
+function makeDefaultProject(){
+  const typed=window.LuzaCodeEditorProjectLifecycle?.makeDefaultProject?.({
+    createId:createNodeId,now:new Date().toISOString()
+  });
+  return typed||makeDefaultProjectLegacy();
+}
 
-function makeEmptyProject(){
+function makeEmptyProjectLegacy(){
   const now=new Date().toISOString();
   return {id:null,name:"Meu projeto",lang:"html",code:"",files:[],folders:[],favorite:false,updated:now,created:now};
 }
+function makeEmptyProject(){
+  const typed=window.LuzaCodeEditorProjectLifecycle?.makeEmptyProject?.(new Date().toISOString());
+  return typed||makeEmptyProjectLegacy();
+}
+function createEditorProjectSession(project,options={}){
+  const typed=window.LuzaCodeEditorProjectLifecycle?.createProjectSession?.(project,{
+    createId:createNodeId,
+    now:new Date().toISOString(),
+    defaultCode,
+    ...options
+  });
+  if(typed)return typed;
+  const normalized=normalizeProject(project);
+  const requested=options.activeFileId==null?"":String(options.activeFileId);
+  const requestedFile=requested?normalized.files.find(file=>String(file.id)===requested):null;
+  const primary=options.activeFileStrategy==="first"?normalized.files[0]:getPrimaryFile(normalized)||normalized.files[0];
+  const active=requestedFile||primary||null;
+  const open=(Array.isArray(options.openFileIds)?options.openFileIds.map(String):[]).filter((id,index,all)=>id&&normalized.files.some(file=>String(file.id)===id)&&all.indexOf(id)===index);
+  if(active&&!open.includes(String(active.id)))open.push(String(active.id));
+  return {
+    project:normalized,
+    currentProjectId:options.currentProjectId!==undefined?options.currentProjectId:normalized.id,
+    activeFileId:active?String(active.id):null,
+    selectedFolderId:options.selectedFolderId??null,
+    openFileIds:open,
+    dirty:options.dirty===true
+  };
+}
 function resetEditor(withStarter=false){
   resetPreviewHistory();
-  currentProjectId=null;
-  editorProject=withStarter?makeDefaultProject():makeEmptyProject();
-  activeFileId=String(editorProject.files[0]?.id||"")||null;
-  selectedFolderId=null;
-  window.openFileIds=activeFileId?[String(activeFileId)]:[];
-  editorDirty=false;
+  const session=createEditorProjectSession(withStarter?makeDefaultProject():makeEmptyProject(),{
+    currentProjectId:null,
+    activeFileStrategy:"first",
+    dirty:false
+  });
+  editorProject=session.project;
+  currentProjectId=session.currentProjectId;
+  activeFileId=session.activeFileId;
+  selectedFolderId=session.selectedFolderId;
+  window.openFileIds=session.openFileIds;
+  editorDirty=session.dirty;
   $("#projectName").value="Meu projeto";
   $("#language").value="html";
   $("#codeEditor").readOnly=false;
@@ -3199,6 +3252,18 @@ function resetEditor(withStarter=false){
 
 function ensureEditorProject(){
   if(!editorProject){resetEditor();}
+  const typed=window.LuzaCodeEditorProjectLifecycle?.ensureEditorProjectState?.(
+    editorProject,
+    activeFileId,
+    window.openFileIds,
+    {createId:createNodeId,now:new Date().toISOString(),defaultCode}
+  );
+  if(typed){
+    editorProject=typed.project;
+    activeFileId=typed.activeFileId;
+    window.openFileIds=typed.openFileIds;
+    return;
+  }
   editorProject=normalizeProject(editorProject);
   if(!activeFileId||!getFileById(activeFileId)) activeFileId=String(editorProject.files[0]?.id||"");
   window.openFileIds=Array.isArray(window.openFileIds)&&window.openFileIds.length?window.openFileIds.map(String):(activeFileId?[String(activeFileId)]:[]);
@@ -3463,13 +3528,21 @@ function createProjectFromWizard() {
     runtimeReady: template.runtimeReady === true, templateVersion: template.version || "",
     setupCommand: template.runtimeReady ? "" : "npm install", packageName: projectWizardSlug(name)
   });
+  const session=createEditorProjectSession(project,{
+    currentProjectId:null,
+    activeFileId:preferred?String(preferred.id):null,
+    activeFileStrategy:"primary",
+    dirty:true
+  });
   resetPreviewHistory();
-  currentProjectId = null; editorProject = project;
-  activeFileId = preferred ? String(preferred.id) : "";
-  selectedFolderId = null; expandedFolderIds.clear();
+  currentProjectId=session.currentProjectId;
+  editorProject=session.project;
+  activeFileId=session.activeFileId||"";
+  selectedFolderId=session.selectedFolderId;
+  expandedFolderIds.clear();
   if (preferred?.parentId) expandFolderPath(preferred.parentId);
-  window.openFileIds = activeFileId ? [activeFileId] : [];
-  editorDirty = true; editorRevision++;
+  window.openFileIds=session.openFileIds;
+  editorDirty=session.dirty; editorRevision++;
   $("#projectName").value = project.name;
   $("#language").value = project.lang === "javascript" ? "javascript" : "html";
   showFileInEditor(preferred);
@@ -5522,12 +5595,17 @@ async function openProject(id){
     if(!confirm("Existem alterações por guardar. Clique em OK para guardar antes de abrir outro projecto; Cancelar mantém o trabalho actual."))return false;
     if(!await saveProject())return false;
   }
-  editorProject=normalizeProject(source);
-  currentProjectId=editorProject.id;
-  activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
-  selectedFolderId=null;
-  window.openFileIds=activeFileId?[activeFileId]:[];
-  editorDirty=false;
+  const session=createEditorProjectSession(source,{
+    currentProjectId:String(source.id||"")||null,
+    activeFileStrategy:"primary",
+    dirty:false
+  });
+  editorProject=session.project;
+  currentProjectId=session.currentProjectId;
+  activeFileId=session.activeFileId||"";
+  selectedFolderId=session.selectedFolderId;
+  window.openFileIds=session.openFileIds;
+  editorDirty=session.dirty;
   $("#projectName").value=editorProject.name;
   $("#language").value=editorProject.lang||"html";
   showFileInEditor(getFileById(activeFileId));

@@ -144,12 +144,89 @@ declare global {
     getOpenEditorFiles<T extends { id: string | number }>(files: readonly T[], openFileIds: readonly unknown[] | null | undefined): T[];
   }
 
+  interface LuzaEditorProjectFile {
+    id: string;
+    name: string;
+    parentId: string | null;
+    content: string;
+    binary: boolean;
+    mimeType: string;
+    order: number;
+  }
+
+  interface LuzaEditorProjectFolder {
+    id: string;
+    name: string;
+    parentId: string | null;
+    order: number;
+  }
+
+  interface LuzaEditorProjectModel {
+    id: string | null;
+    name: string;
+    description: string;
+    lang: string;
+    code: string;
+    files: LuzaEditorProjectFile[];
+    folders: LuzaEditorProjectFolder[];
+    favorite: boolean;
+    updated: string;
+    created: string;
+    projectType: "website" | "webapp" | "mobile" | "game2d" | "game3d" | "legacy";
+    templateId: string;
+    framework: string;
+    runtimeTarget: "browser" | "node-build" | "expo-native";
+    runtimeReady: boolean;
+    templateVersion: string;
+    setupCommand: string;
+    packageName: string;
+    [key: string]: unknown;
+  }
+
+  interface LuzaEditorProjectFactoryOptions {
+    createId: (prefix: string) => string;
+    now: string;
+    defaultCode?: string;
+  }
+
+  interface LuzaEditorProjectSession {
+    project: LuzaEditorProjectModel;
+    currentProjectId: string | null;
+    activeFileId: string | null;
+    selectedFolderId: string | null;
+    openFileIds: string[];
+    dirty: boolean;
+  }
+
+  interface LuzaEditorProjectLifecycle {
+    cleanNodeName(name: unknown): string;
+    getPrimaryFile(project: unknown): LuzaEditorProjectFile | null;
+    normalizeProject(project: unknown, options: LuzaEditorProjectFactoryOptions): LuzaEditorProjectModel;
+    makeDefaultProject(options: LuzaEditorProjectFactoryOptions): LuzaEditorProjectModel;
+    makeEmptyProject(now: string): LuzaEditorProjectModel;
+    createProjectSession(project: unknown, options: LuzaEditorProjectFactoryOptions & {
+      currentProjectId?: string | null;
+      activeFileId?: string | null;
+      activeFileStrategy?: "primary" | "first";
+      selectedFolderId?: string | null;
+      openFileIds?: readonly unknown[];
+      dirty?: boolean;
+    }): LuzaEditorProjectSession;
+    ensureEditorProjectState(
+      project: unknown,
+      activeFileId: unknown,
+      openFileIds: unknown,
+      options: LuzaEditorProjectFactoryOptions
+    ): { project: LuzaEditorProjectModel; activeFileId: string; openFileIds: string[] };
+  }
+
   interface Window {
     LuzaCodeReactBridge?: LuzaCodeReactBridge;
     LuzaCodeEditorBridge?: LuzaCodeEditorBridge;
     LuzaCodeEditorDomain?: LuzaCodeEditorDomain;
     LuzaCodeEditorHistory?: LuzaCodeEditorHistoryApi;
     LuzaCodeEditorTabs?: LuzaCodeEditorTabs;
+    LuzaCodeEditorProjectLifecycle?: LuzaEditorProjectLifecycle;
     luzaSettingsOpenCategory?: (name: string) => void;
     updateAccountUI?: () => void;
     renderProjects?: () => void;
