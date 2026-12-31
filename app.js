@@ -6202,6 +6202,7 @@ renderProjects=function(){
   const grid=$("#projectsLegacyGrid");
   if(grid)grid.innerHTML=visible.length?visible.map(projectCard).join(""):`<div class="empty"><strong>${query?"Nenhum projecto encontrado.":mode==="favorites"?"Ainda não tem favoritos.":"Ainda não tem projectos."}</strong><span>${query?"Experimente pesquisar por outro nome.":"Crie um projecto para começar a trabalhar."}</span></div>`;
   if($("#projectsLegacyCount"))$("#projectsLegacyCount").textContent=`${visible.length} de ${projects.length} projecto${projects.length===1?"":"s"}`;
+  if($("#projectsCount"))$("#projectsCount").textContent=`${visible.length} de ${projects.length} projecto${projects.length===1?"":"s"}`;
   const allHtml=projects.length?newest.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projectos.</strong><span>Crie um projecto para começar.</span></div>`;
   if($("#editProjects"))$("#editProjects").innerHTML=allHtml;
   const favorites=newest.filter(project=>project.favorite);
