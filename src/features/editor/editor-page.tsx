@@ -148,11 +148,11 @@ export function EditorHeaderToolbar(): ReactNode {
           )}
           {snapshot.repositoryCommitVisible && (
             <button className="secondary repo-editor-commit-btn" type="button" onClick={() => clickLegacyControl("repoEditorCommitBtn")}>
-              <Icon name="git-commit" size={16} /> Commit
+              <span aria-hidden="true">●</span> Commit
             </button>
           )}
           <button className="primary" type="button" onClick={() => clickLegacyControl("runBtn")}>
-            <Icon name="play" size={16} /> Executar
+            <span aria-hidden="true">▶</span> Executar
           </button>
         </div>
       </div>
@@ -167,7 +167,7 @@ export function EditorHeaderToolbar(): ReactNode {
           Números de linhas
         </label>
         <button type="button" title="Expandir editor" aria-label="Expandir editor" onClick={() => clickLegacyControl("fullscreenBtn")}>
-          <Icon name="maximize" size={15} /> <span>Tela cheia</span>
+          <span aria-hidden="true">⛶</span> <span>Tela cheia</span>
         </button>
         <button type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto" onClick={() => clickLegacyControl("fontMinus")}>A−</button>
         <button type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto" onClick={() => clickLegacyControl("fontPlus")}>A+</button>
@@ -178,7 +178,7 @@ export function EditorHeaderToolbar(): ReactNode {
           <Icon name="search" size={15} /> <span>Localizar</span>
         </button>
         <button type="button" title="Limpar ficheiro actual" aria-label="Limpar ficheiro" onClick={() => clickLegacyControl("clearBtn")}>
-          <Icon name="eraser" size={15} /> <span>Limpar</span>
+          <span aria-hidden="true">⌫</span> <span>Limpar</span>
         </button>
         <span className="shortcut">Ctrl + Shift + S para guardar • Ctrl + Enter para executar • Esc para sair da tela cheia</span>
       </div>
