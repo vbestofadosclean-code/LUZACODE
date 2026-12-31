@@ -1,4 +1,5 @@
 import { createRoot, type Root } from "react-dom/client";
+import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
 
 interface MountedIsland {
@@ -22,7 +23,7 @@ export function mountReactIsland(
   const token = Symbol("luzacode-react-island");
 
   mountedIslands.set(container, { root, token });
-  root.render(content);
+  flushSync(() => root.render(content));
 
   return () => {
     const active = mountedIslands.get(container);
