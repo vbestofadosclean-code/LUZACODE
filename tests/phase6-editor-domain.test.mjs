@@ -1,23 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import ts from "typescript";
-
-const source = await readFile("src/features/editor/editor-domain.ts", "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: {
-    module: 99, // ModuleKind.ESNext
-    target: 9, // ScriptTarget.ES2022
-    strict: true
-  },
-  reportDiagnostics: true
-});
-const errors = (compiled.diagnostics ?? []).filter(
-  (diagnostic) => diagnostic.category === 1 // DiagnosticCategory.Error
-);
-assert.equal(errors.length, 0, "O domínio do Editor deve transpilar sem erros.");
-
-const moduleUrl = "data:text/javascript;base64," + Buffer.from(compiled.outputText).toString("base64");
-const domain = await import(moduleUrl);
+import * as domain from "../src/features/editor/editor-domain.ts";
 
 const folders = [
   { id: "src", name: "src", parentId: null },
