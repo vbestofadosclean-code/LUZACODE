@@ -280,10 +280,10 @@ export function ManualPage() {
                     </div>
                     <div className="learning-completion-actions">
                       <button type="button" className={isExerciseDone?"secondary":"primary"} onClick={()=>updateExercise(!isExerciseDone)}>
-                        <Icon name={isExerciseDone?"check":"check-circle"} size={16}/>{isExerciseDone?"Exercício concluído":"Marcar exercício concluído"}
+                        <Icon name="check" size={16}/>{isExerciseDone?"Exercício concluído":"Marcar exercício concluído"}
                       </button>
                       <button type="button" className={isLessonDone?"secondary":"primary"} onClick={()=>updateLesson(!isLessonDone)}>
-                        <Icon name={isLessonDone?"check":"book-check"} size={16}/>{isLessonDone?"Lição concluída":"Concluir lição"}
+                        <Icon name="book" size={16}/>{isLessonDone?"Lição concluída":"Concluir lição"}
                       </button>
                     </div>
                   </article>

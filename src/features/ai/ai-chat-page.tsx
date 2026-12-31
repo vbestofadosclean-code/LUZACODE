@@ -120,7 +120,7 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
               ? "Pede uma explicação mais simples, uma pista para o exercício ou uma revisão do teu raciocínio. O professor adapta a explicação ao nível e à lição que estás a estudar."
               : "Conversa sobre programação, aprendizagem e os teus projectos. Podes pedir explicações, ideias e sugestões de código."}</p>
           <div className="ai-react-prompt-note">
-            <span><Icon name={learning ? "book-open" : project ? "code" : "graduation-cap"} size={16} /></span>
+            <span><Icon name={learning ? "book" : project ? "code" : "graduation-cap"} size={16} /></span>
             <small>{project
               ? "A IA utiliza apenas o contexto e as permissões deste projecto."
               : learning
