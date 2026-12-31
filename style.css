@@ -2279,7 +2279,7 @@ body.editor-no-wrap #codePanel .cm-content,body.editor-no-wrap #codePanel .cm-li
 }
 
 /* A acção de novo projecto na barra superior mantém destaque sem ocupar tanto espaço. */
-.topbar-new-project {
+.topbar .topbar-new-project {
   min-height: 36px;
   padding: 8px 11px;
   border-radius: 9px;
