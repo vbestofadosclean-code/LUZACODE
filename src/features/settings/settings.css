@@ -29,3 +29,11 @@
 .settings-category > .settings-category-number { width: 24px; height: 24px; }
 .settings-category-icon { flex: 0 0 17px; }
 .settings-react-nav { min-width: 0; }
+
+@media (max-width:900px) {
+  .settings-react-nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .settings-react-nav-heading,.settings-react-nav-note { grid-column: 1/-1; }
+}
+@media (max-width:520px) {
+  .settings-react-nav { grid-template-columns: minmax(0,1fr); }
+}
