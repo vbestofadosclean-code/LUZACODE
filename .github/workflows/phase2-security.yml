@@ -7,6 +7,7 @@ on:
       - atualizacao/ambiente-seguro
       - integracao/editor-supabase-2026-12-30
       - feature/fase-1-editor-profissional
+      - migration/react-typescript-phase1
     paths:
       - "workers/ai-api.js"
       - "supabase-client.js"
