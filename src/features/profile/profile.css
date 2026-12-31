@@ -16,3 +16,7 @@
   .profile-react-v3 .professional-profile-actions { width: 100%; }
   .profile-react-v3 .professional-profile-actions button { flex: 1 1 auto; }
 }
+
+.profile-react-v3 .professional-profile-actions svg { flex: 0 0 auto; }
+.profile-react-v3 .profile-avatar-change { cursor: pointer; }
+.profile-react-v3 .profile-privacy-fields input:focus-visible,.profile-react-v3 .profile-privacy-global input:focus-visible { outline: 3px solid color-mix(in srgb,var(--primary) 40%,transparent); outline-offset: 2px; }
