@@ -2988,9 +2988,13 @@ function restoreEditorState(snapshot){
     editor.value=file?.binary?(snapshot.editorValue||`[Ficheiro binário importado: ${file.name}]`):(snapshot.editorValue??file?.content??"");
     editor.setAttribute("aria-label",file?.binary?`Ficheiro binário ${file.name}, apenas para leitura`:"Editor de código");
   window.LuzaCodeEditor?.setLanguageForFile(file?.name,$("#language")?.value||"html");
-    const start=Math.min(snapshot.selectionStart??0,editor.value.length);
-    const end=Math.min(snapshot.selectionEnd??start,editor.value.length);
-    try{editor.setSelectionRange(start,end);}catch{}
+    const selection=window.LuzaCodeEditorDocument?.clampSelection?.(
+      editor.value,snapshot.selectionStart??0,snapshot.selectionEnd??snapshot.selectionStart??0
+    )||{
+      start:Math.max(0,Math.min(snapshot.selectionStart??0,editor.value.length)),
+      end:Math.max(0,Math.min(snapshot.selectionEnd??snapshot.selectionStart??0,editor.value.length))
+    };
+    try{editor.setSelectionRange(selection.start,selection.end);}catch{}
   }
   updateLines();
   renderFileSystem();
@@ -3164,12 +3168,18 @@ function renderFileSystem(){
 
 function syncTextareaToActiveFile(){
   const file=getFileById(activeFileId);
-  if(!file||!$("#codeEditor")||file.binary) return;
-  const value=$("#codeEditor").value;
-  if(file.content!==value) editorDirty=true;
+  const editor=$("#codeEditor");
+  if(!file||!editor||file.binary)return;
+  const typedSync=window.LuzaCodeEditorDocument?.syncActiveDocument?.(editorProject,activeFileId,editor.value);
+  if(typedSync&&typeof typedSync.updated==="boolean"){
+    if(typedSync.updated)editorDirty=true;
+    return;
+  }
+  const value=editor.value;
+  if(file.content!==value)editorDirty=true;
   file.content=value;
   const primary=getPrimaryFile(editorProject);
-  if(primary) editorProject.code=primary.content;
+  if(primary)editorProject.code=primary.content;
 }
 
 
@@ -3183,25 +3193,41 @@ function updateRuntimeControls(){
 
 function showFileInEditor(file){
   const editor=$("#codeEditor");
-  if(!editor) return;
-  editor.readOnly=!!file?.binary;
-  editor.value=file?.binary
-    ? `[Ficheiro binário importado: ${file.name}]\nTipo: ${file.mimeType||"desconhecido"}\nEste ficheiro será mantido intacto. Use “Baixar” para o exportar.`
-    : (file?.content||"");
-  editor.setAttribute("aria-label",file?.binary?`Ficheiro binário ${file.name}, apenas para leitura`:"Editor de código");
-  if(file&&!file.binary) window.LuzaRuntimeLsp?.openFile(getNodePath(file),getFileExtension(file.name),file.content||"");
+  if(!editor)return;
+  const presentation=window.LuzaCodeEditorDocument?.presentDocument?.(file);
+  if(presentation){
+    editor.readOnly=presentation.readOnly;
+    editor.value=presentation.value;
+    editor.setAttribute("aria-label",presentation.ariaLabel);
+  }else{
+    editor.readOnly=!!file?.binary;
+    editor.value=file?.binary
+      ? `[Ficheiro binário importado: ${file.name}]\nTipo: ${file.mimeType||"desconhecido"}\nEste ficheiro será mantido intacto. Use “Baixar” para o exportar.`
+      : (file?.content||"");
+    editor.setAttribute("aria-label",file?.binary?`Ficheiro binário ${file.name}, apenas para leitura`:"Editor de código");
+  }
+  if(file&&!file.binary)window.LuzaRuntimeLsp?.openFile(getNodePath(file),getFileExtension(file.name),file.content||"");
 }
 
 function loadActiveFile(fileId,focus=false){
   if(!editorProject) return;
   flushPendingTextHistory();
   syncTextareaToActiveFile();
-  const file=getFileById(fileId);
-  if(!file) return;
-  activeFileId=String(file.id);
-  selectedFolderId=file.parentId||null;
-  window.openFileIds=Array.isArray(window.openFileIds)?window.openFileIds.map(String):[];
-  if(!window.openFileIds.includes(String(file.id))) window.openFileIds.push(String(file.id));
+  const typedSelection=window.LuzaCodeEditorDocument?.selectDocument?.(
+    editorProject,fileId,window.openFileIds||[]
+  );
+  const file=typedSelection?getFileById(typedSelection.activeFileId):getFileById(fileId);
+  if(!file)return;
+  if(typedSelection){
+    activeFileId=typedSelection.activeFileId;
+    selectedFolderId=typedSelection.selectedFolderId;
+    window.openFileIds=typedSelection.openFileIds;
+  }else{
+    activeFileId=String(file.id);
+    selectedFolderId=file.parentId||null;
+    window.openFileIds=Array.isArray(window.openFileIds)?window.openFileIds.map(String):[];
+    if(!window.openFileIds.includes(String(file.id)))window.openFileIds.push(String(file.id));
+  }
   showFileInEditor(file);
   updateLines();
   renderFileSystem();
@@ -3674,8 +3700,14 @@ function createFile(){
   else if(ext==="svg") content='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" role="img" aria-label="Imagem de exemplo"><rect width="320" height="120" rx="16" fill="#4f46e5"/><text x="160" y="68" text-anchor="middle" font-family="Arial" font-size="24" fill="white">LUZACODE</text></svg>';
   const binaryAssetExtensions=new Set(["png","jpg","jpeg","gif","webp","avif","ico","bmp","woff","woff2","ttf","otf","mp3","wav","ogg","m4a","aac","mp4","webm","mov","ogv"]);
   if(binaryAssetExtensions.has(ext)) return toast(`Para criar um ficheiro ${ext.toUpperCase()} válido, utilize Importar e selecione um ficheiro real do computador.`);
-  const file={id:createNodeId("file"),name,parentId:folderId,content,order:Date.now()};
-  editorProject.files.push(file);
+  const fileId=createNodeId("file");
+  const createdFile=window.LuzaCodeEditorFiles?.createFile?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],
+    id:fileId,name,parentId:folderId,content,order:Date.now()
+  });
+  if(createdFile&&!createdFile.ok)return toast("Não foi possível criar o ficheiro neste local.");
+  const file=createdFile?.ok?createdFile.item:{id:fileId,name,parentId:folderId,content,order:Date.now()};
+  editorProject.files=createdFile?.ok?createdFile.files:[...(editorProject.files||[]),file];
   if(folderId) expandFolderPath(folderId);
   activeFileId=String(file.id);
   window.openFileIds=Array.isArray(window.openFileIds)?window.openFileIds.map(String):[];
@@ -3701,8 +3733,14 @@ function createFolder(){
   name=cleanNodeName(name);
   if(!name) return toast("Indique um nome para a pasta.");
   if(isNameTaken(name,parentId,"folder")) return toast("Já existe uma pasta com esse nome nesse local.");
-  const folder={id:createNodeId("folder"),name,parentId,order:Date.now()};
-  editorProject.folders.push(folder);
+  const folderId=createNodeId("folder");
+  const createdFolder=window.LuzaCodeEditorFiles?.createFolder?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],
+    id:folderId,name,parentId,order:Date.now()
+  });
+  if(createdFolder&&!createdFolder.ok)return toast("Não foi possível criar a pasta neste local.");
+  const folder=createdFolder?.ok?createdFolder.item:{id:folderId,name,parentId,order:Date.now()};
+  editorProject.folders=createdFolder?.ok?createdFolder.folders:[...(editorProject.folders||[]),folder];
   if(parentId) expandFolderPath(parentId);
   selectedFolderId=String(folder.id);
   renderFileSystem();
@@ -3721,7 +3759,13 @@ function renameNode(type,id){
   name=cleanNodeName(name);
   if(!name) return toast("O nome não pode ficar vazio.");
   if(isNameTaken(name,node.parentId||null,type,node.id)) return toast("Já existe um item com esse nome nesse local.");
-  node.name=name;
+  const renamed=window.LuzaCodeEditorFiles?.renameNode?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],
+    id:String(id),kind:type,name
+  });
+  if(renamed&&!renamed.ok)return toast("Não foi possível actualizar o nome deste item.");
+  if(renamed?.ok){editorProject.files=renamed.files;editorProject.folders=renamed.folders;}
+  else node.name=name;
   editorDirty=true;
   renderFileSystem();
   finishTrackedEdit(historyBefore);
@@ -3738,8 +3782,13 @@ function duplicateFile(id){
   let name=`${base} copy${ext}`;
   let n=2;
   while(isNameTaken(name,source.parentId||null,"file")) name=`${base} copy ${n++}${ext}`;
-  const file={id:createNodeId("file"),name,parentId:source.parentId||null,content:source.content,binary:!!source.binary,mimeType:source.mimeType||"application/octet-stream",order:Date.now()};
-  editorProject.files.push(file);
+  const duplicate=window.LuzaCodeEditorFiles?.duplicateFile?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],
+    sourceId:String(id),newId:createNodeId("file"),order:Date.now()
+  });
+  if(duplicate&&!duplicate.ok)return toast("Não foi possível duplicar este ficheiro.");
+  const file=duplicate?.ok?duplicate.item:{id:createNodeId("file"),name,parentId:source.parentId||null,content:source.content,binary:!!source.binary,mimeType:source.mimeType||"application/octet-stream",order:Date.now()};
+  editorProject.files=duplicate?.ok?duplicate.files:[...(editorProject.files||[]),file];
   activeFileId=String(file.id);
   window.openFileIds=Array.isArray(window.openFileIds)?window.openFileIds.map(String):[];
   window.openFileIds.push(String(file.id));
@@ -3752,16 +3801,24 @@ function duplicateFile(id){
 }
 
 function removeFolderRecursive(folderId){
-  const ids=new Set([String(folderId)]);
-  let changed=true;
-  while(changed){
-    changed=false;
-    (editorProject.folders||[]).forEach(folder=>{
-      if(folder.parentId&&ids.has(String(folder.parentId))&&!ids.has(String(folder.id))){ids.add(String(folder.id));changed=true;}
-    });
+  const typedRemoval=window.LuzaCodeEditorFiles?.removeFolderTree?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],folderId:String(folderId)
+  });
+  if(typedRemoval?.ok){
+    editorProject.files=typedRemoval.files;
+    editorProject.folders=typedRemoval.folders;
+  }else{
+    const ids=new Set([String(folderId)]);
+    let changed=true;
+    while(changed){
+      changed=false;
+      (editorProject.folders||[]).forEach(folder=>{
+        if(folder.parentId&&ids.has(String(folder.parentId))&&!ids.has(String(folder.id))){ids.add(String(folder.id));changed=true;}
+      });
+    }
+    editorProject.folders=editorProject.folders.filter(folder=>!ids.has(String(folder.id)));
+    editorProject.files=editorProject.files.filter(file=>!file.parentId||!ids.has(String(file.parentId)));
   }
-  editorProject.folders=editorProject.folders.filter(folder=>!ids.has(String(folder.id)));
-  editorProject.files=editorProject.files.filter(file=>!file.parentId||!ids.has(String(file.parentId)));
   if(activeFileId&&!getFileById(activeFileId)){
     const next=editorProject.files[0];
     activeFileId=next?String(next.id):null;
@@ -3778,7 +3835,10 @@ function deleteNode(type,id){
     const file=getFileById(id); if(!file) return;
     if(!confirm(`Apagar “${file.name}”?`)) return;
     syncTextareaToActiveFile();
-    editorProject.files=editorProject.files.filter(item=>String(item.id)!==String(id));
+    const removed=window.LuzaCodeEditorFiles?.removeFile?.({
+      files:editorProject.files||[],folders:editorProject.folders||[],fileId:String(id)
+    });
+    editorProject.files=removed?.ok?removed.files:editorProject.files.filter(item=>String(item.id)!==String(id));
     window.openFileIds=(window.openFileIds||[]).filter(openId=>String(openId)!==String(id));
     if(String(activeFileId)===String(id)){
       const next=editorProject.files[0];
@@ -3977,39 +4037,46 @@ function uniqueCopiedFileName(fileName,parentId){
 function moveFileToFolder(fileId,destinationFolderId){
   ensureEditorProject();
   const file=getFileById(fileId);
-  if(!file) return false;
+  if(!file)return false;
+  syncTextareaToActiveFile();
   const parentId=destinationFolderId?String(destinationFolderId):null;
-  const typedValidation=window.LuzaCodeEditorDomain?.validateFileMove?.(
-    editorProject?.files||[],editorProject?.folders||[],String(fileId),parentId
-  );
-  if(typedValidation&&!typedValidation.ok){
+  const typedMove=window.LuzaCodeEditorFiles?.moveFile?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],
+    fileId:String(fileId),destinationFolderId:parentId
+  });
+  if(typedMove&&!typedMove.ok){
     const messages={
       "missing-source":"O ficheiro já não existe.",
       "missing-destination":"A pasta de destino já não existe.",
       "same-parent":"O ficheiro já está nesta pasta."
     };
-    toast(messages[typedValidation.reason]||"Não foi possível mover o ficheiro.");
+    toast(messages[typedMove.reason]||"Não foi possível mover o ficheiro.");
     return false;
   }
-  if(!typedValidation){
-    if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
-    if((file.parentId||null)===(parentId||null)){toast("O ficheiro já está nesta pasta.");return false;}
-  }
+  if(!typedMove&&parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
+  if(!typedMove&&(file.parentId||null)===(parentId||null)){toast("O ficheiro já está nesta pasta.");return false;}
   const historyBefore=beginTrackedEdit();
-  syncTextareaToActiveFile();
   let renamed=false;
-  if(isNameTaken(file.name,parentId,"file",file.id)){
-    file.name=uniqueImportedName(file.name,parentId);
-    renamed=true;
+  if(typedMove?.ok){
+    editorProject.files=typedMove.files;
+    editorProject.folders=typedMove.folders;
+    renamed=typedMove.renamed;
+  }else{
+    if(isNameTaken(file.name,parentId,"file",file.id)){
+      file.name=uniqueImportedName(file.name,parentId);
+      renamed=true;
+    }
+    file.parentId=parentId;
   }
-  file.parentId=parentId;
+  const movedFile=getFileById(fileId)||file;
   if(parentId){selectedFolderId=parentId;expandFolderPath(parentId);}else selectedFolderId=null;
   editorDirty=true;
   renderFileSystem();
   finishTrackedEdit(historyBefore);
-  toast(renamed?`Ficheiro movido e renomeado para “${file.name}” por existir um nome igual.`:`Ficheiro “${file.name}” movido para ${parentId?`“${getFolderById(parentId)?.name||"pasta"}”`:"a raiz do projeto"}.`);
+  toast(renamed?"Ficheiro movido e renomeado para “"+movedFile.name+"” por existir um nome igual.":"Ficheiro “"+movedFile.name+"” movido para "+(parentId?"“"+(getFolderById(parentId)?.name||"pasta")+"”":"a raiz do projecto")+".");
   return true;
 }
+
 function uniqueMovedFolderName(folderName,parentId,ignoreId){
   const dot=folderName.lastIndexOf(".");
   const base=dot>0?folderName.slice(0,dot):folderName;
@@ -4037,11 +4104,13 @@ function moveFolderToFolder(folderId,destinationFolderId){
   ensureEditorProject();
   const folder=getFolderById(folderId);
   if(!folder)return false;
+  syncTextareaToActiveFile();
   const parentId=destinationFolderId?String(destinationFolderId):null;
-  const typedValidation=window.LuzaCodeEditorDomain?.validateFolderMove?.(
-    editorProject?.folders||[],String(folderId),parentId
-  );
-  if(typedValidation&&!typedValidation.ok){
+  const typedMove=window.LuzaCodeEditorFiles?.moveFolder?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],
+    folderId:String(folderId),destinationFolderId:parentId
+  });
+  if(typedMove&&!typedMove.ok){
     const messages={
       "missing-source":"A pasta já não existe.",
       "missing-destination":"A pasta de destino já não existe.",
@@ -4049,41 +4118,58 @@ function moveFolderToFolder(folderId,destinationFolderId){
       "descendant":"Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.",
       "same-parent":"A pasta já está neste local."
     };
-    toast(messages[typedValidation.reason]||"Não foi possível mover a pasta.");
+    toast(messages[typedMove.reason]||"Não foi possível mover a pasta.");
     return false;
   }
-  if(!typedValidation){
-    if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
-    if(parentId===String(folder.id)){toast("Uma pasta não pode ser movida para dentro de si própria.");return false;}
-    const descendants=getDescendantFolderIds(folder.id);
-    if(parentId&&descendants.has(parentId)){toast("Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.");return false;}
-    if((folder.parentId||null)===(parentId||null)){toast("A pasta já está neste local.");return false;}
+  if(!typedMove&&parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
+  if(!typedMove&&parentId===String(folder.id)){toast("Uma pasta não pode ser movida para dentro de si própria.");return false;}
+  if(!typedMove&&parentId&&getDescendantFolderIds(folder.id).has(parentId)){
+    toast("Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.");return false;
   }
+  if(!typedMove&&(folder.parentId||null)===(parentId||null)){toast("A pasta já está neste local.");return false;}
   const historyBefore=beginTrackedEdit();
-  syncTextareaToActiveFile();
   let renamed=false;
-  if(isNameTaken(folder.name,parentId,"folder",folder.id)){folder.name=uniqueMovedFolderName(folder.name,parentId,folder.id);renamed=true;}
-  folder.parentId=parentId;
+  if(typedMove?.ok){
+    editorProject.files=typedMove.files;
+    editorProject.folders=typedMove.folders;
+    renamed=typedMove.renamed;
+  }else{
+    if(isNameTaken(folder.name,parentId,"folder",folder.id)){
+      folder.name=uniqueMovedFolderName(folder.name,parentId,folder.id);
+      renamed=true;
+    }
+    folder.parentId=parentId;
+  }
+  const movedFolder=getFolderById(folderId)||folder;
   selectedFolderId=String(folder.id);
   expandFolderPath(folder.id);
   editorDirty=true;
   renderFileSystem();
   finishTrackedEdit(historyBefore);
-  toast(renamed?"Pasta movida e renomeada para “"+folder.name+"” por já existir uma pasta com esse nome.":"Pasta “"+folder.name+"” e todo o seu conteúdo movidos para "+(parentId?"“"+(getFolderById(parentId)?.name||"pasta")+"”":"a raiz do projecto")+".");
+  toast(renamed?"Pasta movida e renomeada para “"+movedFolder.name+"” por já existir uma pasta com esse nome.":"Pasta “"+movedFolder.name+"” e todo o seu conteúdo movidos para "+(parentId?"“"+(getFolderById(parentId)?.name||"pasta")+"”":"a raiz do projecto")+".");
   return true;
 }
+
 function copyFileToFolder(fileId,destinationFolderId){
   ensureEditorProject();
   syncTextareaToActiveFile();
   const source=getFileById(fileId);
-  if(!source) return false;
+  if(!source)return false;
   const parentId=destinationFolderId?String(destinationFolderId):null;
   if(parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
   const historyBefore=beginTrackedEdit();
-  const file={id:createNodeId("file"),name:uniqueCopiedFileName(source.name,parentId),parentId,content:source.content,binary:!!source.binary,mimeType:source.mimeType||"application/octet-stream",order:Date.now()};
-  editorProject.files.push(file);
+  const typedCopy=window.LuzaCodeEditorFiles?.copyFile?.({
+    files:editorProject.files||[],folders:editorProject.folders||[],
+    fileId:String(fileId),newId:createNodeId("file"),destinationFolderId:parentId,order:Date.now()
+  });
+  if(typedCopy&&!typedCopy.ok){toast("Não foi possível copiar o ficheiro para este local.");return false;}
+  const file=typedCopy?.ok?typedCopy.item:{
+    id:createNodeId("file"),name:uniqueCopiedFileName(source.name,parentId),parentId,
+    content:source.content,binary:!!source.binary,mimeType:source.mimeType||"application/octet-stream",order:Date.now()
+  };
+  editorProject.files=typedCopy?.ok?typedCopy.files:[...(editorProject.files||[]),file];
   selectedFolderId=parentId;
-  if(parentId) expandFolderPath(parentId);
+  if(parentId)expandFolderPath(parentId);
   activeFileId=String(file.id);
   window.openFileIds=Array.isArray(window.openFileIds)?window.openFileIds.map(String):[];
   window.openFileIds.push(String(file.id));
@@ -4091,9 +4177,10 @@ function copyFileToFolder(fileId,destinationFolderId){
   editorDirty=true;
   updateLines();renderFileSystem();
   finishTrackedEdit(historyBefore);
-  toast(`Ficheiro copiado para “${getFolderById(parentId)?.name||"raiz do projeto"}”.`);
+  toast("Ficheiro copiado para “"+(getFolderById(parentId)?.name||"raiz do projecto")+"”.");
   return true;
 }
+
 function pasteFileClipboard(){
   if(!fileClipboard) return false;
   const clipboard={...fileClipboard};
@@ -5335,17 +5422,24 @@ function showMediaPreview(file){
 
 async function executeRuntimeProject(action="start"){
   const framework=String(editorProject?.framework||"este projecto");
-  if(localOnlyMode||!currentUser){
+  const runtimeGate=window.LuzaCodeEditorRuntime?.resolveServiceGate?.({
+    action,
+    localOnly:!!localOnlyMode,
+    authenticated:!!currentUser,
+    configured:!!window.LuzaRuntimeClient?.isConfigured?.(),
+    hasSavedProject:!!currentProjectId
+  })||null;
+  if(runtimeGate?.status==="authentication-required"||(!runtimeGate&&(localOnlyMode||!currentUser))){
     $("#console").textContent="O runtime só funciona com uma conta LUZACODE autenticada. O modo local do Preview continua isolado e não inicia contentores.";
     toast("Entre na sua conta LUZACODE para executar frameworks.");
     return false;
   }
-  if(!window.LuzaRuntimeClient?.isConfigured()){
+  if(runtimeGate?.status==="not-configured"||(!runtimeGate&&!window.LuzaRuntimeClient?.isConfigured?.())){
     $("#console").textContent="O serviço de runtime ainda não está ligado a esta instalação do LUZACODE. Os ficheiros continuam guardados e o modo HTML/CSS/JavaScript mantém-se disponível.";
     toast("O serviço de execução ainda não está configurado.");
     return false;
   }
-  if(!currentProjectId){
+  if(runtimeGate?.status==="save-required"||(!runtimeGate&&!currentProjectId)){
     const saved=await saveProject();
     if(!saved||!currentProjectId){
       toast("Guarde primeiro o projecto antes de iniciar o runtime.");
@@ -5427,12 +5521,34 @@ function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,r
   activePreviewSessionStorageKey=null;
   ensureEditorProject();
   syncTextareaToActiveFile();
-  if(editorProject?.runtimeTarget==="node-build"||editorProject?.runtimeTarget==="expo-native"){
+  const activeFile=previewFileId?getFileById(previewFileId):getFileById(activeFileId);
+  const primaryHtml=getPrimaryFile(editorProject);
+  const activeExt=getFileExtension(activeFile?.name);
+  const plainPreviewExtensions=["json","webmanifest","csv","tsv","txt","xml","gitignore","gitattributes","gitmodules","dockerignore","editorconfig","npmrc","nvmrc","prettierrc","eslintrc","env","example"];
+  const previewPlan=window.LuzaCodeEditorRuntime?.resolvePreviewPlan?.({
+    project:editorProject,
+    activeFile,
+    primaryHtmlFile:primaryHtml,
+    browserRuntimeSupported:!!window.LuzaBrowserRuntime?.supports(editorProject),
+    activeLanguage:getFileLanguage(activeFile),
+    projectLanguage:$("#language")?.value||"html",
+    markdownFile:isMarkdownFileName(activeFile?.name),
+    plainTextFile:plainPreviewExtensions.includes(activeExt)||isPlainTextFilename(activeFile?.name)
+  })||null;
+  if(previewPlan?.kind==="browser-runtime"){
+    executeBrowserRuntimeProject();
+    return;
+  }
+  if(previewPlan?.kind==="browser-runtime-unavailable"){
+    browserRuntimeUnavailable(editorProject);
+    return;
+  }
+  if(!previewPlan&&(editorProject?.runtimeTarget==="node-build"||editorProject?.runtimeTarget==="expo-native")){
     if(window.LuzaBrowserRuntime?.supports(editorProject))executeBrowserRuntimeProject();
     else browserRuntimeUnavailable(editorProject);
     return;
   }
-  if(editorProject?.runtimeReady===false){
+  if(previewPlan?.kind==="runtime-unconfigured"||(!previewPlan&&editorProject?.runtimeReady===false)){
     const framework=String(editorProject.framework||"este modelo");
     $("#console").textContent="Este projecto usa "+framework+". O runtime ainda não está configurado para este modelo.";
     $("#preview").srcdoc='<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:15px system-ui;padding:24px;color:#334155;background:#f8fafc"><h2>Runtime não configurado</h2><p>Configure o serviço de execução para iniciar este modelo.</p></body></html>';
@@ -5441,13 +5557,12 @@ function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,r
   if(routeState) previewPageRouteState=normalizePreviewRouteState(routeState);
   else if(!isRouteNavigation) previewPageRouteState={search:"",hash:""};
   if(historyAction!=="history"&&!isRouteNavigation) resetPreviewHistory();
-  const activeFile=previewFileId?getFileById(previewFileId):getFileById(activeFileId);
-  if(!editorProject.files.length){
+  if(previewPlan?.kind==="empty-project"||(!previewPlan&&!editorProject.files.length)){
     $("#console").textContent="Este projeto está vazio. Crie ou importe um ficheiro HTML, CSS ou JavaScript para começar a executar.";
     $("#preview").srcdoc='<!doctype html><html lang="pt"><body style="font:16px Arial;padding:24px;color:#64748b;background:#fff"><h2>Projeto vazio</h2><p>Crie ou importe ficheiros e clique em Executar.</p></body></html>';
     return;
   }
-  if(activeFile?.binary){
+  if(previewPlan?.kind==="binary-file"||(!previewPlan&&activeFile?.binary)){
     const mime=previewMimeType(activeFile);
     if(mime.startsWith("image/")||mime.startsWith("audio/")||mime.startsWith("video/")||mime.startsWith("font/")){
       $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
@@ -5456,26 +5571,26 @@ function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,r
     $("#console").textContent="Este ficheiro é binário. Pode ser preservado e utilizado como recurso, mas não é código executável.";
     showMediaPreview(activeFile);return;
   }
-  const activeExt=getFileExtension(activeFile?.name);
   const serviceWorkerFile=/^(?:service-worker|serviceworker|sw)\.js$/i.test(activeFile?.name||"");
-  if(serviceWorkerFile){
+  if(previewPlan?.kind==="service-worker"||(!previewPlan&&serviceWorkerFile)){
     $("#console").textContent="Service Worker detectado. O código é mostrado sem ser executado na página. Para testar registo, cache e funcionamento offline, publique/serva o projeto por HTTP(S) numa origem segura.";
     renderTextPreview(activeFile,activeFile.name);return;
   }
-  if(["cjs","jsx","ts","tsx"].includes(activeExt)){
+  if(previewPlan?.kind==="unsupported-source"||(!previewPlan&&["cjs","jsx","ts","tsx"].includes(activeExt))){
     $("#console").textContent=`O ficheiro ${activeFile.name} foi aberto como texto. A pré-visualização V1 não compila CommonJS, JSX ou TypeScript; converta-o para JavaScript de navegador ou adicione uma etapa de compilação compatível.`;
     renderTextPreview(activeFile,activeFile.name);return;
   }
-  if(isMarkdownFileName(activeFile?.name)||["json","webmanifest","csv","tsv","txt","xml","gitignore","gitattributes","gitmodules","dockerignore","editorconfig","npmrc","nvmrc","prettierrc","eslintrc","env","example"].includes(activeExt)||isPlainTextFilename(activeFile?.name)){
+  if(previewPlan?.kind==="text-file"||(!previewPlan&&(isMarkdownFileName(activeFile?.name)||plainPreviewExtensions.includes(activeExt)||isPlainTextFilename(activeFile?.name)))){
     $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
     renderTextPreview(activeFile,activeFile.name);return;
   }
-  if(activeExt==="svg"){
+  if(previewPlan?.kind==="svg-file"||(!previewPlan&&activeExt==="svg")){
     $("#console").textContent=`Pré-visualização de ${activeFile.name}.`;
     showMediaPreview(activeFile);return;
   }
-  const primaryHtml=getPrimaryFile(editorProject);
-  const htmlFile=(activeFile&&["html","htm"].includes(activeExt))?activeFile:(primaryHtml&&["html","htm"].includes(getFileExtension(primaryHtml.name))&&!primaryHtml.binary?primaryHtml:null);
+  const htmlFile=previewPlan
+    ? (previewPlan.kind==="html-project"?previewPlan.file:null)
+    : ((activeFile&&["html","htm"].includes(activeExt))?activeFile:(primaryHtml&&["html","htm"].includes(getFileExtension(primaryHtml.name))&&!primaryHtml.binary?primaryHtml:null));
   const activeLang=getFileLanguage(activeFile);
   if(htmlFile) trackPreviewPage(htmlFile,isRouteNavigation,historyAction,previewPageRouteState);
   else if(isRouteNavigation&&historyAction!=="history") resetPreviewHistory();
@@ -5484,9 +5599,9 @@ function runCode(previewFileId=null,isRouteNavigation=false,historyAction=null,r
   if(htmlFile){
     const composed=composeProjectHtml(editorProject,htmlFile,previewPageRouteState)||"";
     $("#preview").srcdoc=composed;
-  }else if(activeLang==="javascript"||$("#language").value==="javascript"){
+  }else if(previewPlan?.kind==="javascript-file"||(!previewPlan&&(activeLang==="javascript"||$("#language").value==="javascript"))){
     runJavaScriptInPreview(activeFile?.content||"",editorProject,activeFile);
-  }else if(activeLang==="css"){
+  }else if(previewPlan?.kind==="css-file"||(!previewPlan&&activeLang==="css")){
     const safeCss=rewriteCssAssetPaths(editorProject,String(activeFile?.content||""),activeFile).replace(/<\/style/gi,"<\\/style");
     $("#preview").srcdoc=`<!doctype html><html><head><meta charset="utf-8"><style>${safeCss}</style></head><body><div style="font-family:Arial;padding:20px">Pré-visualização do CSS. Crie um <strong>index.html</strong> para aplicar este estilo ao projeto.</div></body></html>`;
   }else{

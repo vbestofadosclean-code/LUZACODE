@@ -46,7 +46,7 @@ jobs:
       - name: Guardar artefacto compilado para Preview isolado
         uses: actions/upload-artifact@v4
         with:
-          name: luzacode-react-typescript-phase6d-dist
+          name: luzacode-react-typescript-phase6g-dist
           path: dist/
           if-no-files-found: error
           retention-days: 5
@@ -55,7 +55,7 @@ jobs:
         env:
           PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase6-preview-artifacts
         run: |
-          mkdir -p /tmp/luzacode-phase6d-dist
+          mkdir -p /tmp/luzacode-phase6g-dist
           cp -R dist/. /tmp/luzacode-phase6d-dist/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -63,5 +63,5 @@ jobs:
           git clean -fdx
           cp -R /tmp/luzacode-phase6d-dist/. .
           git add -A
-          git commit -m "Preview build for React and TypeScript Phase 6D"
+          git commit -m "Preview build for React and TypeScript Phase 6G"
           git push --force origin "$PREVIEW_ARTIFACT_BRANCH"

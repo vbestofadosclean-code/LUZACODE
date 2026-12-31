@@ -10,6 +10,9 @@ import { installEditorHistory } from "./features/editor/editor-history";
 import { installEditorTabs } from "./features/editor/editor-tabs";
 import { installEditorProjectLifecycle } from "./features/editor/editor-project";
 import { installEditorPersistence } from "./features/editor/editor-persistence";
+import { installEditorFiles } from "./features/editor/editor-files";
+import { installEditorDocument } from "./features/editor/editor-document";
+import { installEditorRuntime } from "./features/editor/editor-runtime";
 import { mountReactIsland } from "./react/mount-island";
 
 import "./features/dashboard/dashboard.css";
@@ -30,6 +33,9 @@ installEditorHistory(window);
 installEditorTabs(window);
 installEditorProjectLifecycle(window);
 installEditorPersistence(window);
+installEditorFiles(window);
+installEditorDocument(window);
+installEditorRuntime(window);
 
 function startReactPages(): void {
   mountIsland("dashboardReactIsland", <DashboardPage />);
