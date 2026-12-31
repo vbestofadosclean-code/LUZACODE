@@ -3,7 +3,46 @@ export {};
 declare global {
   type LuzaEnvironment = "preview" | "production";
 
+  interface LuzaReactProjectSummary {
+    id: string;
+    name: string;
+    description: string;
+    framework: string;
+    projectType: string;
+    language: string;
+    fileCount: number;
+    folderCount: number;
+    favorite: boolean;
+    created: string;
+    updated: string;
+  }
+
+  interface LuzaReactManualGroup {
+    id: string;
+    name: string;
+    intro: string;
+    count: number;
+  }
+
+  interface LuzaCodeReactBridge {
+    getProjects(): LuzaReactProjectSummary[];
+    getManualGroups(): LuzaReactManualGroup[];
+    getManualState(): { language: string; shortcutsActive: boolean };
+    openProject(id: string): Promise<boolean> | boolean;
+    downloadProject(id: string): void;
+    toggleFavorite(id: string): void;
+    deleteProject(id: string): Promise<void> | void;
+    createProject(): void;
+    selectManualLanguage(id: string): void;
+    selectShortcutManual(): void;
+  }
+
   interface Window {
+    LuzaCodeReactBridge?: LuzaCodeReactBridge;
+    updateAccountUI?: () => void;
+    renderProjects?: () => void;
+    renderManual?: () => void;
+    renderProfessionalProfile?: () => void;
     luzaPreviewMode?: boolean;
     luzaEnvironment?: LuzaEnvironment;
     luzaSupabase?: unknown | null;
