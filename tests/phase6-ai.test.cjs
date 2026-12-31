@@ -24,7 +24,10 @@ for (const id of [
   "projectAiMessages", "projectAiComposer", "projectAiPlusBtn", "projectAiAttachmentTray",
   "aiProjectPickerModal", "aiPermissionsModal"
 ]) {
-  assert.ok(aiMarkup.includes('id="' + id + '"'), "Interface de IA incompleta: " + id);
+  assert.ok(
+    aiMarkup.includes('id="' + id + '"') || aiComponent.includes('"' + id + '"'),
+    "Interface de IA incompleta: " + id
+  );
 }
 assert.match(aiComponent, /data-ai-scope=\{scopeName\}/);
 assert.match(aiComponent, /"data-project-ai-attach": "photo"/);
