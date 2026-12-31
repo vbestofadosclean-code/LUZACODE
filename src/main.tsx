@@ -1,16 +1,39 @@
 import { DashboardPage } from "./features/dashboard/dashboard-page";
+import { ProjectsPage } from "./features/projects/projects-page";
+import { ManualPage } from "./features/manual/manual-page";
+import { ProfessionalProfilePage } from "./features/profile/profile-page";
+import { SettingsHeader, SettingsNavigation } from "./features/settings/settings-page";
 import { mountReactIsland } from "./react/mount-island";
+
 import "./features/dashboard/dashboard.css";
+import "./features/projects/projects.css";
+import "./features/manual/manual.css";
+import "./features/profile/profile.css";
+import "./features/settings/settings.css";
 
-function startReactDashboard(): void {
-  const container = document.getElementById("dashboardReactIsland");
-  if (!container) return;
+function mountIsland(id: string, node: Parameters<typeof mountReactIsland>[1]): void {
+  const container = document.getElementById(id);
+  if (container) mountReactIsland(container, node);
+}
 
-  mountReactIsland(container, <DashboardPage />);
+function startReactPages(): void {
+  mountIsland("dashboardReactIsland", <DashboardPage />);
+  mountIsland("projectsReactIsland", <ProjectsPage />);
+  mountIsland("manualReactIsland", <ManualPage />);
+  mountIsland("profileReactIsland", <ProfessionalProfilePage />);
+  mountIsland("settingsHeaderReactIsland", <SettingsHeader />);
+  mountIsland("settingsNavReactIsland", <SettingsNavigation />);
+
+  // Reaproveita os dados e controladores existentes depois de os pontos React
+  // estarem montados, sem duplicar chamadas Supabase ou regras de privacidade.
+  window.updateAccountUI?.();
+  window.renderProjects?.();
+  window.renderManual?.();
+  window.renderProfessionalProfile?.();
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", startReactDashboard, { once: true });
+  document.addEventListener("DOMContentLoaded", startReactPages, { once: true });
 } else {
-  startReactDashboard();
+  startReactPages();
 }
