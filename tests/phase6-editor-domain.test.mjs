@@ -5,14 +5,14 @@ import ts from "typescript";
 const source = await readFile("src/features/editor/editor-domain.ts", "utf8");
 const compiled = ts.transpileModule(source, {
   compilerOptions: {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
+    module: 99, // ModuleKind.ESNext
+    target: 9 // ScriptTarget.ES2022,
     strict: true
   },
   reportDiagnostics: true
 });
 const errors = (compiled.diagnostics ?? []).filter(
-  (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error
+  (diagnostic) => diagnostic.category === 1 // DiagnosticCategory.Error
 );
 assert.equal(errors.length, 0, "O domínio do Editor deve transpilar sem erros.");
 
