@@ -6199,13 +6199,14 @@ renderProjects=function(){
   let visible=newest.filter(project=>String(project.name||"").toLocaleLowerCase("pt").includes(query));
   if(mode==="favorites")visible=visible.filter(project=>project.favorite);
   if(mode==="recent")visible=visible.slice(0,5);
-  const grid=$("#projectsGrid");
+  const grid=$("#projectsLegacyGrid");
   if(grid)grid.innerHTML=visible.length?visible.map(projectCard).join(""):`<div class="empty"><strong>${query?"Nenhum projecto encontrado.":mode==="favorites"?"Ainda não tem favoritos.":"Ainda não tem projectos."}</strong><span>${query?"Experimente pesquisar por outro nome.":"Crie um projecto para começar a trabalhar."}</span></div>`;
-  if($("#projectsCount"))$("#projectsCount").textContent=`${visible.length} de ${projects.length} projecto${projects.length===1?"":"s"}`;
+  if($("#projectsLegacyCount"))$("#projectsLegacyCount").textContent=`${visible.length} de ${projects.length} projecto${projects.length===1?"":"s"}`;
   const allHtml=projects.length?newest.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projectos.</strong><span>Crie um projecto para começar.</span></div>`;
   if($("#editProjects"))$("#editProjects").innerHTML=allHtml;
   const favorites=newest.filter(project=>project.favorite);
   if($("#favoritesGrid"))$("#favoritesGrid").innerHTML=favorites.length?favorites.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto como favorito para o encontrar rapidamente.</span></div>`;
+  window.dispatchEvent(new CustomEvent("luzacode:projects-updated"));
 };
 $("#projectsSearch")?.addEventListener("input",()=>renderProjects());
 $("#projectsFilter")?.addEventListener("change",()=>renderProjects());
@@ -6214,6 +6215,7 @@ $("#projectsFilter")?.addEventListener("change",()=>renderProjects());
 const renderManualOriginal=renderManual;
 renderManual=function(){
   renderManualOriginal();
+  window.dispatchEvent(new CustomEvent("luzacode:manual-updated"));
   const nav=$("#manualNav");
   if(nav){
     nav.setAttribute("role","tablist");
@@ -9581,6 +9583,7 @@ projectDeployRender=function(){
       panel.classList.toggle("active",active);
     });
     if(name==="storage")void settingsRefreshStorage();
+    window.dispatchEvent(new CustomEvent("luzacode:settings-category-changed",{detail:{name}}));
   }
   function settingsFormatBytes(value){
     const bytes=Math.max(0,Number(value)||0);
@@ -9840,3 +9843,60 @@ projectDeployRender=function(){
   if(settingsAccountId())void settingsLoad();
   console.info("LUZACODE: definições da Fase 5 inicializadas.");
 })();
+
+
+/* Ponte segura entre as ilhas React e os controladores legados da aplicação.
+   Apenas metadados de apresentação são devolvidos; nunca inclui conteúdo de ficheiros. */
+window.LuzaCodeReactBridge = {
+  getProjects() {
+    return Array.isArray(projects) ? projects.map(project => ({
+      id: String(project.id || ""),
+      name: String(project.name || "Projecto sem nome"),
+      description: String(project.description || ""),
+      framework: String(project.framework || ""),
+      projectType: String(project.projectType || ""),
+      language: String(project.lang || "html"),
+      fileCount: Array.isArray(project.files) ? project.files.length : 0,
+      folderCount: Array.isArray(project.folders) ? project.folders.length : 0,
+      favorite: !!project.favorite,
+      created: String(project.created || ""),
+      updated: String(project.updated || project.created || "")
+    })) : [];
+  },
+  getManualGroups() {
+    return Array.isArray(manual) ? manual.map(group => ({
+      id: String(group.id || ""),
+      name: String(group.name || group.id || "Linguagem"),
+      intro: String(group.intro || ""),
+      count: Array.isArray(group.items) ? group.items.length : 0
+    })) : [];
+  },
+  getManualState() {
+    return {
+      language: String(manualLanguage || "html"),
+      shortcutsActive: !!manualShortcutsActive
+    };
+  },
+  openProject(id) {
+    return openProject(String(id || ""));
+  },
+  downloadProject(id) {
+    return downloadProject(String(id || ""));
+  },
+  toggleFavorite(id) {
+    return toggleFavorite(String(id || ""));
+  },
+  deleteProject(id) {
+    return deleteProject(String(id || ""));
+  },
+  createProject() {
+    const button = document.getElementById("newProjectFromPage") || document.getElementById("newBtn");
+    button?.click();
+  },
+  selectManualLanguage(id) {
+    selectManualLanguage(String(id || "html"));
+  },
+  selectShortcutManual() {
+    selectShortcutManual();
+  }
+};
