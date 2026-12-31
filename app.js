@@ -3230,6 +3230,7 @@ function resetEditor(withStarter=false){
     dirty:false
   });
   editorProject=session.project;
+  editorProject.id=null;
   currentProjectId=session.currentProjectId;
   activeFileId=session.activeFileId;
   selectedFolderId=session.selectedFolderId;
@@ -5596,7 +5597,7 @@ async function openProject(id){
     if(!await saveProject())return false;
   }
   const session=createEditorProjectSession(source,{
-    currentProjectId:String(source.id||"")||null,
+    currentProjectId:source.id?String(source.id):undefined,
     activeFileStrategy:"primary",
     dirty:false
   });

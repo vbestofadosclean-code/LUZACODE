@@ -162,7 +162,7 @@ export function normalizeEditorProject(
 
   const rawFolders = asArray(source.folders);
   const rawFiles = asArray(source.files);
-  project.folders = rawFolders.map((value, index): EditorProjectFolder | null => {
+  const normalizedFolders = rawFolders.map((value, index): EditorProjectFolder | null => {
     const folder = asRecord(value);
     const name = cleanProjectNodeName(folder.name || `pasta-${index + 1}`);
     if (!name) return null;
@@ -173,9 +173,10 @@ export function normalizeEditorProject(
       order: Number.isFinite(folder.order) ? Number(folder.order) : index
     };
   }).filter((folder): folder is EditorProjectFolder => folder !== null);
+  project.folders = normalizedFolders;
 
-  const folderIds = new Set(project.folders.map((folder) => folder.id));
-  project.folders.forEach((folder) => {
+  const folderIds = new Set(normalizedFolders.map((folder) => folder.id));
+  normalizedFolders.forEach((folder) => {
     if (folder.parentId && !folderIds.has(folder.parentId)) folder.parentId = null;
   });
 

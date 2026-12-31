@@ -56,12 +56,12 @@ jobs:
           PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase6-preview-artifacts
         run: |
           mkdir -p /tmp/luzacode-phase6c-dist
-          cp -R dist/. /tmp/luzacode-phase6a-dist/
+          cp -R dist/. /tmp/luzacode-phase6c-dist/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --orphan "$PREVIEW_ARTIFACT_BRANCH"
           git clean -fdx
-          cp -R /tmp/luzacode-phase6a-dist/. .
+          cp -R /tmp/luzacode-phase6c-dist/. .
           git add -A
-          git commit -m "Preview build for React and TypeScript Phase 6B"
+          git commit -m "Preview build for React and TypeScript Phase 6C"
           git push --force origin "$PREVIEW_ARTIFACT_BRANCH"

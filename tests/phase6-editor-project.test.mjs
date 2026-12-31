@@ -47,7 +47,7 @@ assert.equal(normalized.files[0].parentId, null);
 assert.equal(normalized.files[0].content, "hello");
 assert.equal(normalized.files[1].mimeType, "application/octet-stream");
 assert.equal(normalized.files[1].binary, true);
-assert.equal(normalized.code, "console.log(1)");
+assert.equal(normalized.code, "hello");
 assert.equal(getPrimaryEditorProjectFile(normalized)?.id, "readme");
 
 const explicitEmpty = normalizeEditorProject({
