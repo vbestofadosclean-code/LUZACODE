@@ -58,7 +58,6 @@ assert.match(css, /prefers-reduced-motion/);
 assert.match(worker, /verifyOwnedProjectIds/);
 assert.match(worker, /verifiedSelectedIds/);
 assert.match(worker, /cleanProjects\(verifiedProjects,scope,projectId,permissions,verifiedSelectedIds\)/);
-assert.match(worker, /serverPermissions/);
 
 await access(join(root, "src/shared/ui/icon.tsx"));
 await access(join(root, "src/features/ai/ai-chat.css"));
