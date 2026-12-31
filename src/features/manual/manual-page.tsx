@@ -195,7 +195,7 @@ export function ManualPage() {
     <div className="learning-studio">
       <header className="learning-studio-header">
         <div>
-          <span className="eyebrow">CENTRO DE APRENDIZAGEM</span>
+          <span className="eyebrow">BIBLIOTECA DE APRENDIZAGEM</span>
           <h1>Manual de programação</h1>
           <p>Aprende por tecnologia, nível e lição. Pratica no Editor e acompanha o teu progresso.</p>
         </div>
