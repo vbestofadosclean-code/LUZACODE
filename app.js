@@ -4123,7 +4123,8 @@ function moveFolderToFolder(folderId,destinationFolderId){
   }
   if(!typedMove&&parentId&&!getFolderById(parentId)){toast("A pasta de destino já não existe.");return false;}
   if(!typedMove&&parentId===String(folder.id)){toast("Uma pasta não pode ser movida para dentro de si própria.");return false;}
-  if(!typedMove&&parentId&&getDescendantFolderIds(folder.id).has(parentId)){
+  const descendants=getDescendantFolderIds(folder.id);
+  if(!typedMove&&parentId&&descendants.has(parentId)){
     toast("Não é possível mover uma pasta para dentro dela própria ou de uma das suas subpastas.");return false;
   }
   if(!typedMove&&(folder.parentId||null)===(parentId||null)){toast("A pasta já está neste local.");return false;}
