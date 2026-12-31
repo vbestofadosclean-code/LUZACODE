@@ -430,49 +430,7 @@
       </div>
     </section>
     <section id="projectAiArea" class="project-module" data-project-module="ai" hidden>
-      <div class="ai-app-shell ai-project-shell" data-ai-scope="project">
-        <section class="ai-chat-panel" aria-label="Conversa com LUZACODE AI sobre este projecto">
-          <header class="ai-chat-header">
-            <button type="button" class="ai-menu-toggle" data-ai-toggle-menu="project" aria-label="Abrir menu da IA" aria-expanded="false" aria-controls="projectAiMenuDrawer"><span></span><span></span><span></span></button>
-            <div class="ai-chat-identity"><span class="ai-chat-avatar"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-sparkles"></use></svg></span><div><strong>LUZACODE AI</strong><small id="projectAiContextName">Projecto actual</small></div></div>
-            <span class="ai-scope-chip" id="projectAiBranchChip">Projecto actual</span>
-          </header>
-          <div id="projectAiWelcomePanel" class="ai-welcome-panel">
-            <div class="ai-welcome-orb">✦</div><h2>Vamos trabalhar neste projecto.</h2>
-            <p>Faça uma pergunta sobre o projecto, peça ajuda com o código ou planeie a próxima funcionalidade.</p>
-          </div>
-          <div id="projectAiMessages" class="ai-messages" role="log" aria-live="polite" aria-label="Mensagens do projecto" hidden></div>
-          <div class="ai-composer-area">
-            <div id="projectAiAttachmentTray" class="ai-attachment-tray" aria-live="polite"></div>
-            <div class="ai-composer-card">
-              <div class="ai-composer-toolbar">
-                <div class="ai-attach-wrap">
-                  <button type="button" class="ai-plus-btn" id="projectAiPlusBtn" aria-label="Adicionar anexo" aria-expanded="false" aria-controls="projectAiAttachMenu">＋</button>
-                  <div id="projectAiAttachMenu" class="ai-attach-menu" hidden>
-                    <button type="button" data-project-ai-attach="photo"><span><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-image"></use></svg></span><strong>Fotos</strong><small>Adicionar imagens</small></button>
-                    <button type="button" data-project-ai-attach="file"><span><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-file-text"></use></svg></span><strong>Ficheiros</strong><small>Código e documentos de texto</small></button>
-                  </div>
-                </div>
-              </div>
-              <textarea id="projectAiComposer" rows="2" maxlength="8000" placeholder="Escreva a sua mensagem sobre este projecto..." aria-label="Escrever mensagem"></textarea>
-              <div class="ai-composer-bottom"><small>Enter para enviar · Shift + Enter para nova linha</small><button type="button" id="projectAiSendBtn" class="ai-send-btn" disabled aria-label="Enviar mensagem"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-send"></use></svg></button></div>
-            </div>
-          </div>
-        </section>
-        <button type="button" class="ai-menu-backdrop" data-ai-close-menu="project" aria-label="Fechar menu" hidden></button>
-        <aside class="ai-menu-drawer" id="projectAiMenuDrawer" aria-label="Menu da IA deste projecto" hidden>
-          <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="project" aria-label="Fechar menu">×</button></div>
-          <button type="button" class="ai-menu-new-chat" data-ai-new-chat="project"><span>＋</span> Nova conversa</button>
-          <div class="ai-menu-section-label">CONVERSAS</div>
-          <div id="projectAiHistoryList" class="ai-history-list" aria-label="Conversas deste projecto"></div>
-          <div class="ai-menu-drawer-footer">
-            <button type="button" class="ai-menu-permissions" data-ai-open-permissions="project"><span><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-settings"></use></svg></span> Permissões da IA</button>
-            <p>A IA mantém o foco apenas neste projecto.</p>
-          </div>
-        </aside>
-      </div>
-      <input id="projectAiPhotoInput" type="file" accept="image/*" multiple hidden>
-      <input id="projectAiFileInput" type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden>
+      <div id="projectAiReactIsland" class="ai-react-island"></div>
     </section>
     <section id="projectSettingsArea" class="project-module" data-project-module="settings" hidden>
       <div class="project-module-heading"><span class="eyebrow">CONFIGURAÇÃO</span><h1>Definições do projecto</h1><p>Personalize as informações e as preferências deste projecto.</p></div>
@@ -531,51 +489,7 @@
 </section>
 
 <section id="ai" class="page">
-  <div class="ai-app-shell ai-global-shell" data-ai-scope="global">
-    <section class="ai-chat-panel" aria-label="Conversa com LUZACODE AI">
-      <header class="ai-chat-header">
-        <button type="button" class="ai-menu-toggle" data-ai-toggle-menu="global" aria-label="Abrir menu da IA" aria-expanded="false" aria-controls="aiMenuDrawer"><span></span><span></span><span></span></button>
-        <div class="ai-chat-identity"><span class="ai-chat-avatar">✦</span><div><strong>LUZACODE AI</strong><small>Assistente de desenvolvimento</small></div></div>
-      </header>
-      <div id="aiWelcomePanel" class="ai-welcome-panel">
-        <div class="ai-welcome-orb">✦</div><h2>Em que posso ajudar?</h2>
-        <p>Converse sobre programação, aprendizagem e os seus projectos.</p>
-      </div>
-      <div id="aiMessages" class="ai-messages" role="log" aria-live="polite" aria-label="Mensagens da conversa" hidden></div>
-      <div class="ai-composer-area">
-        <div id="aiAttachedProjects" class="ai-attached-projects" hidden></div>
-        <div id="aiAttachmentTray" class="ai-attachment-tray" aria-live="polite"></div>
-        <div class="ai-composer-card">
-          <div class="ai-composer-toolbar">
-            <div class="ai-attach-wrap">
-              <button type="button" class="ai-plus-btn" id="aiPlusBtn" aria-label="Adicionar anexo" aria-expanded="false" aria-controls="aiAttachMenu">＋</button>
-              <div id="aiAttachMenu" class="ai-attach-menu" hidden>
-                <button type="button" data-ai-attach="photo"><span>▧</span><strong>Fotos</strong><small>Adicionar imagens</small></button>
-                <button type="button" data-ai-attach="file"><span>▤</span><strong>Ficheiros</strong><small>Código e documentos de texto</small></button>
-                <button type="button" data-ai-attach="project"><span>▣</span><strong>Projecto</strong><small>Escolher projecto para analisar</small></button>
-              </div>
-            </div>
-          </div>
-          <textarea id="aiComposer" rows="2" maxlength="8000" placeholder="Escreva a sua mensagem para o LUZACODE AI..." aria-label="Escrever mensagem"></textarea>
-          <div class="ai-composer-bottom"><small>Enter para enviar · Shift + Enter para nova linha</small><button type="button" id="aiSendBtn" class="ai-send-btn" disabled aria-label="Enviar mensagem"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-send"></use></svg></button></div>
-        </div>
-      </div>
-    </section>
-    <button type="button" class="ai-menu-backdrop" data-ai-close-menu="global" aria-label="Fechar menu" hidden></button>
-    <aside class="ai-menu-drawer" id="aiMenuDrawer" aria-label="Menu do LUZACODE AI" hidden>
-      <div class="ai-menu-drawer-heading"><strong>Menu</strong><button type="button" data-ai-close-menu="global" aria-label="Fechar menu">×</button></div>
-      <button type="button" class="ai-menu-new-chat" data-ai-new-chat="global"><span><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-plus"></use></svg></span> Nova conversa</button><button type="button" class="ai-menu-permissions ai-menu-plugins" data-ai-open-plugins><span><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-settings"></use></svg></span> Plugins</button>
-      <div class="ai-menu-section-label">CONVERSAS</div>
-      <div class="ai-history-search"><span>⌕</span><input type="search" id="aiHistorySearch" placeholder="Pesquisar conversas" aria-label="Pesquisar conversas"></div>
-      <div id="aiHistoryList" class="ai-history-list" aria-label="Conversas anteriores"></div>
-      <div class="ai-menu-drawer-footer">
-        <button type="button" class="ai-menu-permissions" data-ai-open-permissions="global"><span><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-settings"></use></svg></span> Permissões da IA</button>
-        <p>As conversas ficam guardadas neste navegador, separadas por conta. Não envie palavras-passe ou tokens.</p>
-      </div>
-    </aside>
-  </div>
-  <input id="globalAiPhotoInput" type="file" accept="image/*" multiple hidden>
-  <input id="globalAiFileInput" type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden>
+  <div id="aiReactIsland" class="ai-react-island"></div>
 </section>
 
 <section id="profile" class="page">
