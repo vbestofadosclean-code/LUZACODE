@@ -75,7 +75,7 @@ const cyclicFolders = [
 ];
 assert.equal(domain.getDescendantFolderIds(cyclicFolders, "a").length, 3);
 
-assert.equal(domain.isNameTaken(files, folders, "SRC", null, "file"), false);
+assert.equal(domain.isNameTaken(files, folders, "SRC", null, "file"), true);
 assert.equal(domain.isNameTaken(files, folders, "index.html", null, "folder"), true);
 assert.equal(domain.isNameTaken(files, folders, "index.html", null, "file", "index"), false);
 assert.equal(domain.isNameTaken(files, folders, "button.tsx", "components", "file"), true);

@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - migration/react-typescript-phase6-editor
+  pull_request:
+    branches:
+      - migration/react-typescript-phase5-editor
   workflow_dispatch:
 
 permissions:
