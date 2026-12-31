@@ -17,6 +17,29 @@ for (const id of ["aiReactIsland", "projectAiReactIsland"]) {
 assert.match(html, /<section id="projectAiArea" class="project-module" data-project-module="ai" hidden>/,
   "O módulo de IA deve continuar dentro da navegação do projecto.");
 
+// A lista principal de projectos foi substituída por uma ilha React na Fase 3.
+// O primeiro renderizador legado é chamado durante o arranque, antes de o
+// adaptador React posterior ser instalado; por isso não pode exigir #projectsGrid.
+assert.match(html, /id="projectsReactIsland"/);
+assert.doesNotMatch(html, /id="projectsGrid"/);
+const originalProjectsRenderer = app.match(/function renderProjects\(\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+assert.ok(originalProjectsRenderer, "O renderizador legado inicial de projectos deve continuar disponível.");
+assert.match(originalProjectsRenderer, /if\(projectsGrid\)projectsGrid\.innerHTML=html/);
+assert.match(originalProjectsRenderer, /if\(editGrid\)editGrid\.innerHTML=html/);
+assert.match(originalProjectsRenderer, /if\(favoritesGrid\)favoritesGrid\.innerHTML=/);
+assert.match(originalProjectsRenderer, /luzacode:projects-updated/);
+const initialProjectsRender = app.indexOf("resetEditor(!starterProjectAlreadyCreated&&projects.length===0); renderProjects();");
+const reactProjectsRenderer = app.indexOf("renderProjects=function(){");
+assert.ok(initialProjectsRender > 0 && reactProjectsRenderer > initialProjectsRender,
+  "O render inicial ocorre antes do adaptador React e tem de ser seguro sem #projectsGrid.");
+
+// Uma excepção posterior ao login não deve voltar a apresentar o formulário como
+// se a palavra-passe estivesse errada quando a sessão Supabase já é válida.
+assert.match(app, /function handleSupabaseSessionPreparationError\(error,session\)/);
+assert.match(app, /if\(sessionUid&&currentUser\?\.uid===sessionUid\)/);
+assert.match(app, /document\.body\.classList\.remove\("auth-required","public-profile-route"\)/);
+assert.match(app, /handleSupabaseSessionPreparationError\(error,session\)/);
+
 for (const id of [
   "aiMessages", "projectAiMessages", "aiWelcomePanel", "projectAiWelcomePanel",
   "aiComposer", "projectAiComposer", "aiPlusBtn", "projectAiPlusBtn",
