@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker=await readFile("workers/ai-api.js","utf8");
+const chatStart=worker.indexOf("async function handleChat(request,env,cors){");
+assert.ok(chatStart>=0);
+const routeAt=worker.indexOf('if(body.scope==="learning")return await handleLearningChat(auth,env,cors,body);',chatStart);
+const permissionsAt=worker.indexOf("loadAIPermissions(auth,env,scope,projectId)",chatStart);
+assert.ok(routeAt>=0&&permissionsAt>routeAt,"O ramo learning tem de sair antes de carregar permissões.");
+const handlerStart=worker.indexOf("async function handleLearningChat(auth,env,cors,body){");
+const handlerEnd=worker.indexOf("\nasync function handleChat(",handlerStart);
+assert.ok(handlerStart>=0&&handlerEnd>handlerStart);
+const learningHandler=worker.slice(handlerStart,handlerEnd);
+for(const forbidden of [
+  "loadAIPermissions","verifyOwnedProjectIds","aiBuildProjectContext","aiPluginTools",
+  "cleanAttachments","body.projects","body.projectId","body.attachments","selectedProjectIds"
+]) assert.equal(learningHandler.includes(forbidden),false,"O Professor IA não deve chamar/ler: "+forbidden);
+assert.match(learningHandler,/scope|Professor IA|Professor/);
+assert.match(learningHandler,/cleanHistory/);
+assert.match(learningHandler,/max_tokens:2500/);
+assert.equal(learningHandler.includes("tools:"),false);
+
+const app=await readFile("app.js","utf8");
+const manual=await readFile("src/features/manual/manual-page.tsx","utf8");
+const ai=await readFile("src/features/ai/ai-chat-page.tsx","utf8");
+assert.match(app,/if\(scope==="learning"\)\{[\s\S]*return \{[\s\S]*scope:"learning"/);
+assert.match(app,/learningContext:\{/);
+assert.match(app,/learning-v1:/);
+assert.match(ai,/<AiChatExperience scope=/);
+assert.match(ai,/learningAiComposer/);
+assert.match(ai,/data-ai-scope/);
+assert.match(manual,/setLearningAIContext/);
+assert.match(manual,/scope="learning"/);
+assert.match(manual,/setLessonCompleted/);
+assert.match(manual,/setProjectMilestoneCompleted/);
+process.stdout.write("Professor IA — âmbito dedicado, contexto de lição limitado e sem acesso a projectos, ficheiros, permissões ou plugins: aprovado.\n");

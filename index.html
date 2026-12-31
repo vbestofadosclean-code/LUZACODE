@@ -455,23 +455,18 @@
 </section>
 
 <section id="manual" class="page">
-  <div class="page-head manual-v3-page-head">
-    <div><span class="eyebrow">APRENDER</span><h1>Manual de códigos</h1><p>Explicações simples, exemplos e a finalidade de cada comando.</p></div>
-    <label class="manual-filter-control" for="manualFilter"><span>LINGUAGEM</span>
-      <select id="manualFilter"><option value="all">Todas as linguagens</option><option value="html">HTML</option><option value="css">CSS</option><option value="javascript">JavaScript</option><option value="python">Python</option></select>
-    </label>
+  <div id="manualReactIsland" class="learning-studio-island"></div>
+  <div id="manualLegacyCompatibility" hidden aria-hidden="true">
+    <select id="manualFilter" tabindex="-1" aria-hidden="true">
+      <option value="all">Todas as linguagens</option>
+      <option value="html">HTML</option><option value="css">CSS</option>
+      <option value="javascript">JavaScript</option><option value="typescript">TypeScript</option>
+      <option value="python">Python</option><option value="react">React</option>
+      <option value="nextjs">Next.js</option>
+    </select>
+    <div id="manualContent"></div>
+    <aside id="manualNav"></aside>
   </div>
-  <div class="manual-v3">
-    <div id="manualReactIsland" class="manual-react-island"></div>
-    <main class="manual-v3-content">
-      <div class="manual-v3-content-heading">
-        <div><span class="manual-v3-content-eyebrow">EXPLICAÇÕES E EXEMPLOS</span><h2>Aprende passo a passo</h2><p>Consulta os temas, experimenta os exemplos e envia código directamente para o editor.</p></div>
-        <span class="manual-v3-learning-badge"><span aria-hidden="true">✦</span> Aprender ao teu ritmo</span>
-      </div>
-      <div id="manualContent" class="manual-content"></div>
-    </main>
-  </div>
-  <aside class="manual-nav manual-nav-legacy" id="manualNav" aria-hidden="true" hidden></aside>
 </section>
 
 <section id="courses" class="page">

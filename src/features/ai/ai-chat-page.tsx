@@ -1,6 +1,6 @@
 import { Icon } from "../../shared/ui/icon";
 
-type AiScope = "global" | "project";
+export type AiScope = "global" | "project" | "learning";
 
 function AttachMenu({ scope }: { scope: AiScope }) {
   const project = scope === "project";
@@ -11,7 +11,7 @@ function AttachMenu({ scope }: { scope: AiScope }) {
         <strong>Fotos</strong>
         <small>Adicionar imagens</small>
       </button>
-      <button type="button" {...(project ? { "data-project-ai-attach": "file" } : { "data-ai-attach": "file" })}>
+      <button type="button" className="ai-attach-item" {...(project ? { "data-project-ai-attach": "file" } : { "data-ai-attach": "file" })}>
         <span><Icon name="file" size={17} /></span>
         <strong>Ficheiros</strong>
         <small>Código e documentos de texto</small>
@@ -29,30 +29,26 @@ function AttachMenu({ scope }: { scope: AiScope }) {
 
 function ChatMenu({ scope }: { scope: AiScope }) {
   const project = scope === "project";
-  const drawerId = project ? "projectAiMenuDrawer" : "aiMenuDrawer";
-  const title = project ? "Menu deste projecto" : "Menu do LUZACODE AI";
+  const learning = scope === "learning";
+  const drawerId = project ? "projectAiMenuDrawer" : learning ? "learningAiMenuDrawer" : "aiMenuDrawer";
+  const historyId = project ? "projectAiHistoryList" : learning ? "learningAiHistoryList" : "aiHistoryList";
+  const title = project ? "Menu deste projecto" : learning ? "Menu do Professor IA" : "Menu do LUZACODE AI";
 
   return (
     <>
-      <button
-        type="button"
-        className="ai-menu-backdrop"
-        data-ai-close-menu={scope}
-        aria-label="Fechar menu"
-        hidden
-      />
+      <button type="button" className="ai-menu-backdrop" data-ai-close-menu={scope} aria-label="Fechar menu" hidden />
       <aside className="ai-menu-drawer ai-react-drawer" id={drawerId} aria-label={title} hidden>
         <div className="ai-menu-drawer-heading">
           <div className="ai-react-drawer-title">
-            <span className="ai-react-drawer-mark"><Icon name="sparkles" size={17} /></span>
-            <strong>{project ? "Assistente do projecto" : "LUZACODE AI"}</strong>
+            <span className="ai-react-drawer-mark"><Icon name={learning ? "graduation-cap" : "sparkles"} size={17} /></span>
+            <strong>{project ? "Assistente do projecto" : learning ? "Professor IA" : "LUZACODE AI"}</strong>
           </div>
           <button type="button" data-ai-close-menu={scope} aria-label="Fechar menu"><Icon name="plus" size={17} /></button>
         </div>
         <button type="button" className="ai-menu-new-chat" data-ai-new-chat={scope}>
           <span><Icon name="plus" size={17} /></span> Nova conversa
         </button>
-        {!project && (
+        {!project && !learning && (
           <button type="button" className="ai-menu-permissions ai-menu-plugins" data-ai-open-plugins>
             <span><Icon name="plug" size={17} /></span> Plugins
           </button>
@@ -61,21 +57,19 @@ function ChatMenu({ scope }: { scope: AiScope }) {
         {!project && (
           <label className="ai-history-search">
             <Icon name="search" size={15} />
-            <input type="search" id="aiHistorySearch" placeholder="Pesquisar conversas" aria-label="Pesquisar conversas" />
+            <input type="search" id={learning ? "learningAiHistorySearch" : "aiHistorySearch"} placeholder="Pesquisar conversas" aria-label="Pesquisar conversas" />
           </label>
         )}
-        <div
-          id={project ? "projectAiHistoryList" : "aiHistoryList"}
-          className="ai-history-list"
-          aria-label={project ? "Conversas deste projecto" : "Conversas anteriores"}
-        />
+        <div id={historyId} className="ai-history-list" aria-label={project ? "Conversas deste projecto" : learning ? "Conversas de aprendizagem" : "Conversas anteriores"} />
         <div className="ai-menu-drawer-footer">
-          <button type="button" className="ai-menu-permissions" data-ai-open-permissions={scope}>
+          {!learning && <button type="button" className="ai-menu-permissions" data-ai-open-permissions={scope}>
             <span><Icon name="shield" size={17} /></span> Permissões da IA
-          </button>
-          <p>{project
-            ? "A IA mantém o foco neste projecto. As permissões deste espaço são independentes das permissões globais."
-            : "As conversas são separadas por conta. Não envies palavras-passe, tokens ou credenciais."}</p>
+          </button>}
+          <p>{learning
+            ? "O Professor IA recebe apenas o contexto da lição seleccionada e as mensagens desta conversa. Não acede aos teus projectos, ficheiros, plugins ou bases de dados."
+            : project
+              ? "A IA mantém o foco neste projecto. As permissões deste espaço são independentes das permissões globais."
+              : "As conversas são separadas por conta. Não envies palavras-passe, tokens ou credenciais."}</p>
         </div>
       </aside>
     </>
@@ -84,107 +78,95 @@ function ChatMenu({ scope }: { scope: AiScope }) {
 
 export function AiChatExperience({ scope }: { scope: AiScope }) {
   const project = scope === "project";
-  const messagesId = project ? "projectAiMessages" : "aiMessages";
-  const welcomeId = project ? "projectAiWelcomePanel" : "aiWelcomePanel";
-  const composerId = project ? "projectAiComposer" : "aiComposer";
-  const sendId = project ? "projectAiSendBtn" : "aiSendBtn";
-  const plusId = project ? "projectAiPlusBtn" : "aiPlusBtn";
-  const attachmentId = project ? "projectAiAttachmentTray" : "aiAttachmentTray";
-  const photoInputId = project ? "projectAiPhotoInput" : "globalAiPhotoInput";
-  const fileInputId = project ? "projectAiFileInput" : "globalAiFileInput";
-  const scopeName = project ? "project" : "global";
+  const learning = scope === "learning";
+  const messagesId = project ? "projectAiMessages" : learning ? "learningAiMessages" : "aiMessages";
+  const welcomeId = project ? "projectAiWelcomePanel" : learning ? "learningAiWelcomePanel" : "aiWelcomePanel";
+  const composerId = project ? "projectAiComposer" : learning ? "learningAiComposer" : "aiComposer";
+  const sendId = project ? "projectAiSendBtn" : learning ? "learningAiSendBtn" : "aiSendBtn";
+  const plusId = project ? "projectAiPlusBtn" : learning ? "learningAiPlusBtn" : "aiPlusBtn";
+  const attachmentId = project ? "projectAiAttachmentTray" : learning ? "learningAiAttachmentTray" : "aiAttachmentTray";
+  const photoInputId = project ? "projectAiPhotoInput" : learning ? "learningAiPhotoInput" : "globalAiPhotoInput";
+  const fileInputId = project ? "projectAiFileInput" : learning ? "learningAiFileInput" : "globalAiFileInput";
+  const scopeName = scope;
 
   return (
-    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4" : "ai-app-shell ai-global-shell ai-react-v4"} data-ai-scope={scopeName}>
-      <section className="ai-chat-panel" aria-label={project ? "Conversa com LUZACODE AI sobre este projecto" : "Conversa com LUZACODE AI"}>
+    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4" : learning ? "ai-app-shell ai-learning-shell ai-react-v4" : "ai-app-shell ai-global-shell ai-react-v4"} data-ai-scope={scopeName}>
+      <section className="ai-chat-panel" aria-label={project ? "Conversa sobre este projecto" : learning ? "Conversa com o Professor IA de Aprendizagem" : "Conversa com LUZACODE AI"}>
         <header className="ai-chat-header ai-react-header">
-          <button
-            type="button"
-            className="ai-menu-toggle"
-            data-ai-toggle-menu={scope}
-            aria-label="Abrir menu da IA"
-            aria-expanded="false"
-            aria-controls={project ? "projectAiMenuDrawer" : "aiMenuDrawer"}
-          >
+          <button type="button" className="ai-menu-toggle" data-ai-toggle-menu={scope} aria-label="Abrir menu da IA" aria-expanded="false" aria-controls={project ? "projectAiMenuDrawer" : learning ? "learningAiMenuDrawer" : "aiMenuDrawer"}>
             <span /><span /><span />
           </button>
           <div className="ai-chat-identity">
-            <span className="ai-chat-avatar"><Icon name="sparkles" size={19} /></span>
+            <span className="ai-chat-avatar"><Icon name={learning ? "graduation-cap" : "sparkles"} size={19} /></span>
             <div>
-              <strong>LUZACODE AI</strong>
-              <small>{project ? <span id="projectAiContextName">Projecto actual</span> : "Assistente de desenvolvimento"}</small>
+              <strong>{learning ? "Professor IA" : "LUZACODE AI"}</strong>
+              <small>{project ? <span id="projectAiContextName">Projecto actual</span> : learning ? "Tutor de programação" : "Assistente de desenvolvimento"}</small>
             </div>
           </div>
           {project
             ? <span className="ai-scope-chip" id="projectAiBranchChip">Projecto actual</span>
-            : <span className="ai-react-context-chip"><Icon name="shield" size={13} /> Assistente principal</span>}
+            : learning
+              ? <span className="ai-react-context-chip"><Icon name="shield-check" size={13} /> Aprendizagem isolada</span>
+              : <span className="ai-react-context-chip"><Icon name="shield" size={13} /> Assistente principal</span>}
         </header>
 
         <div id={welcomeId} className="ai-welcome-panel ai-react-welcome">
-          <span className="ai-react-welcome-kicker">{project ? "CONTEXTO DO PROJECTO" : "O TEU ASSISTENTE DE DESENVOLVIMENTO"}</span>
-          <div className="ai-welcome-orb"><Icon name="sparkles" size={27} /></div>
-          <h2>{project ? "Vamos trabalhar neste projecto." : "Em que posso ajudar?"}</h2>
+          <span className="ai-react-welcome-kicker">{project ? "CONTEXTO DO PROJECTO" : learning ? "APRENDER COM ORIENTAÇÃO" : "O TEU ASSISTENTE DE DESENVOLVIMENTO"}</span>
+          <div className="ai-welcome-orb"><Icon name={learning ? "graduation-cap" : "sparkles"} size={27} /></div>
+          <h2>{project ? "Vamos trabalhar neste projecto." : learning ? "Vamos aprender passo a passo." : "Em que posso ajudar?"}</h2>
           <p>{project
             ? "Faz perguntas sobre este projecto, pede ajuda com o código ou planeia a próxima funcionalidade."
-            : "Conversa sobre programação, aprendizagem e os teus projectos. Podes pedir explicações, ideias e sugestões de código."}</p>
+            : learning
+              ? "Pede uma explicação mais simples, uma pista para o exercício ou uma revisão do teu raciocínio. O professor adapta a explicação ao nível e à lição que estás a estudar."
+              : "Conversa sobre programação, aprendizagem e os teus projectos. Podes pedir explicações, ideias e sugestões de código."}</p>
           <div className="ai-react-prompt-note">
-            <span><Icon name={project ? "code" : "graduation-cap"} size={16} /></span>
+            <span><Icon name={learning ? "book-open" : project ? "code" : "graduation-cap"} size={16} /></span>
             <small>{project
               ? "A IA utiliza apenas o contexto e as permissões deste projecto."
-              : "Anexa um projecto quando quiseres que a IA analise o seu contexto."}</small>
+              : learning
+                ? "Só recebe o contexto da lição seleccionada e as mensagens desta conversa. Não lê os teus projectos nem ficheiros."
+                : "Anexa um projecto quando quiseres que a IA analise o seu contexto."}</small>
           </div>
+          {learning && <div className="ai-learning-prompts">
+            <button type="button" data-ai-prompt="Explica este conceito de outra forma, com um exemplo simples.">Explica de outra forma</button>
+            <button type="button" data-ai-prompt="Dá-me uma pista para começar o exercício, sem resolver tudo.">Dá-me uma pista</button>
+            <button type="button" data-ai-prompt="Faz três perguntas curtas para confirmar se percebi a lição.">Testa o que aprendi</button>
+          </div>}
         </div>
 
-        <div id={messagesId} className="ai-messages ai-react-messages" role="log" aria-live="polite" aria-label={project ? "Mensagens do projecto" : "Mensagens da conversa"} hidden />
+        <div id={messagesId} className="ai-messages ai-react-messages" role="log" aria-live="polite" aria-label={project ? "Mensagens do projecto" : learning ? "Mensagens de aprendizagem" : "Mensagens da conversa"} hidden />
 
         <div className="ai-composer-area ai-react-composer-area">
-          {!project && <div id="aiAttachedProjects" className="ai-attached-projects" hidden />}
-          <div id={attachmentId} className="ai-attachment-tray" aria-live="polite" />
+          {!project && !learning && <div id="aiAttachedProjects" className="ai-attached-projects" hidden />}
+          {!learning && <div id={attachmentId} className="ai-attachment-tray" aria-live="polite" />}
           <div className="ai-composer-card ai-react-composer">
-            <div className="ai-composer-toolbar">
+            {!learning && <div className="ai-composer-toolbar">
               <div className="ai-attach-wrap">
-                <button
-                  type="button"
-                  className="ai-plus-btn ai-react-plus"
-                  id={plusId}
-                  aria-label="Adicionar anexo"
-                  aria-expanded="false"
-                  aria-controls={project ? "projectAiAttachMenu" : "aiAttachMenu"}
-                >
+                <button type="button" className="ai-plus-btn ai-react-plus" id={plusId} aria-label="Adicionar anexo" aria-expanded="false" aria-controls={project ? "projectAiAttachMenu" : "aiAttachMenu"}>
                   <Icon name="plus" size={19} />
                 </button>
                 <AttachMenu scope={scope} />
               </div>
               <span className="ai-react-composer-hint"><Icon name="paperclip" size={13} /> {project ? "Anexos deste projecto" : "Anexos e projectos opcionais"}</span>
-            </div>
-            <textarea
-              id={composerId}
-              rows={2}
-              maxLength={8000}
-              placeholder={project ? "Escreve uma mensagem sobre este projecto..." : "Escreve a tua mensagem para o LUZACODE AI..."}
-              aria-label="Escrever mensagem"
-            />
+            </div>}
+            <textarea id={composerId} rows={2} maxLength={8000} placeholder={project ? "Escreve uma mensagem sobre este projecto..." : learning ? "Pergunta sobre a lição, o exemplo ou o exercício..." : "Escreve a tua mensagem para o LUZACODE AI..."} aria-label={learning ? "Escrever pergunta ao Professor IA" : "Escrever mensagem"} />
             <div className="ai-composer-bottom ai-react-composer-bottom">
-              <small>Enter para enviar · Shift + Enter para nova linha</small>
-              <button type="button" id={sendId} className="ai-send-btn ai-react-send" disabled aria-label="Enviar mensagem">
-                <Icon name="send" size={17} />
-              </button>
+              <small>{learning ? "Enter para enviar · Shift + Enter para nova linha" : "Enter para enviar · Shift + Enter para nova linha"}</small>
+              <button type="button" id={sendId} className="ai-send-btn ai-react-send" disabled aria-label="Enviar mensagem"><Icon name="send" size={17} /></button>
             </div>
           </div>
           <p className="ai-react-footer-note">{project
             ? "As alterações ao projecto exigem as permissões correspondentes e confirmação."
-            : "A IA só acede aos projectos e ficheiros que as tuas permissões autorizam."}</p>
+            : learning
+              ? "O Professor IA não executa o teu código nem acede ao Editor. Usa as explicações e testa o exemplo em separado."
+              : "A IA só acede aos projectos e ficheiros que as tuas permissões autorizam."}</p>
         </div>
       </section>
       <ChatMenu scope={scope} />
-      <input id={photoInputId} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
-      <input
-        id={fileInputId}
-        type="file"
-        accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example"
-        multiple
-        hidden
-      />
+      {!learning && <>
+        <input id={photoInputId} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+        <input id={fileInputId} type="file" accept=".txt,.md,.markdown,.json,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.csv,.sql,.log,.svg,.sh,.toml,.ini,.config,.gitignore,.env.example" multiple hidden />
+      </>}
     </div>
   );
 }
