@@ -5,6 +5,7 @@ const html = fs.readFileSync("index.html", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const css = fs.readFileSync("style.css", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261229153000_phase2_security_foundation.sql", "utf8");
+const settingsPage = fs.readFileSync("src/features/settings/settings-page.tsx", "utf8");
 
 const categories = [
   ["account", "Conta", "settingsPanelAccount"],
@@ -20,9 +21,16 @@ const categories = [
 ];
 
 for (const [key, label, panelId] of categories) {
-  assert.ok(html.includes('data-settings-tab="' + key + '"'), "Categoria em falta: " + label);
+  assert.ok(settingsPage.includes('id: "' + key + '"'), "Categoria React em falta: " + label);
+  assert.ok(settingsPage.includes('label: "' + label + '"'), "Nome da categoria React em falta: " + label);
   assert.ok(html.includes('id="' + panelId + '"'), "Painel em falta: " + label);
 }
+
+
+assert.match(html, /id="settingsNavReactIsland"/);
+assert.match(settingsPage, /data-settings-tab={category\.id}/);
+assert.match(settingsPage, /window\.luzaSettingsOpenCategory\?\.\(category\.id\)/);
+assert.match(app, /window\.luzaSettingsOpenCategory=settingsOpenCategory/);
 
 for (const id of [
   "settingsNav", "settingsSyncStatus", "settingPreferredLanguage", "settingTheme",
