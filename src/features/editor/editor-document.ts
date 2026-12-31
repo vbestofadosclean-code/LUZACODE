@@ -1,5 +1,5 @@
-import { getPrimaryEditorProjectFile } from "./editor-project";
-import { normalizeOpenFileIds } from "./editor-tabs";
+import { getPrimaryEditorProjectFile } from "./editor-project.ts";
+import { normalizeOpenFileIds } from "./editor-tabs.ts";
 
 export interface EditorDocumentFile {
   id: string;

@@ -1,4 +1,4 @@
-import { cleanProjectNodeName } from "./editor-project";
+import { cleanProjectNodeName } from "./editor-project.ts";
 
 export interface EditorFileSystemFile {
   id: string;
