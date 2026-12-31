@@ -2737,7 +2737,7 @@ function captureEditorState(){
     currentProjectId,
     activeFileId:activeFileId==null?null:String(activeFileId),
     selectedFolderId:selectedFolderId==null?null:String(selectedFolderId),
-    openFileIds:Array.isArray(window.openFileIds)?window.openFileIds.map(String):[],
+    openFileIds:normalizeEditorOpenTabs(window.openFileIds||[],activeFileId),
     expandedFolderIds:Array.from(expandedFolderIds),
     editorValue:value,
     editorReadOnly:!!editor?.readOnly,
@@ -2757,6 +2757,8 @@ function sameRecordList(a,b,keys){
   return true;
 }
 function sameProjectState(a,b){
+  const typed=window.LuzaCodeEditorHistory?.sameProjectState?.(a,b);
+  if(typeof typed==="boolean")return typed;
   if(a===b) return true;
   if(!a||!b) return false;
   for(const key of ["id","name","lang","favorite","updated","created","code"]) if(a[key]!==b[key]) return false;
@@ -2769,7 +2771,7 @@ function snapshotProjectForRecovery(){
   editorProject.name=$("#projectName")?.value.trim()||editorProject.name||"Meu projeto";
   editorProject.lang=$("#language")?.value||editorProject.lang||"html";
   const primary=getPrimaryFile(editorProject);editorProject.code=primary?.content||"";
-  try{return {uid:String(activeAccountId()),savedAt:Date.now(),project:JSON.parse(JSON.stringify(editorProject)),currentProjectId:currentProjectId==null?null:String(currentProjectId),activeFileId:activeFileId==null?null:String(activeFileId),selectedFolderId:selectedFolderId==null?null:String(selectedFolderId),openFileIds:Array.isArray(window.openFileIds)?window.openFileIds.map(String):[],expandedFolderIds:Array.from(expandedFolderIds),projectName:$("#projectName")?.value||editorProject.name,language:$("#language")?.value||editorProject.lang,dirty:true};}catch(error){console.warn("Não foi possível criar um rascunho de recuperação:",error);return null;}
+  try{return {uid:String(activeAccountId()),savedAt:Date.now(),project:JSON.parse(JSON.stringify(editorProject)),currentProjectId:currentProjectId==null?null:String(currentProjectId),activeFileId:activeFileId==null?null:String(activeFileId),selectedFolderId:selectedFolderId==null?null:String(selectedFolderId),openFileIds:normalizeEditorOpenTabs(window.openFileIds||[],activeFileId),expandedFolderIds:Array.from(expandedFolderIds),projectName:$("#projectName")?.value||editorProject.name,language:$("#language")?.value||editorProject.lang,dirty:true};}catch(error){console.warn("Não foi possível criar um rascunho de recuperação:",error);return null;}
 }
 function recoveryDraftLocalKey(uid){return `luzacode_recovery_draft_v1_user_${encodeURIComponent(String(uid))}`;}
 function saveRecoveryDraftSync(draft=null){
@@ -2839,6 +2841,8 @@ function isEditorProjectDifferentFromSaved(){
   return !sameProjectState(normalizeProject(saved),current);
 }
 function historyStateChanged(before,after){
+  const typed=window.LuzaCodeEditorHistory?.historyStateChanged?.(before,after);
+  if(typeof typed==="boolean")return typed;
   if(!before||!after) return true;
   return !sameProjectState(before.project,after.project)
     || before.currentProjectId!==after.currentProjectId
@@ -2853,6 +2857,8 @@ function historyStateChanged(before,after){
     || before.expandedFolderIds.join("\0")!==after.expandedFolderIds.join("\0");
 }
 function pushUndoState(snapshot){
+  const typed=window.LuzaCodeEditorHistory?.pushUndoState?.(editorHistory,snapshot,EDITOR_HISTORY_LIMIT);
+  if(typed===true)return;
   if(!snapshot) return;
   editorHistory.undo.push(snapshot);
   if(editorHistory.undo.length>EDITOR_HISTORY_LIMIT) editorHistory.undo.shift();
@@ -2860,6 +2866,8 @@ function pushUndoState(snapshot){
 }
 function flushPendingTextHistory(){
   if(editorHistory.textTimer){clearTimeout(editorHistory.textTimer);editorHistory.textTimer=null;}
+  const typed=window.LuzaCodeEditorHistory?.flushPendingTextHistory?.(editorHistory,captureEditorState(),EDITOR_HISTORY_LIMIT);
+  if(typed===true)return;
   if(editorHistory.pendingTextBefore){
     const before=editorHistory.pendingTextBefore;
     const after=captureEditorState();
@@ -2870,6 +2878,8 @@ function flushPendingTextHistory(){
 }
 function resetEditorHistory(){
   if(editorHistory.textTimer) clearTimeout(editorHistory.textTimer);
+  const typed=window.LuzaCodeEditorHistory?.reset?.(editorHistory,captureEditorState());
+  if(typed===true)return;
   editorHistory.undo.length=0;
   editorHistory.redo.length=0;
   editorHistory.pendingTextBefore=null;
@@ -2883,6 +2893,12 @@ function beginTrackedEdit(){
 }
 function finishTrackedEdit(before){
   const after=captureEditorState();
+  const typed=window.LuzaCodeEditorHistory?.finishTrackedEdit?.(editorHistory,before,after,EDITOR_HISTORY_LIMIT);
+  if(typed){
+    if(typed.projectChanged||typed.metadataChanged){editorDirty=true;editorRevision++;}
+    if(editorDirty)scheduleRecoveryDraft();
+    return;
+  }
   if(historyStateChanged(before,after)) pushUndoState(before);
   const projectChanged=!!(before&&after&&before.project&&after.project&&!sameProjectState(before.project,after.project));
   const metadataChanged=!!(before&&after&&(before.projectName!==after.projectName||before.language!==after.language));
@@ -2934,10 +2950,9 @@ function restoreEditorState(snapshot){
 }
 function undoEditorAction(){
   flushPendingTextHistory();
-  if(!editorHistory.undo.length){toast("Não há acções para desfazer.");return;}
-  const current=captureEditorState();
-  const previous=editorHistory.undo.pop();
-  editorHistory.redo.push(current);
+  const typed=window.LuzaCodeEditorHistory?.takeUndo?.(editorHistory,captureEditorState());
+  const previous=typed?.handled?typed.snapshot:(()=>{if(!editorHistory.undo.length)return null;const current=captureEditorState();const value=editorHistory.undo.pop();editorHistory.redo.push(current);return value;})();
+  if(!previous){toast("Não há acções para desfazer.");return;}
   restoreEditorState(previous);
   fileClipboard=null;
   renderFileTree();
@@ -2945,11 +2960,9 @@ function undoEditorAction(){
 }
 function redoEditorAction(){
   flushPendingTextHistory();
-  if(!editorHistory.redo.length){toast("Não há acções para refazer.");return;}
-  const current=captureEditorState();
-  const next=editorHistory.redo.pop();
-  editorHistory.undo.push(current);
-  if(editorHistory.undo.length>EDITOR_HISTORY_LIMIT) editorHistory.undo.shift();
+  const typed=window.LuzaCodeEditorHistory?.takeRedo?.(editorHistory,captureEditorState(),EDITOR_HISTORY_LIMIT);
+  const next=typed?.handled?typed.snapshot:(()=>{if(!editorHistory.redo.length)return null;const current=captureEditorState();const value=editorHistory.redo.pop();editorHistory.undo.push(current);if(editorHistory.undo.length>EDITOR_HISTORY_LIMIT)editorHistory.undo.shift();return value;})();
+  if(!next){toast("Não há acções para refazer.");return;}
   restoreEditorState(next);
   fileClipboard=null;
   renderFileTree();
@@ -2958,7 +2971,8 @@ function redoEditorAction(){
 function noteCodeEditorInput(){
   if(editorHistory.restoring){updateLines();return;}
   lastInteractionZone="editor";
-  if(!editorHistory.pendingTextBefore) editorHistory.pendingTextBefore=editorHistory.lastState||captureEditorState();
+  const typed=window.LuzaCodeEditorHistory?.beginTextEdit?.(editorHistory,editorHistory.lastState||captureEditorState());
+  if(typed!==true&&!editorHistory.pendingTextBefore) editorHistory.pendingTextBefore=editorHistory.lastState||captureEditorState();
   if(editorHistory.textTimer) clearTimeout(editorHistory.textTimer);
   fileClipboard=null;
   syncTextareaToActiveFile();
@@ -3064,10 +3078,26 @@ function renderFileTree(){
   window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
 }
 
+function normalizeEditorOpenTabs(openIds,activeId=activeFileId){
+  const files=editorProject?.files||[];
+  const typed=window.LuzaCodeEditorTabs?.normalizeOpenFileIds?.(openIds,files,activeId);
+  if(Array.isArray(typed))return typed;
+  const available=new Set(files.map(file=>String(file.id))),seen=new Set(),result=[];
+  (Array.isArray(openIds)?openIds:[]).forEach(value=>{const id=String(value??"");if(id&&available.has(id)&&!seen.has(id)){seen.add(id);result.push(id);}});
+  const active=activeId==null?"":String(activeId);
+  if(active&&available.has(active)&&!seen.has(active))result.push(active);
+  return result;
+}
+function getOpenEditorFiles(files,openIds){
+  const typed=window.LuzaCodeEditorTabs?.getOpenEditorFiles?.(files,openIds);
+  return Array.isArray(typed)?typed:files.filter(file=>(openIds||[]).map(String).includes(String(file.id)));
+}
+
 function renderFileTabs(){
   const tabs=$("#fileTabsLegacy")||$("#fileTabs");
   if(!tabs||!editorProject) return;
-  const open=(editorProject.files||[]).filter(file=>(window.openFileIds||[]).includes(String(file.id)));
+  window.openFileIds=normalizeEditorOpenTabs(window.openFileIds||[],activeFileId);
+  const open=getOpenEditorFiles(editorProject.files||[],window.openFileIds||[]);
   tabs.innerHTML=open.map(file=>`<button class="file-tab ${String(activeFileId)===String(file.id)?"active":""}" data-tab-id="${escapeHtml(file.id)}" role="tab" type="button"><span class="tab-icon">${getFileIcon(file)}</span><span class="tab-name">${escapeHtml(file.name)}</span>${editorDirty&&String(activeFileId)===String(file.id)?'<span class="dirty">●</span>':""}</button>`).join("");
   window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
 }
@@ -9999,7 +10029,7 @@ window.LuzaCodeEditorBridge = {
         id:String(folder.id||""),name:String(folder.name||"Pasta"),
         parentId:folder.parentId===null||folder.parentId===undefined?null:String(folder.parentId)
       })),
-      openFileIds:Array.isArray(window.openFileIds)?window.openFileIds.map(String):[],
+      openFileIds:normalizeEditorOpenTabs(window.openFileIds||[],activeFileId),
       expandedFolderIds:Array.from(expandedFolderIds||[],String),
       cutFileId:fileClipboard?.mode==="cut"?String(fileClipboard.id||""):null,
       runtimeBuildVisible:!!buildButton&&!buildButton.hidden,

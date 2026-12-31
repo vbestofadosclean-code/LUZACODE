@@ -13,10 +13,11 @@
     "build": "vite build && node scripts/copy-legacy-assets.mjs",
     "test:phase2": "node tests/phase2-react-ui.test.mjs",
     "test:phase3": "node tests/phase3-react-pages.test.mjs",
-    "test": "npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:phase5 && npm run test:phase6",
+    "test": "npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:phase5 && npm run test:phase6 && npm run test:phase6b",
     "test:phase4": "node tests/phase4-react-ai.test.mjs && node tests/phase6-ai.test.cjs",
     "test:phase5": "node tests/phase1-editor-integration.test.cjs && node tests/phase5-react-editor.test.mjs && node tests/phase5-settings.test.cjs",
-    "test:phase6": "node --experimental-strip-types tests/phase6-editor-domain.test.mjs"
+    "test:phase6": "node --experimental-strip-types tests/phase6-editor-domain.test.mjs",
+    "test:phase6b": "node --experimental-strip-types tests/phase6-editor-state.test.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

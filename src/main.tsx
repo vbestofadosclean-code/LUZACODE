@@ -6,6 +6,8 @@ import { SettingsHeader, SettingsNavigation } from "./features/settings/settings
 import { AiChatExperience } from "./features/ai/ai-chat-page";
 import { EditorHeaderToolbar, EditorFileTree, EditorFileTabs } from "./features/editor/editor-page";
 import { installEditorDomain } from "./features/editor/editor-domain";
+import { installEditorHistory } from "./features/editor/editor-history";
+import { installEditorTabs } from "./features/editor/editor-tabs";
 import { mountReactIsland } from "./react/mount-island";
 
 import "./features/dashboard/dashboard.css";
@@ -22,6 +24,8 @@ function mountIsland(id: string, node: Parameters<typeof mountReactIsland>[1]): 
 }
 
 installEditorDomain(window);
+installEditorHistory(window);
+installEditorTabs(window);
 
 function startReactPages(): void {
   mountIsland("dashboardReactIsland", <DashboardPage />);

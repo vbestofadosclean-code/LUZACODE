@@ -116,10 +116,39 @@ declare global {
     ): boolean;
   }
 
+  interface LuzaCodeEditorHistoryRuntimeState {
+    undo: unknown[];
+    redo: unknown[];
+    pendingTextBefore: unknown | null;
+    lastState: unknown | null;
+    restoring: boolean;
+  }
+  interface LuzaCodeEditorHistoryApi {
+    sameProjectState(left: unknown, right: unknown): boolean;
+    historyStateChanged(before: unknown, after: unknown): boolean;
+    pushUndoState(state: LuzaCodeEditorHistoryRuntimeState, snapshot: unknown, limit?: number): true;
+    flushPendingTextHistory(state: LuzaCodeEditorHistoryRuntimeState, after: unknown, limit?: number): true;
+    reset(state: LuzaCodeEditorHistoryRuntimeState, snapshot: unknown): true;
+    beginTextEdit(state: LuzaCodeEditorHistoryRuntimeState, snapshot: unknown): true;
+    finishTrackedEdit(state: LuzaCodeEditorHistoryRuntimeState, before: unknown, after: unknown, limit?: number): {
+      stateChanged: boolean; projectChanged: boolean; metadataChanged: boolean;
+    };
+    takeUndo(state: LuzaCodeEditorHistoryRuntimeState, current: unknown): { handled: true; snapshot: unknown | null };
+    takeRedo(state: LuzaCodeEditorHistoryRuntimeState, current: unknown, limit?: number): { handled: true; snapshot: unknown | null };
+  }
+  interface LuzaCodeEditorTabs {
+    normalizeOpenFileIds(openFileIds: readonly unknown[] | null | undefined, files: readonly { id: string | number }[], activeFileId?: unknown): string[];
+    openEditorFileTab(openFileIds: readonly unknown[] | null | undefined, files: readonly { id: string | number }[], fileId: unknown): string[];
+    removeEditorFileTab(openFileIds: readonly unknown[] | null | undefined, files: readonly { id: string | number }[], fileId: unknown, activeFileId?: unknown): string[];
+    getOpenEditorFiles<T extends { id: string | number }>(files: readonly T[], openFileIds: readonly unknown[] | null | undefined): T[];
+  }
+
   interface Window {
     LuzaCodeReactBridge?: LuzaCodeReactBridge;
     LuzaCodeEditorBridge?: LuzaCodeEditorBridge;
     LuzaCodeEditorDomain?: LuzaCodeEditorDomain;
+    LuzaCodeEditorHistory?: LuzaCodeEditorHistoryApi;
+    LuzaCodeEditorTabs?: LuzaCodeEditorTabs;
     luzaSettingsOpenCategory?: (name: string) => void;
     updateAccountUI?: () => void;
     renderProjects?: () => void;
