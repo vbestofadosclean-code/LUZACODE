@@ -9330,7 +9330,7 @@ function aiGetPermissions(scope){
   if(scope==="learning")return {...defaults,projectList:false,allProjects:false,readFiles:false,attachments:false,editFiles:false,runCode:false,database:false,deploy:false};
   if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false,allProjects:false,database:false,deploy:false,runCode:false};
   const permissions={...defaults,...(aiPermissionStore.global||{})};
-  if(permissions.allProjects){permissions.projectList=true;permissions.readFiles=true;}
+  if(permissions.allProjects){permissions.projectList=true;}
   return permissions;
 }
 function aiEnsureConversation(scope){

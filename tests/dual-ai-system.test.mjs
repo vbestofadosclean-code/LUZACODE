@@ -27,6 +27,21 @@ const filePermission=normalize({otherProjectsReadFiles:true},"project");
 assert.equal(filePermission.otherProjectsRead,true);
 assert.equal(filePermission.otherProjectsReadFiles,true);
 
+// Client-side: all-projects access must not imply code/file reading.
+const clientPermissions=vm.runInNewContext(
+  extract(app,"function aiGetPermissions(","function aiEnsureConversation(")+"\\naiGetPermissions",
+  {
+    aiLoadAccountState:()=>true,
+    aiDefaultPermissions:()=>({projectList:false,allProjects:false,readFiles:false,attachments:false}),
+    aiPermissionStore:{global:{allProjects:true,readFiles:false}},
+    activeProjectWorkspaceId:"project-current"
+  }
+);
+const allProjectClient=clientPermissions("global");
+assert.equal(allProjectClient.projectList,true);
+assert.equal(allProjectClient.readFiles,false,
+  "A permissão para ver todos os projectos não pode activar automaticamente a leitura do código.");
+
 // Server-side project filtering: cross-project content is only present with explicit file-read permission.
 const safeText=extract(worker,"function safeText(value,max){","function normalizeStoredAIPermissions(");
 const safePath=extract(worker,"function safeFilePath(value){","function cleanProjects(");
