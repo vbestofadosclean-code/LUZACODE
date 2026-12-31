@@ -13,7 +13,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: learning-space-preview-${{ github.head_ref || github.ref_name }}
+  # Mantém o build de Preview independente da verificação do Pull Request.
+  group: learning-space-preview-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
