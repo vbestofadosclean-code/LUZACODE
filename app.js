@@ -3037,7 +3037,7 @@ function getFileIcon(file){
 }
 
 function renderFileTree(){
-  const tree=$("#fileTree"), location=$("#fileLocation");
+  const tree=$("#fileTreeLegacy")||$("#fileTree"), location=$("#fileLocation");
   if(!tree||!editorProject) return;
   if(location) location.textContent=getFolderPath(selectedFolderId);
   const renderLevel=(parentId,depth)=>{
@@ -3057,13 +3057,15 @@ function renderFileTree(){
   };
   const html=renderLevel(null,0);
   tree.innerHTML=html||`<div class="file-empty">Este projeto ainda não tem arquivos.<br>Use “＋ Arquivo” para começar.</div>`;
+  window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
 }
 
 function renderFileTabs(){
-  const tabs=$("#fileTabs");
+  const tabs=$("#fileTabsLegacy")||$("#fileTabs");
   if(!tabs||!editorProject) return;
   const open=(editorProject.files||[]).filter(file=>(window.openFileIds||[]).includes(String(file.id)));
   tabs.innerHTML=open.map(file=>`<button class="file-tab ${String(activeFileId)===String(file.id)?"active":""}" data-tab-id="${escapeHtml(file.id)}" role="tab" type="button"><span class="tab-icon">${getFileIcon(file)}</span><span class="tab-name">${escapeHtml(file.name)}</span>${editorDirty&&String(activeFileId)===String(file.id)?'<span class="dirty">●</span>':""}</button>`).join("");
+  window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
 }
 
 function renderFileSystem(){
@@ -3091,6 +3093,7 @@ function updateRuntimeControls(){
   const build=$("#buildBtn"),stop=$("#stopRuntimeBtn");
   if(build)build.hidden=!supported;
   if(stop)stop.hidden=!supported;
+  window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
 }
 
 function showFileInEditor(file){
@@ -6950,6 +6953,7 @@ function repoRenderEditorMode(){
   if(name){name.readOnly=mode;name.title=mode?"O nome é gerido nas definições do repositório.":"";}
   if(save)save.textContent=mode?"Guardar ficheiros":"Guardar";
   if(commit)commit.hidden=!mode;
+  window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
 }
 async function repoOpenInEditor(repoId){
   const repo=luzacodeRepositories.find(item=>String(item.id)===String(repoId));
@@ -9616,6 +9620,7 @@ projectDeployRender=function(){
     if(name==="storage")void settingsRefreshStorage();
     window.dispatchEvent(new CustomEvent("luzacode:settings-category-changed",{detail:{name}}));
   }
+  window.luzaSettingsOpenCategory=settingsOpenCategory;
   function settingsFormatBytes(value){
     const bytes=Math.max(0,Number(value)||0);
     if(bytes<1024)return Math.round(bytes)+" B";
@@ -9929,5 +9934,41 @@ window.LuzaCodeReactBridge = {
   },
   selectShortcutManual() {
     selectShortcutManual();
+  }
+};
+ 
+/* Ponte tipada e sem conteúdo de código para a interface React do Editor.
+   Os controladores legados continuam responsáveis por executar as operações. */
+window.LuzaCodeEditorBridge = {
+  getEditorState() {
+    const currentFile=getFileById(activeFileId);
+    const buildButton=$("#buildBtn"),stopButton=$("#stopRuntimeBtn"),commitButton=$("#repoEditorCommitBtn");
+    return {
+      projectName:String($("#projectName")?.value||"Meu projeto"),
+      language:String($("#language")?.value||"html"),
+      editorDirty:!!editorDirty,
+      currentProjectId:currentProjectId===null||currentProjectId===undefined?null:String(currentProjectId),
+      activeFileId:activeFileId===null||activeFileId===undefined?null:String(activeFileId),
+      selectedFolderId:selectedFolderId===null||selectedFolderId===undefined?null:String(selectedFolderId),
+      activeFilePath:currentFile?getNodePath(currentFile):"",
+      files:(editorProject?.files||[]).map(file=>({
+        id:String(file.id||""),name:String(file.name||"Ficheiro"),
+        parentId:file.parentId===null||file.parentId===undefined?null:String(file.parentId),
+        binary:!!file.binary
+      })),
+      folders:(editorProject?.folders||[]).map(folder=>({
+        id:String(folder.id||""),name:String(folder.name||"Pasta"),
+        parentId:folder.parentId===null||folder.parentId===undefined?null:String(folder.parentId)
+      })),
+      openFileIds:Array.isArray(window.openFileIds)?window.openFileIds.map(String):[],
+      expandedFolderIds:Array.from(expandedFolderIds||[],String),
+      cutFileId:fileClipboard?.mode==="cut"?String(fileClipboard.id||""):null,
+      runtimeBuildVisible:!!buildButton&&!buildButton.hidden,
+      runtimeStopVisible:!!stopButton&&!stopButton.hidden,
+      repositoryCommitVisible:!!commitButton&&!commitButton.hidden,
+      repositoryMode:!!activeRepositoryId&&!!repositoryEditorLoaded,
+      saveLabel:String($("#saveBtn")?.textContent||"Guardar"),
+      lineNumbers:!!$("#lineNumbers")?.checked
+    };
   }
 };
