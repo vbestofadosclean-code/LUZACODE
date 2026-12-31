@@ -26,7 +26,7 @@ const ai=await readFile("src/features/ai/ai-chat-page.tsx","utf8");
 assert.match(app,/if\(scope==="learning"\)\{[\s\S]*return \{[\s\S]*scope:"learning"/);
 assert.match(app,/learningContext:\{/);
 assert.match(app,/learning-v1:/);
-assert.match(ai,/<AiChatExperience scope=/);
+assert.match(manual,/<AiChatExperience scope=/);
 assert.match(ai,/learningAiComposer/);
 assert.match(ai,/data-ai-scope/);
 assert.match(manual,/setLearningAIContext/);
