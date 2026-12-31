@@ -266,6 +266,7 @@
 }
 
 .dashboard-shortcut {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 142px;
@@ -326,12 +327,12 @@
 
 .dashboard-shortcut-arrow {
   position: absolute;
+  right: 15px;
+  bottom: 15px;
   display: grid;
   width: 24px;
   height: 24px;
   place-items: center;
-  align-self: flex-end;
-  margin-top: -38px;
   color: var(--muted);
   transition: transform .16s ease, color .16s ease;
 }
