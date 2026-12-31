@@ -2785,22 +2785,47 @@ function snapshotProjectForRecovery(){
   editorProject.name=$("#projectName")?.value.trim()||editorProject.name||"Meu projeto";
   editorProject.lang=$("#language")?.value||editorProject.lang||"html";
   const primary=getPrimaryFile(editorProject);editorProject.code=primary?.content||"";
+  const persistenceApi=window.LuzaCodeEditorPersistence;
+  if(persistenceApi?.createRecoveryDraft){
+    return persistenceApi.createRecoveryDraft({
+      uid:String(activeAccountId()),savedAt:Date.now(),project:editorProject,
+      currentProjectId,activeFileId,selectedFolderId,
+      openFileIds:normalizeEditorOpenTabs(window.openFileIds||[],activeFileId),
+      expandedFolderIds:Array.from(expandedFolderIds),
+      projectName:$("#projectName")?.value||editorProject.name,
+      language:$("#language")?.value||editorProject.lang
+    });
+  }
   try{return {uid:String(activeAccountId()),savedAt:Date.now(),project:JSON.parse(JSON.stringify(editorProject)),currentProjectId:currentProjectId==null?null:String(currentProjectId),activeFileId:activeFileId==null?null:String(activeFileId),selectedFolderId:selectedFolderId==null?null:String(selectedFolderId),openFileIds:normalizeEditorOpenTabs(window.openFileIds||[],activeFileId),expandedFolderIds:Array.from(expandedFolderIds),projectName:$("#projectName")?.value||editorProject.name,language:$("#language")?.value||editorProject.lang,dirty:true};}catch(error){console.warn("Não foi possível criar um rascunho de recuperação:",error);return null;}
 }
 function recoveryDraftLocalKey(uid){return `luzacode_recovery_draft_v1_user_${encodeURIComponent(String(uid))}`;}
 function saveRecoveryDraftSync(draft=null){
   const uid=activeAccountId();if(!uid||!editorDirty||!editorProject)return false;
   const snapshot=draft||snapshotProjectForRecovery();if(!snapshot)return false;
-  try{localStorage.setItem(recoveryDraftLocalKey(uid),JSON.stringify(snapshot));return true;}
+  const serialized=window.LuzaCodeEditorPersistence?.serializeRecoveryDraft?.(snapshot)||JSON.stringify(snapshot);
+  try{localStorage.setItem(recoveryDraftLocalKey(uid),serialized);return true;}
   catch(error){console.warn("A cópia síncrona de recuperação não pôde ser guardada:",error);return false;}
 }
 async function saveRecoveryDraftNow(){
   const uid=activeAccountId();if(!uid||!editorDirty||!editorProject)return false;
   const draft=snapshotProjectForRecovery();if(!draft)return false;
+  const persistenceApi=window.LuzaCodeEditorPersistence;
+  if(persistenceApi?.persistRecoveryDraft){
+    const result=await persistenceApi.persistRecoveryDraft(draft,{
+      writeIndexedDb:(serialized,savedAt)=>idbPutRecord("draft:"+String(uid),serialized,savedAt),
+      writeLocalStorage:serialized=>localStorage.setItem(recoveryDraftLocalKey(uid),serialized)
+    });
+    if(result==="indexedDB"){recoveryBackupWarningShown=false;return true;}
+    if(result==="localStorage"){
+      if(!recoveryBackupWarningShown){recoveryBackupWarningShown=true;toast("O rascunho foi guardado no armazenamento alternativo do navegador. Recomenda-se exportar também um ZIP de segurança.");}
+      return true;
+    }
+    if(!recoveryBackupWarningShown){recoveryBackupWarningShown=true;toast("Não foi possível guardar uma cópia automática de recuperação. Guarde o projecto manualmente e exporte um ZIP de segurança.");}
+    return false;
+  }
   try{await idbPutRecord("draft:"+String(uid),JSON.stringify(draft),draft.savedAt);recoveryBackupWarningShown=false;return true;}
   catch(error){
     console.warn("Não foi possível guardar o rascunho IndexedDB:",error);
-    // If IndexedDB is unavailable, keep a best-effort synchronous copy in localStorage.
     if(saveRecoveryDraftSync(draft)){if(!recoveryBackupWarningShown){recoveryBackupWarningShown=true;toast("O rascunho foi guardado no armazenamento alternativo do navegador. Recomenda-se exportar também um ZIP de segurança.");}return true;}
     if(!recoveryBackupWarningShown){recoveryBackupWarningShown=true;toast("Não foi possível guardar uma cópia automática de recuperação. Guarde o projecto manualmente e exporte um ZIP de segurança.");}
     return false;
@@ -2819,15 +2844,27 @@ async function clearRecoveryDraft(uid=activeAccountId()){
 }
 async function restoreRecoveryDraft(uid){
   if(!uid||recoveryDraftPromptShownFor===String(uid))return false;
-  let record=null,draft=null;
-  try{record=await idbGetRecord("draft:"+String(uid));draft=record?.serialized?JSON.parse(record.serialized):null;}catch(error){console.warn("Não foi possível procurar rascunhos em IndexedDB:",error);}
+  let record=null,indexedDbDraft=null,localDraft=null,draft=null;
+  try{record=await idbGetRecord("draft:"+String(uid));indexedDbDraft=record?.serialized?JSON.parse(record.serialized):null;}catch(error){console.warn("Não foi possível procurar rascunhos em IndexedDB:",error);}
   try{
     const raw=localStorage.getItem(recoveryDraftLocalKey(uid));
-    if(raw){const localDraft=JSON.parse(raw);if(localDraft&&(!draft||Number(localDraft.savedAt||0)>Number(draft.savedAt||record?.savedAt||0))){draft=localDraft;record={serialized:raw,savedAt:Number(localDraft.savedAt)||0,source:"localStorage"};}}
+    if(raw)localDraft=JSON.parse(raw);
   }catch(error){console.warn("Não foi possível ler a cópia alternativa do rascunho:",error);}
-  if(!draft||draft.uid!==String(uid)||!draft.dirty||!draft.project||!Array.isArray(draft.project.files))return false;
+  const persistenceApi=window.LuzaCodeEditorPersistence;
+  if(persistenceApi?.selectNewestRecoveryDraft){
+    const selected=persistenceApi.selectNewestRecoveryDraft(indexedDbDraft,localDraft,String(uid));
+    draft=selected?.draft||null;
+  }else{
+    draft=indexedDbDraft;
+    if(localDraft&&(!draft||Number(localDraft.savedAt||0)>Number(draft.savedAt||record?.savedAt||0)))draft=localDraft;
+    if(!draft||draft.uid!==String(uid)||!draft.dirty||!draft.project||!Array.isArray(draft.project.files))return false;
+  }
+  if(!draft)return false;
   const saved=draft.currentProjectId?projects.find(project=>String(project.id)===String(draft.currentProjectId)):null;
-  if(saved&&timestampOf(saved.updated)>=Number(draft.savedAt||record.savedAt||0)){await clearRecoveryDraft(uid);return false;}
+  const outdated=persistenceApi?.isRecoveryDraftOutdated
+    ? persistenceApi.isRecoveryDraftOutdated(draft,saved)
+    : !!(saved&&timestampOf(saved.updated)>=Number(draft.savedAt||record?.savedAt||0));
+  if(outdated){await clearRecoveryDraft(uid);return false;}
   if(!editorDirty&&String(activeAccountId()||"")===String(uid)){
     recoveryDraftPromptShownFor=String(uid);
     const accepted=confirm("Foi encontrado um rascunho não guardado deste utilizador. Deseja recuperar o trabalho anterior?");
@@ -5549,24 +5586,54 @@ async function saveProject(){
   if(uid)lastProjectSyncPromise=syncProjectToCloud(savedProjectSnapshot);
   else lastProjectSyncPromise=Promise.resolve(true);
 
-  if(!persistence.ok){
-    editorDirty=true;scheduleRecoveryDraft(100);
-    toast("Não foi possível confirmar a gravação local. O rascunho será mantido se o navegador permitir; tente exportar um ZIP.");
-    if(uid){
-      const cloudSaved=await lastProjectSyncPromise;
-      if(cloudSaved&&!changedDuringSave){editorDirty=false;await clearRecoveryDraft(uid);toast("Projecto guardado na nuvem. A gravação local continua indisponível neste navegador.");return true;}
-      if(cloudSaved&&changedDuringSave){editorDirty=true;scheduleRecoveryDraft(100);toast("A versão anterior foi guardada na nuvem, mas existem novas alterações por guardar.");}
+  const persistenceApi=window.LuzaCodeEditorPersistence;
+  if(persistenceApi?.settleSave){
+    const settlement=await persistenceApi.settleSave({
+      local:persistence,
+      changedDuringSave,
+      cloudSync:lastProjectSyncPromise,
+      clearRecoveryDraft:()=>clearRecoveryDraft(uid),
+      scheduleRecoveryDraft:delay=>scheduleRecoveryDraft(delay)
+    });
+    if(settlement.outcome==="not-saved"){
+      editorDirty=true;
+      toast("Não foi possível confirmar a gravação local. O rascunho será mantido se o navegador permitir; tente exportar um ZIP.");
+      return false;
     }
-    return false;
-  }
-
-  if(changedDuringSave){
-    editorDirty=true;scheduleRecoveryDraft(100);
-    toast("A versão actual foi guardada; entretanto, surgiram novas alterações que continuam por guardar.");
+    if(settlement.outcome==="cloud-only-saved"){
+      editorDirty=false;
+      toast("Projecto guardado na nuvem. A gravação local continua indisponível neste navegador.");
+      return true;
+    }
+    if(settlement.outcome==="cloud-saved-with-newer-edits"){
+      editorDirty=true;
+      toast("A versão anterior foi guardada na nuvem, mas existem novas alterações por guardar.");
+    }else if(settlement.outcome==="saved-with-newer-edits"){
+      editorDirty=true;
+      toast("A versão actual foi guardada; entretanto, surgiram novas alterações que continuam por guardar.");
+    }else{
+      editorDirty=false;
+      toast(persistence.method==="IndexedDB"?"Projecto guardado na cópia local de recuperação.":uid?"Projecto guardado localmente; sincronização iniciada.":"Projecto guardado.");
+    }
   }else{
-    editorDirty=false;
-    await clearRecoveryDraft(activeAccountId());
-    toast(persistence.method==="IndexedDB"?"Projecto guardado na cópia local de recuperação.":uid?"Projecto guardado localmente; sincronização iniciada.":"Projecto guardado.");
+    if(!persistence.ok){
+      editorDirty=true;scheduleRecoveryDraft(100);
+      toast("Não foi possível confirmar a gravação local. O rascunho será mantido se o navegador permitir; tente exportar um ZIP.");
+      if(uid){
+        const cloudSaved=await lastProjectSyncPromise;
+        if(cloudSaved&&!changedDuringSave){editorDirty=false;await clearRecoveryDraft(uid);toast("Projecto guardado na nuvem. A gravação local continua indisponível neste navegador.");return true;}
+        if(cloudSaved&&changedDuringSave){editorDirty=true;scheduleRecoveryDraft(100);toast("A versão anterior foi guardada na nuvem, mas existem novas alterações por guardar.");}
+      }
+      return false;
+    }
+    if(changedDuringSave){
+      editorDirty=true;scheduleRecoveryDraft(100);
+      toast("A versão actual foi guardada; entretanto, surgiram novas alterações que continuam por guardar.");
+    }else{
+      editorDirty=false;
+      await clearRecoveryDraft(activeAccountId());
+      toast(persistence.method==="IndexedDB"?"Projecto guardado na cópia local de recuperação.":uid?"Projecto guardado localmente; sincronização iniciada.":"Projecto guardado.");
+    }
   }
   if(uid){
     const syncTask=lastProjectSyncPromise;

@@ -220,6 +220,58 @@ declare global {
     ): { project: LuzaEditorProjectModel; activeFileId: string; openFileIds: string[] };
   }
 
+
+  type LuzaEditorSaveOutcome =
+    | "saved"
+    | "saved-with-newer-edits"
+    | "cloud-only-saved"
+    | "cloud-saved-with-newer-edits"
+    | "not-saved";
+
+  interface LuzaEditorRecoveryDraft {
+    uid: string;
+    savedAt: number;
+    project: Record<string, unknown> & { files: unknown[] };
+    currentProjectId: string | null;
+    activeFileId: string | null;
+    selectedFolderId: string | null;
+    openFileIds: string[];
+    expandedFolderIds: string[];
+    projectName: string;
+    language: string;
+    dirty: true;
+  }
+
+  interface LuzaCodeEditorPersistenceApi {
+    createRecoveryDraft(input: {
+      uid: unknown; savedAt: unknown; project: unknown;
+      currentProjectId?: unknown; activeFileId?: unknown; selectedFolderId?: unknown;
+      openFileIds?: unknown; expandedFolderIds?: unknown;
+      projectName?: unknown; language?: unknown;
+    }): LuzaEditorRecoveryDraft | null;
+    isRecoveryDraft(value: unknown, expectedUid?: string): value is LuzaEditorRecoveryDraft;
+    serializeRecoveryDraft(value: unknown): string | null;
+    selectNewestRecoveryDraft(indexedDb: unknown, localStorage: unknown, uid: string): {
+      draft: LuzaEditorRecoveryDraft | null;
+      source: "indexedDB" | "localStorage" | null;
+    };
+    isRecoveryDraftOutdated(draft: unknown, savedProject: unknown): boolean;
+    persistRecoveryDraft(
+      draft: unknown,
+      adapters: {
+        writeIndexedDb(serialized: string, savedAt: number): Promise<unknown>;
+        writeLocalStorage(serialized: string): void;
+      }
+    ): Promise<"indexedDB" | "localStorage" | "failed">;
+    settleSave(input: {
+      local: { ok: boolean; method?: string | null };
+      changedDuringSave: boolean;
+      cloudSync: Promise<boolean>;
+      clearRecoveryDraft(): Promise<unknown>;
+      scheduleRecoveryDraft(delay: number): void;
+    }): Promise<{ outcome: LuzaEditorSaveOutcome; cloudSaved: boolean | null }>;
+  }
+
   interface Window {
     LuzaCodeReactBridge?: LuzaCodeReactBridge;
     LuzaCodeEditorBridge?: LuzaCodeEditorBridge;
@@ -227,6 +279,7 @@ declare global {
     LuzaCodeEditorHistory?: LuzaCodeEditorHistoryApi;
     LuzaCodeEditorTabs?: LuzaCodeEditorTabs;
     LuzaCodeEditorProjectLifecycle?: LuzaEditorProjectLifecycle;
+    LuzaCodeEditorPersistence?: LuzaCodeEditorPersistenceApi;
     luzaSettingsOpenCategory?: (name: string) => void;
     updateAccountUI?: () => void;
     renderProjects?: () => void;

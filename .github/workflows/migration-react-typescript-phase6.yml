@@ -40,13 +40,13 @@ jobs:
       - name: Compilar aplicação estática
         run: npm run build
 
-      - name: Executar regressões das fases anteriores e das Fases 6A/6B/6C
+      - name: Executar regressões das fases anteriores e das Fases 6A/6B/6C/6D
         run: npm test
 
       - name: Guardar artefacto compilado para Preview isolado
         uses: actions/upload-artifact@v4
         with:
-          name: luzacode-react-typescript-phase6c-dist
+          name: luzacode-react-typescript-phase6d-dist
           path: dist/
           if-no-files-found: error
           retention-days: 5
@@ -55,13 +55,13 @@ jobs:
         env:
           PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase6-preview-artifacts
         run: |
-          mkdir -p /tmp/luzacode-phase6c-dist
-          cp -R dist/. /tmp/luzacode-phase6c-dist/
+          mkdir -p /tmp/luzacode-phase6d-dist
+          cp -R dist/. /tmp/luzacode-phase6d-dist/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --orphan "$PREVIEW_ARTIFACT_BRANCH"
           git clean -fdx
-          cp -R /tmp/luzacode-phase6c-dist/. .
+          cp -R /tmp/luzacode-phase6d-dist/. .
           git add -A
-          git commit -m "Preview build for React and TypeScript Phase 6C"
+          git commit -m "Preview build for React and TypeScript Phase 6D"
           git push --force origin "$PREVIEW_ARTIFACT_BRANCH"
