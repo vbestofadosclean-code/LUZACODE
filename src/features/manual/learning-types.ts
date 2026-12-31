@@ -40,8 +40,8 @@ export interface LearningTrack {
 export const learningLevelLabels: Record<LearningLevel,string> = {
   beginner:"Iniciante", intermediate:"Intermédio", advanced:"Avançado"
 };
-export function lesson(id:string,title:string,objective:string,steps:string[],exampleLanguage:string,exampleCode:string,expectedResult:string,exercise:string,exerciseSteps:string[],hint:string,acceptance:string[]):LearningLesson {
-  return {id,title,objective,steps,exampleLanguage,exampleCode,expectedResult,exercise,exerciseSteps,hint,acceptance};
+export function lesson(id:string,title:string,objective:string,steps:string[],exampleLanguage:string,exampleCode:string,expectedResult:string,exercise:string,exerciseSteps:string[],hint:string,acceptance:string|string[]):LearningLesson {
+  return {id,title,objective,steps,exampleLanguage,exampleCode,expectedResult,exercise,exerciseSteps,hint,acceptance:Array.isArray(acceptance)?acceptance:[acceptance]};
 }
 export function module(id:string,title:string,level:LearningLevel,description:string,lessons:LearningLesson[]):LearningModule {
   return {id,title,level,description,lessons};

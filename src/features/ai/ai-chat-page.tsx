@@ -106,7 +106,7 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
           {project
             ? <span className="ai-scope-chip" id="projectAiBranchChip">Projecto actual</span>
             : learning
-              ? <span className="ai-react-context-chip"><Icon name="shield-check" size={13} /> Aprendizagem isolada</span>
+              ? <span className="ai-react-context-chip"><Icon name="shield" size={13} /> Aprendizagem isolada</span>
               : <span className="ai-react-context-chip"><Icon name="shield" size={13} /> Assistente principal</span>}
         </header>
 

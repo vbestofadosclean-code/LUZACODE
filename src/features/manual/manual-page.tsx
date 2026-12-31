@@ -53,17 +53,17 @@ function TrackCard({ track, progress, onOpen }: {
       <strong>{track.name}</strong>
       <p>{track.description}</p>
       <div className="learning-track-meta">
-        <span><Icon name="book-open" size={14}/>{track.modules.reduce((sum,item)=>sum+item.lessons.length,0)} lições</span>
+        <span><Icon name="book" size={14}/>{track.modules.reduce((sum,item)=>sum+item.lessons.length,0)} lições</span>
         <span>{stats.percent}% concluído</span>
       </div>
       <div className="learning-progress-track"><span style={{width:stats.percent+"%"}}/></div>
-      <span className="learning-track-footer">{progressLabel(stats.percent)} <Icon name="arrow-right" size={15}/></span>
+      <span className="learning-track-footer">{progressLabel(stats.percent)} <Icon name="arrow" size={15}/></span>
     </button>
   );
 }
 
 function LessonStatus({ done }: { done:boolean }) {
-  return <span className={done ? "learning-lesson-status is-done" : "learning-lesson-status"}>{done ? <Icon name="check" size={13}/> : <Icon name="circle" size={11}/>}</span>;
+  return <span className={done ? "learning-lesson-status is-done" : "learning-lesson-status"}>{done ? <Icon name="check" size={13}/> : <Icon name="clock" size={11}/>}</span>;
 }
 
 export function ManualPage() {
@@ -208,13 +208,13 @@ export function ManualPage() {
 
       <nav className="learning-main-tabs" aria-label="Áreas de aprendizagem">
         <button type="button" className={view==="explore"?"is-active":""} onClick={()=>setView("explore")}><Icon name="compass" size={17}/> Explorar</button>
-        <button type="button" className={view==="progress"?"is-active":""} onClick={()=>setView("progress")}><Icon name="chart-no-axes-column-increasing" size={17}/> O meu progresso</button>
-        <button type="button" className={view==="ai"?"is-active":""} onClick={()=>openLearningAI()}><Icon name="bot" size={17}/> Professor IA</button>
+        <button type="button" className={view==="progress"?"is-active":""} onClick={()=>setView("progress")}><Icon name="target" size={17}/> O meu progresso</button>
+        <button type="button" className={view==="ai"?"is-active":""} onClick={()=>openLearningAI()}><Icon name="sparkles" size={17}/> Professor IA</button>
       </nav>
 
       <section className="learning-ai-embedded" hidden={view!=="ai"}>
         <div className="learning-ai-explainer">
-          <span><Icon name="shield-check" size={17}/></span>
+          <span><Icon name="shield" size={17}/></span>
           <p><strong>Professor IA de Aprendizagem</strong> — explica passo a passo, dá pistas progressivas e ajuda a rever o teu código. Esta IA não recebe os teus ficheiros nem acede aos teus projectos.</p>
         </div>
         <AiChatExperience scope="learning"/>
@@ -224,13 +224,13 @@ export function ManualPage() {
         <>
           {selectedLessonId && track && currentLesson && currentModule ? (
             <div className="learning-lesson-page">
-              <button className="learning-back-link" type="button" onClick={()=>setSelectedLessonId(null)}><Icon name="chevron-left" size={16}/> Voltar a {track.name}</button>
+              <button className="learning-back-link" type="button" onClick={()=>setSelectedLessonId(null)}><Icon name="arrow" size={16}/> Voltar a {track.name}</button>
               <div className="learning-lesson-heading">
                 <span className="learning-track-category">{track.name} · {learningLevelLabels[currentModule.level]}</span>
                 <h2>{currentLesson.title}</h2>
                 <p>{currentLesson.objective}</p>
                 <div className="learning-lesson-heading-actions">
-                  <button type="button" className="secondary" onClick={openLearningAI}><Icon name="bot" size={16}/> Perguntar ao Professor IA</button>
+                  <button type="button" className="secondary" onClick={()=>openLearningAI()}><Icon name="sparkles" size={16}/> Perguntar ao Professor IA</button>
                   <button type="button" className="primary" onClick={openEditor}><Icon name="code" size={16}/> Abrir no Editor</button>
                 </div>
               </div>
@@ -251,7 +251,7 @@ export function ManualPage() {
                 </aside>
                 <main className="learning-lesson-content">
                   <article className="learning-content-card">
-                    <h3><Icon name="list-ordered" size={18}/> Explicação passo a passo</h3>
+                    <h3><Icon name="book" size={18}/> Explicação passo a passo</h3>
                     <ol className="learning-step-list">
                       {currentLesson.steps.map((step,index)=><li key={index}><span>{index+1}</span><p>{step}</p></li>)}
                     </ol>
@@ -261,7 +261,7 @@ export function ManualPage() {
                     <pre className="learning-code-block"><code>{currentLesson.exampleCode}</code></pre>
                     <p className="learning-result"><strong>O que deves observar:</strong> {currentLesson.expectedResult}</p>
                     <div className="learning-code-actions">
-                      <button type="button" className="secondary" onClick={()=>void copyExample()}><Icon name="copy" size={15}/> Copiar código</button>
+                      <button type="button" className="secondary" onClick={()=>void copyExample()}><Icon name="file" size={15}/> Copiar código</button>
                       <button type="button" className="secondary" onClick={openEditor}><Icon name="code" size={15}/> Abrir no Editor</button>
                     </div>
                   </article>
@@ -271,12 +271,12 @@ export function ManualPage() {
                     <p>{currentLesson.exercise}</p>
                     <ol>{currentLesson.exerciseSteps.map((step,index)=><li key={index}>{step}</li>)}</ol>
                     <details className="learning-hint">
-                      <summary><Icon name="lightbulb" size={16}/> Preciso de uma pista</summary>
+                      <summary><Icon name="info" size={16}/> Preciso de uma pista</summary>
                       <p>{currentLesson.hint}</p>
                     </details>
                     <div className="learning-acceptance">
                       <strong>Confirma antes de concluir</strong>
-                      {currentLesson.acceptance.map((item,index)=><p key={index}><Icon name="check-circle" size={15}/>{item}</p>)}
+                      {currentLesson.acceptance.map((item,index)=><p key={index}><Icon name="check" size={15}/>{item}</p>)}
                     </div>
                     <div className="learning-completion-actions">
                       <button type="button" className={isExerciseDone?"secondary":"primary"} onClick={()=>updateExercise(!isExerciseDone)}>
@@ -288,13 +288,13 @@ export function ManualPage() {
                     </div>
                   </article>
                   <div className="learning-next-actions">
-                    <button type="button" className="secondary" onClick={openLearningAI}><Icon name="bot" size={16}/> Pedir explicação ao Professor IA</button>
+                    <button type="button" className="secondary" onClick={()=>openLearningAI()}><Icon name="sparkles" size={16}/> Pedir explicação ao Professor IA</button>
                     <button type="button" className="primary" onClick={()=>{
                       const index=allLessons.findIndex(item=>item.id===currentLesson.id);
                       const next=allLessons[index+1];
                       if(next)selectLesson(track.id,next.id);
                       else {setSelectedLessonId(null);setNotice("Chegaste ao fim deste percurso. Continua com o projecto de aprendizagem.");}
-                    }}>Próxima lição <Icon name="arrow-right" size={15}/></button>
+                    }}>Próxima lição <Icon name="arrow" size={15}/></button>
                   </div>
                 </main>
               </div>
@@ -302,7 +302,7 @@ export function ManualPage() {
             </div>
           ) : track ? (
             <div className="learning-track-detail">
-              <button type="button" className="learning-back-link" onClick={()=>{setSelectedTrackId("");setSelectedLessonId(null);}}><Icon name="chevron-left" size={16}/> Todos os percursos</button>
+              <button type="button" className="learning-back-link" onClick={()=>{setSelectedTrackId("");setSelectedLessonId(null);}}><Icon name="arrow" size={16}/> Todos os percursos</button>
               <header className="learning-track-detail-head">
                 <div className="learning-track-detail-mark">{track.name.slice(0,2).toUpperCase()}</div>
                 <div><span className="learning-track-category">{track.category}</span><h2>{track.name}</h2><p>{track.description}</p></div>
@@ -327,7 +327,7 @@ export function ManualPage() {
                 </section>
               ))}
               <section className="learning-project-card">
-                <div className="learning-project-heading"><span><Icon name="folder-kanban" size={20}/></span><div><span className="learning-card-eyebrow">PROJECTO DE APRENDIZAGEM</span><h3>{track.project.title}</h3><p>{track.project.description}</p></div></div>
+                <div className="learning-project-heading"><span><Icon name="folder" size={20}/></span><div><span className="learning-card-eyebrow">PROJECTO DE APRENDIZAGEM</span><h3>{track.project.title}</h3><p>{track.project.description}</p></div></div>
                 <p className="learning-project-objective">{track.project.objective}</p>
                 <div className="learning-project-milestones">
                   {track.project.milestones.map((item,index)=>(
@@ -338,7 +338,7 @@ export function ManualPage() {
                   ))}
                 </div>
                 <div className="learning-project-files"><strong>Ficheiros sugeridos</strong><div>{track.project.recommendedFiles.map(file=><code key={file}>{file}</code>)}</div></div>
-                <button type="button" className="secondary" onClick={openLearningAI}><Icon name="bot" size={16}/> Planear este projecto com o Professor IA</button>
+                <button type="button" className="secondary" onClick={()=>openLearningAI()}><Icon name="sparkles" size={16}/> Planear este projecto com o Professor IA</button>
               </section>
               {notice && <p className="learning-inline-notice" role="status">{notice}</p>}
             </div>
@@ -351,7 +351,7 @@ export function ManualPage() {
               </div>
               <div className="learning-explorer-heading">
                 <div><span className="eyebrow">BIBLIOTECA</span><h2>Escolhe o que queres aprender</h2><p>Segue uma sequência desde os fundamentos até à construção de projectos.</p></div>
-                <button type="button" className="learning-ai-cta" onClick={()=>openLearningAI(findLearningTrack("html"))}><Icon name="bot" size={17}/> Ajuda do Professor IA</button>
+                <button type="button" className="learning-ai-cta" onClick={()=>openLearningAI(findLearningTrack("html"))}><Icon name="sparkles" size={17}/> Ajuda do Professor IA</button>
               </div>
               <div className="learning-search-filters">
                 <label className="learning-search"><Icon name="search" size={17}/><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Pesquisar tecnologia, módulo ou lição..." aria-label="Pesquisar conteúdos"/></label>
@@ -366,7 +366,7 @@ export function ManualPage() {
               <div className="learning-track-grid">
                 {visibleTracks.map(item=><TrackCard key={item.id} track={item} progress={progress[item.id]} onOpen={()=>selectTrack(item.id)}/>)}
               </div>
-              {visibleTracks.length===0 && <div className="learning-empty"><Icon name="search-x" size={24}/><strong>Nenhum conteúdo encontrado</strong><p>Experimenta outra pesquisa ou remove um filtro.</p></div>}
+              {visibleTracks.length===0 && <div className="learning-empty"><Icon name="search" size={24}/><strong>Nenhum conteúdo encontrado</strong><p>Experimenta outra pesquisa ou remove um filtro.</p></div>}
             </div>
           )}
         </>
