@@ -237,34 +237,8 @@
   </div>
 </header>
 
-<section id="home" class="page active">
-  <div class="hero">
-    <div>
-      <span class="eyebrow">DASHBOARD · O SEU ESPAÇO DE CRIAÇÃO</span>
-      <h1>Transforme as suas ideias em <em>projetos reais.</em></h1>
-      <p>Organize os seus projetos, escreva código, consulte o manual e acompanhe o seu trabalho num único ambiente.</p>
-      <div class="hero-actions">
-        <button class="primary" data-go="write"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-arrow-right"></use></svg> Começar a programar</button>
-        <button class="secondary" data-go="manual">Aprender códigos</button>
-      </div>
-    </div>
-    <div class="code-preview">
-      <div class="dots"><i></i><i></i><i></i></div>
-      <pre><span class="pink">function</span> <span class="blue">saudar</span>() {
-  <span class="pink">return</span> <span class="green">"Olá, LUZACODE!"</span>;
-}
-console.log(saudar());</pre>
-    </div>
-  </div>
-
-  <div class="section-title"><div><span class="eyebrow">COMECE AQUI</span><h2>O que você quer fazer?</h2></div></div>
-  <div class="cards">
-    <article class="feature" data-go="write"><div class="feature-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-keyboard"></use></svg></div><h3>Escrever código</h3><p>Crie um projeto e veja o resultado diretamente no navegador.</p><button>Começar →</button></article>
-    <article class="feature" data-go="projects"><div class="feature-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-folder"></use></svg></div><h3>Criar um projeto</h3><p>Organize os seus trabalhos, guarde alterações e baixe os arquivos.</p><button>Meus projetos →</button></article>
-    <article class="feature" data-go="manual"><div class="feature-icon"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-book-open"></use></svg></div><h3>Aprender</h3><p>Consulte o manual de HTML, CSS, JavaScript e Python com exemplos simples.</p><button>Abrir manual →</button></article>
-  </div>
-
-
+<section id="home" class="page active" aria-label="Dashboard do LUZACODE">
+  <div id="dashboardReactIsland" class="dashboard-react-island" aria-live="polite"></div>
 </section>
 
 <section id="write" class="page">
@@ -971,6 +945,7 @@ console.log(saudar());</pre>
 <script src="app.js"></script>
 <script src="fase8.js"></script>
 <script type="module" src="editor-codemirror.mjs"></script>
+<script type="module" src="/src/main.tsx"></script>
 
 </body>
 </html>
