@@ -3,6 +3,7 @@ import { ProjectsPage } from "./features/projects/projects-page";
 import { ManualPage } from "./features/manual/manual-page";
 import { ProfessionalProfilePage } from "./features/profile/profile-page";
 import { SettingsHeader, SettingsNavigation } from "./features/settings/settings-page";
+import { AiChatExperience } from "./features/ai/ai-chat-page";
 import { mountReactIsland } from "./react/mount-island";
 
 import "./features/dashboard/dashboard.css";
@@ -10,6 +11,7 @@ import "./features/projects/projects.css";
 import "./features/manual/manual.css";
 import "./features/profile/profile.css";
 import "./features/settings/settings.css";
+import "./features/ai/ai-chat.css";
 
 function mountIsland(id: string, node: Parameters<typeof mountReactIsland>[1]): void {
   const container = document.getElementById(id);
@@ -23,6 +25,8 @@ function startReactPages(): void {
   mountIsland("profileReactIsland", <ProfessionalProfilePage />);
   mountIsland("settingsHeaderReactIsland", <SettingsHeader />);
   mountIsland("settingsNavReactIsland", <SettingsNavigation />);
+  mountIsland("aiReactIsland", <AiChatExperience scope="global" />);
+  mountIsland("projectAiReactIsland", <AiChatExperience scope="project" />);
 
   // Reaproveita os dados e controladores existentes depois de os pontos React
   // estarem montados, sem duplicar chamadas Supabase ou regras de privacidade.
@@ -30,6 +34,7 @@ function startReactPages(): void {
   window.renderProjects?.();
   window.renderManual?.();
   window.renderProfessionalProfile?.();
+  window.luzaAiRebind?.();
 }
 
 if (document.readyState === "loading") {
