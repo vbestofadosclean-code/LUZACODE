@@ -2398,6 +2398,22 @@ function showAuthGate(message="Entre na sua conta para continuar.",isError=false
   setAuthFeedback(message,isError);
   updateAccountUI();
 }
+function handleSupabaseSessionPreparationError(error,session){
+  console.error("Não foi possível preparar a sessão Supabase:",error);
+  const sessionUid=String(session?.user?.id||"");
+  // Uma falha secundária da interface não pode transformar uma sessão válida
+  // numa falsa falha de autenticação nem obrigar o utilizador a entrar de novo.
+  if(sessionUid&&currentUser?.uid===sessionUid){
+    document.body.classList.remove("auth-required","public-profile-route");
+    setAuthFeedback("");
+    updateAccountUI();
+    try{showPage("home");}
+    catch(pageError){console.error("A sessão foi iniciada, mas a página inicial não abriu:",pageError);}
+    toast("A sessão foi iniciada, mas parte da área de trabalho não terminou de carregar. Actualize a página para tentar novamente.");
+    return;
+  }
+  showAuthGate("Não foi possível carregar a sua conta. Tente novamente.",true);
+}
 function showLegacyImportPrompt(uid){
   const hasLegacyProgress=legacyLocalCourseProgress&&typeof legacyLocalCourseProgress==="object"&&Object.keys(legacyLocalCourseProgress).length>0;
   const hasLegacyChallenges=Array.isArray(legacyLocalCompletedChallenges)&&legacyLocalCompletedChallenges.length>0;
@@ -2491,8 +2507,7 @@ function initSupabaseAuth(){
     }
     // O callback do Auth deve ser síncrono; a recuperação de dados corre fora dele.
     Promise.resolve().then(()=>syncSupabaseSession(session,event)).catch(error=>{
-      console.error("Não foi possível preparar a sessão Supabase:",error);
-      showAuthGate("Não foi possível carregar a sua conta. Tente novamente.",true);
+      handleSupabaseSessionPreparationError(error,session);
     });
   });
   if(error){
@@ -5652,9 +5667,18 @@ function projectCard(p){
 }
 function renderProjects(){
   const html=projects.length?projects.map(projectCard).join(""):`<div class="empty"><strong>Ainda não tem projetos.</strong><span>Clique em “+ Criar projeto” para começar.</span></div>`;
-  $("#projectsGrid").innerHTML=html; $("#editProjects").innerHTML=html;
+  // A lista principal foi migrada para React na Fase 3. O #projectsGrid antigo
+  // já não existe; durante o arranque inicial o renderizador legado ainda pode
+  // ser chamado antes de a versão com eventos React ser instalada mais abaixo.
+  const projectsGrid=$("#projectsGrid");
+  if(projectsGrid)projectsGrid.innerHTML=html;
+  const editGrid=$("#editProjects");
+  if(editGrid)editGrid.innerHTML=html;
   const fav=projects.filter(p=>p.favorite);
-  $("#favoritesGrid").innerHTML=fav.length?fav.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto como favorito para o encontrar aqui.</span></div>`;
+  const favoritesGrid=$("#favoritesGrid");
+  if(favoritesGrid)favoritesGrid.innerHTML=fav.length?fav.map(projectCard).join(""):`<div class="empty"><strong>Nenhum favorito.</strong><span>Marque um projecto como favorito para o encontrar aqui.</span></div>`;
+  // React lê o snapshot inicial ao montar e actualiza-se através deste evento.
+  window.dispatchEvent(new CustomEvent("luzacode:projects-updated"));
 }
 function formatDate(d){return new Date(d).toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit",year:"numeric"});}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;",'\'':"&#039;"}[c]));}
