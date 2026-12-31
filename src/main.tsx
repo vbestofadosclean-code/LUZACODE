@@ -4,6 +4,7 @@ import { ManualPage } from "./features/manual/manual-page";
 import { ProfessionalProfilePage } from "./features/profile/profile-page";
 import { SettingsHeader, SettingsNavigation } from "./features/settings/settings-page";
 import { AiChatExperience } from "./features/ai/ai-chat-page";
+import { EditorHeaderToolbar, EditorFileTree, EditorFileTabs } from "./features/editor/editor-page";
 import { mountReactIsland } from "./react/mount-island";
 
 import "./features/dashboard/dashboard.css";
@@ -12,6 +13,7 @@ import "./features/manual/manual.css";
 import "./features/profile/profile.css";
 import "./features/settings/settings.css";
 import "./features/ai/ai-chat.css";
+import "./features/editor/editor.css";
 
 function mountIsland(id: string, node: Parameters<typeof mountReactIsland>[1]): void {
   const container = document.getElementById(id);
@@ -27,6 +29,9 @@ function startReactPages(): void {
   mountIsland("settingsNavReactIsland", <SettingsNavigation />);
   mountIsland("aiReactIsland", <AiChatExperience scope="global" />);
   mountIsland("projectAiReactIsland", <AiChatExperience scope="project" />);
+  mountIsland("editorReactIsland", <EditorHeaderToolbar />);
+  mountIsland("editorFileTreeReactIsland", <EditorFileTree />);
+  mountIsland("editorFileTabsReactIsland", <EditorFileTabs />);
 
   // Reaproveita os dados e controladores existentes depois de os pontos React
   // estarem montados, sem duplicar chamadas Supabase ou regras de privacidade.
