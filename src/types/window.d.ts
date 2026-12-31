@@ -43,6 +43,7 @@ declare global {
     renderProjects?: () => void;
     renderManual?: () => void;
     renderProfessionalProfile?: () => void;
+    luzaAiRebind?: () => void;
     luzaPreviewMode?: boolean;
     luzaEnvironment?: LuzaEnvironment;
     luzaSupabase?: unknown | null;
