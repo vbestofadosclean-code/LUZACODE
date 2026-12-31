@@ -149,8 +149,8 @@ const app = await readFile("app.js", "utf8");
 const main = await readFile("src/main.tsx", "utf8");
 const types = await readFile("src/types/window.d.ts", "utf8");
 assert.match(main, /installEditorPersistence\(window\)/);
-assert.match(app, /LuzaCodeEditorPersistence\?\.createRecoveryDraft/);
-assert.match(app, /LuzaCodeEditorPersistence\?\.settleSave/);
+assert.match(app, /persistenceApi\?\.createRecoveryDraft/);
+assert.match(app, /persistenceApi\?\.settleSave/);
 assert.match(app, /selectNewestRecoveryDraft/);
 assert.match(types, /interface LuzaCodeEditorPersistenceApi/);
 
