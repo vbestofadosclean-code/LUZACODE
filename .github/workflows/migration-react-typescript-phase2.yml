@@ -46,3 +46,11 @@ jobs:
 
       - name: Testar integração React e compatibilidade legada
         run: npm run test:phase2
+
+      - name: Guardar artefacto compilado para Preview isolado
+        uses: actions/upload-artifact@v4
+        with:
+          name: luzacode-react-typescript-phase2-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
