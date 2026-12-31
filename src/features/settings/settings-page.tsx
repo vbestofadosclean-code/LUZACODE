@@ -86,7 +86,7 @@ export function SettingsNavigation() {
             window.luzaSettingsOpenCategory?.(category.id);
             if (window.matchMedia("(max-width:900px)").matches) {
               window.requestAnimationFrame(() => {
-                document.getElementById(panelIds[category.id])?.scrollIntoView({ behavior: "auto", block: "start" });
+                document.getElementById(panelIds[category.id] || "settingsPanelAccount")?.scrollIntoView({ behavior: "auto", block: "start" });
               });
             }
           }}
