@@ -242,27 +242,30 @@
 </section>
 
 <section id="write" class="page">
-  <div class="page-head">
-    <div><span class="eyebrow">EDITOR DE PROJETOS</span><h1>Editor</h1><p>Edite os ficheiros, execute o código e acompanhe o resultado.</p></div>
-    <div class="editor-actions">
-      <input id="projectName" class="project-name" placeholder="Nome do projeto" value="Meu projeto">
-      <select id="language"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
-      <button class="secondary" id="saveBtn">Guardar</button>
-      <button class="secondary" id="buildBtn" type="button" hidden>Build</button>
-      <button class="secondary" id="stopRuntimeBtn" type="button" hidden>Parar</button>
-      <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-git-commit"></use></svg> Commit</button>
-      <button class="primary" id="runBtn"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-play"></use></svg> Executar</button>
-    </div>
-  </div>
-
-  <div class="toolbar" aria-label="Ferramentas do editor">
-    <label><input type="checkbox" id="lineNumbers"> Números de linhas</label>
-    <button id="fullscreenBtn" type="button" title="Expandir editor" aria-label="Expandir editor" aria-pressed="false"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-maximize"></use></svg> <span>Tela cheia</span></button>
-    <button id="fontMinus" type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto">A−</button><button id="fontPlus" type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto">A+</button>
-    <button id="formatBtn" type="button" title="Formatar código" aria-label="Formatar código"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-code"></use></svg> <span>Formatar</span></button>
-    <button id="editorSearchBtn" type="button" title="Localizar e substituir texto neste ficheiro (Ctrl+F)" aria-label="Localizar e substituir texto neste ficheiro"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-search"></use></svg> <span>Localizar</span></button>
-    <button id="clearBtn" type="button" title="Limpar ficheiro actual" aria-label="Limpar ficheiro"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-eraser"></use></svg> <span>Limpar</span></button>
-    <span class="shortcut">Ctrl + Shift + S para guardar • Ctrl + Enter para executar • Esc para sair da tela cheia</span>
+  <div id="editorReactIsland" class="editor-react-island"></div>
+  <div id="editorLegacyControls" hidden>
+      <div class="page-head">
+        <div><span class="eyebrow">EDITOR DE PROJETOS</span><h1>Editor</h1><p>Edite os ficheiros, execute o código e acompanhe o resultado.</p></div>
+        <div class="editor-actions">
+          <input id="projectName" class="project-name" placeholder="Nome do projeto" value="Meu projeto">
+          <select id="language"><option value="html">HTML + CSS + JavaScript</option><option value="javascript">JavaScript</option></select>
+          <button class="secondary" id="saveBtn">Guardar</button>
+          <button class="secondary" id="buildBtn" type="button" hidden>Build</button>
+          <button class="secondary" id="stopRuntimeBtn" type="button" hidden>Parar</button>
+          <button class="secondary repo-editor-commit-btn" id="repoEditorCommitBtn" type="button" hidden><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-git-commit"></use></svg> Commit</button>
+          <button class="primary" id="runBtn"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-play"></use></svg> Executar</button>
+        </div>
+      </div>
+    
+      <div class="toolbar" aria-label="Ferramentas do editor">
+        <label><input type="checkbox" id="lineNumbers"> Números de linhas</label>
+        <button id="fullscreenBtn" type="button" title="Expandir editor" aria-label="Expandir editor" aria-pressed="false"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-maximize"></use></svg> <span>Tela cheia</span></button>
+        <button id="fontMinus" type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto">A−</button><button id="fontPlus" type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto">A+</button>
+        <button id="formatBtn" type="button" title="Formatar código" aria-label="Formatar código"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-code"></use></svg> <span>Formatar</span></button>
+        <button id="editorSearchBtn" type="button" title="Localizar e substituir texto neste ficheiro (Ctrl+F)" aria-label="Localizar e substituir texto neste ficheiro"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-search"></use></svg> <span>Localizar</span></button>
+        <button id="clearBtn" type="button" title="Limpar ficheiro actual" aria-label="Limpar ficheiro"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-eraser"></use></svg> <span>Limpar</span></button>
+        <span class="shortcut">Ctrl + Shift + S para guardar • Ctrl + Enter para executar • Esc para sair da tela cheia</span>
+      </div>
   </div>
 
   <div class="mobile-editor-switcher" role="group" aria-label="Escolher área do editor">
@@ -282,7 +285,7 @@
         <button id="importFilesBtn" type="button" title="Importar ficheiros" aria-label="Importar ficheiros"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-upload"></use></svg> <span>Importar</span></button>
         <input id="importFilesInput" type="file" multiple hidden aria-label="Selecionar ficheiros para importar">
       </div>
-      <div id="fileTree" class="file-tree" aria-label="Estrutura de arquivos do projeto"></div>
+      <div id="fileTree" class="file-tree" aria-label="Estrutura de arquivos do projeto"><div id="editorFileTreeReactIsland" class="editor-file-tree-react-island"></div><div id="fileTreeLegacy" hidden aria-hidden="true"></div></div>
     </aside>
 
     <div class="code-panel" id="codePanel">
@@ -290,7 +293,7 @@
         <div class="editor-title"><strong>Editor</strong><span id="activeFilePath">index.html</span></div>
         <button class="exit-fullscreen" id="exitFullscreenBtn" type="button" title="Voltar ao editor normal" aria-label="Sair do ecrã cheio"><svg class="luza-icon" viewBox="0 0 24 24"><use href="#luza-icon-arrow-left"></use></svg> Voltar</button>
       </div>
-      <div class="file-tabs" id="fileTabs" role="tablist" aria-label="Arquivos abertos"></div>
+      <div class="file-tabs" id="fileTabs" role="tablist" aria-label="Arquivos abertos"><div id="editorFileTabsReactIsland" class="editor-file-tabs-react-island"></div><div id="fileTabsLegacy" hidden aria-hidden="true"></div></div>
       <div class="editor-wrap">
         <pre id="lineNums" aria-hidden="true"></pre>
         <textarea id="codeEditor" spellcheck="false" aria-label="Editor de código"></textarea>
