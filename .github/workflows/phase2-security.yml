@@ -15,6 +15,18 @@ on:
       - "workers/database-api.js"
       - "workers/database-migrations/**"
       - "app.js"
+      - "package.json"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - "src/**"
+      - ".gitignore"
+      - "docs/FASE-1-MIGRACAO-REACT-TYPESCRIPT.md"
+      - "package.json"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - "src/**"
+      - ".gitignore"
+      - "docs/FASE-1-MIGRACAO-REACT-TYPESCRIPT.md"
       - "editor-codemirror.mjs"
       - "profile.js"
       - "index.html"
@@ -78,6 +90,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Instalar ferramentas React e TypeScript
+        run: npm install --no-audit --no-fund
+
+      - name: Validar a fundação TypeScript
+        run: npm run typecheck
 
       - name: Validar sintaxe dos Workers e do perfil
         run: |
