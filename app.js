@@ -9442,6 +9442,7 @@ projectDeployRender=function(){
       codeEditorApi?.setLineNumbers?.(editor.lineNumbers);
     }catch(error){console.warn("Não foi possível aplicar uma preferência do editor:",error);}
     settingsRenderControls();
+    window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
   }
   function settingsRenderControls(){
     document.querySelectorAll("#settings [data-setting-path]").forEach(control=>{
