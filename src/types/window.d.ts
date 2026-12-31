@@ -37,8 +37,48 @@ declare global {
     selectShortcutManual(): void;
   }
 
+  interface LuzaEditorFileSummary {
+    id: string;
+    name: string;
+    parentId: string | null;
+    binary: boolean;
+  }
+
+  interface LuzaEditorFolderSummary {
+    id: string;
+    name: string;
+    parentId: string | null;
+  }
+
+  interface LuzaEditorSnapshot {
+    projectName: string;
+    language: string;
+    editorDirty: boolean;
+    currentProjectId: string | null;
+    activeFileId: string | null;
+    selectedFolderId: string | null;
+    activeFilePath: string;
+    files: LuzaEditorFileSummary[];
+    folders: LuzaEditorFolderSummary[];
+    openFileIds: string[];
+    expandedFolderIds: string[];
+    cutFileId: string | null;
+    runtimeBuildVisible: boolean;
+    runtimeStopVisible: boolean;
+    repositoryCommitVisible: boolean;
+    repositoryMode: boolean;
+    saveLabel: string;
+    lineNumbers: boolean;
+  }
+
+  interface LuzaCodeEditorBridge {
+    getEditorState(): LuzaEditorSnapshot;
+  }
+
   interface Window {
     LuzaCodeReactBridge?: LuzaCodeReactBridge;
+    LuzaCodeEditorBridge?: LuzaCodeEditorBridge;
+    luzaSettingsOpenCategory?: (name: string) => void;
     updateAccountUI?: () => void;
     renderProjects?: () => void;
     renderManual?: () => void;
