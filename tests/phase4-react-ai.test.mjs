@@ -70,7 +70,7 @@ assert.ok(js, "O bundle React deve existir.");
 assert.ok(cssFile, "O CSS da IA deve estar compilado.");
 const bundled = await readFile(join(root, "dist/assets", js), "utf8");
 const bundledCss = await readFile(join(root, "dist/assets", cssFile), "utf8");
-assert.match(bundled, /O teu assistente de desenvolvimento/);
+assert.match(bundled, /O TEU ASSISTENTE DE DESENVOLVIMENTO/);
 assert.match(bundled, /CONTEXTO DO PROJECTO/);
 assert.match(bundledCss, /ai-react-v4/);
 
