@@ -1,0 +1,22 @@
+.profile-react-v3 .professional-profile-actions { flex-wrap: wrap; }
+.profile-react-v3 .professional-profile-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; }
+.profile-react-v3 .profile-card-heading { gap: 12px; }
+.profile-react-v3 .profile-card-heading h2 { letter-spacing: -.35px; }
+.profile-react-v3 .profile-content-card { transition: border-color .16s ease, box-shadow .16s ease; }
+.profile-react-v3 .profile-content-card:hover { border-color: color-mix(in srgb,var(--primary) 25%,var(--border)); }
+.profile-react-v3 .profile-privacy-card .profile-card-heading { align-items: center; }
+.profile-react-v3 .profile-privacy-card .profile-card-heading>svg { color: var(--primary); }
+.profile-react-v3 .profile-projects-description { margin: -2px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.profile-react-v3 .professional-profile-status:empty { display: none; }
+@media (max-width:760px) {
+  .profile-react-v3 .professional-profile-cover { height: 150px; }
+  .profile-react-v3 .professional-profile-identity { align-items: flex-start; flex-wrap: wrap; gap: 11px; padding: 0 14px 15px; }
+  .profile-react-v3 .professional-profile-avatar-wrap { width: 82px; height: 82px; margin-top: -34px; border-width: 4px; font-size: 25px; }
+  .profile-react-v3 .professional-profile-name { flex: 1; padding-top: 7px; }
+  .profile-react-v3 .professional-profile-actions { width: 100%; }
+  .profile-react-v3 .professional-profile-actions button { flex: 1 1 auto; }
+}
+
+.profile-react-v3 .professional-profile-actions svg { flex: 0 0 auto; }
+.profile-react-v3 .profile-avatar-change { cursor: pointer; }
+.profile-react-v3 .profile-privacy-fields input:focus-visible,.profile-react-v3 .profile-privacy-global input:focus-visible { outline: 3px solid color-mix(in srgb,var(--primary) 40%,transparent); outline-offset: 2px; }

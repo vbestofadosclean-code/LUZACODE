@@ -1,0 +1,59 @@
+name: LUZACODE — Migração React e TypeScript (Fase 4)
+
+on:
+  push:
+    branches:
+      - migration/react-typescript-phase4
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: TypeScript, build e regressão da IA React
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências exactas do lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Verificar TypeScript
+        run: npm run typecheck
+
+      - name: Compilar aplicação estática
+        run: npm run build
+
+      - name: Executar regressões das fases anteriores e da IA
+        run: npm test
+
+      - name: Guardar artefacto compilado para Preview isolado
+        uses: actions/upload-artifact@v4
+        with:
+          name: luzacode-react-typescript-phase4-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Preparar branch estática de Preview
+        env:
+          PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase4-preview-artifacts
+        run: |
+          mkdir -p /tmp/luzacode-phase4-dist
+          cp -R dist/. /tmp/luzacode-phase4-dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan "$PREVIEW_ARTIFACT_BRANCH"
+          git clean -fdx
+          cp -R /tmp/luzacode-phase4-dist/. .
+          git add -A
+          git commit -m "Preview build for React and TypeScript Phase 4"
+          git push --force origin "$PREVIEW_ARTIFACT_BRANCH"
