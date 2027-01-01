@@ -65,7 +65,7 @@ assert.match(worker,/request_project_file_changes/);
 assert.match(worker,/status:"awaiting_confirmation"/);
 assert.match(worker,/safeFilePath\(path\)/);
 assert.doesNotMatch(worker,/operation:"delete"|enum:\["create","update","delete"\]/);
-assert.match(manual,/learning-professor-tab/);
+assert.doesNotMatch(manual,/learning-professor-tab/);
 assert.match(manual,/learning-professor-access/);
 assert.match(manual,/openLearningAI/);
 assert.match(manualCss,/\.learning-professor-access/);
