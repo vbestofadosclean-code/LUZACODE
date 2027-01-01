@@ -8976,6 +8976,7 @@ function aiCloudMessageMetadata(message,conversation){
   if(message?.model)result.model=String(message.model).slice(0,120);
   if(message?.usage&&typeof message.usage==="object")result.usage=aiCloudJson(message.usage,{});
   if(Array.isArray(message?.pluginActions))result.pluginActions=aiCloudJson(message.pluginActions,[]);
+  if(Array.isArray(message?.activityEvents))result.activityEvents=aiCloudJson(message.activityEvents.slice(0,40),[]);
   if(message?.isError)result.isError=true;
   result.contextProjectIds=Array.isArray(conversation?.projectIds)
     ?[...new Set(conversation.projectIds.map(String))].slice(0,100):[];
@@ -9009,7 +9010,7 @@ function aiCloudConversationRow(conversation,uid,validProjectIds){
     scope:scope,
     project_id:scope==="project"?projectId:null,
     title:String(conversation.title||"Nova conversa").slice(0,180)||"Nova conversa",
-    model:(isLearning?"learning-assistant-v1":String(conversation.model||"")).slice(0,120),
+    model:(isLearning?"learning-assistant-v1":"luzacode-ai-mode:"+aiNormalizeMode(conversation.aiMode)).slice(0,120),
     archived:!!conversation.archived,
     created_at:aiCloudIso(conversation.createdAt),
     updated_at:aiCloudIso(conversation.updatedAt,conversation.createdAt)
@@ -9084,6 +9085,7 @@ function aiCloudMergeRemoteState(conversationRows,messageRows){
     if(!aiCloudIsUuid(remoteId))continue;
     remoteIds.add(remoteId);
     const isLearning=String(row.model||"")==="learning-assistant-v1";
+    const remoteModeMatch=/^luzacode-ai-mode:(basic|normal|advanced)$/.exec(String(row.model||""));
     const scope=isLearning?"learning":row.scope==="project"?"project":"global";
     const scopeKey=scope==="project"?"project:"+String(row.project_id||""):scope==="learning"?"learning":"global";
     const local=localByRemoteId.get(remoteId)||null;
@@ -9100,6 +9102,8 @@ function aiCloudMergeRemoteState(conversationRows,messageRows){
     chat.scope=scope;chat.scopeKey=scopeKey;
     chat.projectId=scope==="project"?String(row.project_id||""):"";
     if(isLearning)chat.model="learning-assistant-v1";
+    else if(newerRemote)chat.aiMode=remoteModeMatch?.[1]||"normal";
+    else if(!["basic","normal","advanced"].includes(chat.aiMode))chat.aiMode=remoteModeMatch?.[1]||"normal";
     if(newerRemote)chat.title=String(row.title||chat.title||"Nova conversa");
     chat.createdAt=Date.parse(chat.createdAt||"")<Date.parse(row.created_at||"")
       ?aiCloudIso(chat.createdAt):aiCloudIso(row.created_at);
@@ -9122,6 +9126,7 @@ function aiCloudMergeRemoteState(conversationRows,messageRows){
           model:String(metadata.model||""),
           usage:metadata.usage||null,
           pluginActions:Array.isArray(metadata.pluginActions)?metadata.pluginActions:[],
+          activityEvents:Array.isArray(metadata.activityEvents)?metadata.activityEvents:[],
           isError:metadata.isError===true
         };
         chat.messages.push(message);
@@ -9333,10 +9338,13 @@ function aiGetPermissions(scope){
   if(permissions.allProjects){permissions.projectList=true;}
   return permissions;
 }
+function aiNormalizeMode(value){return ["basic","normal","advanced"].includes(String(value||"").toLowerCase())?String(value).toLowerCase():"normal";}
+function aiModeLabel(value){return ({basic:"Modo - Básico",normal:"Modo - Normal",advanced:"Modo - Avançado"})[aiNormalizeMode(value)];}
 function aiEnsureConversation(scope){
   const key=aiScopeKey(scope),id=String(aiActiveByScope[key]||"");
   let item=aiConversations.find(chat=>String(chat.id)===id&&chat.scopeKey===key);
-  if(!item){item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[],model:scope==="learning"?"learning-assistant-v1":""};aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();}
+  if(!item){item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[],model:scope==="learning"?"learning-assistant-v1":"",aiMode:"normal"};aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();}
+  if(scope!=="learning"&&!["basic","normal","advanced"].includes(item.aiMode))item.aiMode="normal";
   return item;
 }
 function aiCurrentConversation(scope){return aiEnsureConversation(scope);}
@@ -9352,11 +9360,29 @@ function aiSetMenuOpen(scope,open){
 }
 function aiNewConversation(scope){
   aiLoadAccountState();const key=aiScopeKey(scope);
-  const item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[],model:scope==="learning"?"learning-assistant-v1":""};
+  const item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[],model:scope==="learning"?"learning-assistant-v1":"",aiMode:"normal"};
   aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();aiSetMenuOpen(scope,false);aiRenderScope(scope);aiRenderPending(scope);
 }
 function aiFormatText(value){let safe=escapeHtml(String(value||""));safe=safe.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");return safe.replace(/\n/g,"<br>");}
+function aiRenderActivityHistory(message){
+  const events=Array.isArray(message?.activityEvents)?message.activityEvents.slice(0,40):[];
+  if(!events.length)return "";
+  const expanded=message.activityExpanded===true;
+  const id=escapeHtml(message.id||"");
+  const rows=events.map(event=>{
+    const state=["pending","failed"].includes(event?.status)?event.status:"completed";
+    const stateLabel=state==="failed"?"Falhou":state==="pending"?"A aguardar confirmação":"Concluído";
+    return '<li class="ai-operation-history-item" data-state="'+state+'"><span class="ai-operation-history-dot" aria-hidden="true"></span><strong>'+escapeHtml(String(event?.label||"Etapa concluída"))+'</strong><small>'+stateLabel+'</small></li>';
+  }).join("");
+  return '<section class="ai-operation-history" aria-label="Estados concluídos"><div class="ai-operation-history-controls">'+
+    (expanded?'<button type="button" data-ai-hide-activity="'+id+'">Ocultar estados concluídos</button>':'<button type="button" data-ai-show-activity="'+id+'">Mostrar estados concluídos ('+events.length+')</button>')+
+    '</div><ol class="ai-operation-history-list"'+(expanded?"": " hidden")+'>'+rows+'</ol></section>';
+}
 function aiRenderMessageContent(message,scope){
+  if(message?.pending){
+    const label=String(message.activeStatus||"A preparar pedido…");
+    return '<div class="ai-operation-status" role="status" aria-live="polite"><span class="ai-operation-spinner" aria-hidden="true"></span><strong>'+escapeHtml(label)+'</strong></div>'+aiRenderActivityHistory(message);
+  }
   const text=String(message?.content||""),blocks=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
   let html="",last=0,match;
   while((match=re.exec(text))){
@@ -9381,7 +9407,7 @@ function aiRenderMessageContent(message,scope){
       return '<article class="ai-plugin-action '+(done?"is-complete":failed?"is-error":"")+'"><div class="ai-plugin-action-head">'+luzaIcon("cloud-upload",18)+'<div><strong>'+escapeHtml(provider)+' · '+escapeHtml(projectName)+'</strong><small>'+state+'</small></div></div><p>'+detail+'</p>'+(done||failed?'':'<button type="button" data-ai-execute-plugin="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Confirmar pré-visualização</button>')+'</article>';
     }).join("")+'</div>';
   }
-  return html;
+  return html+aiRenderActivityHistory(message);
 }
 function aiHistoryDateLabel(value){
   const stamp=Date.parse(value||"");
@@ -9457,6 +9483,7 @@ function aiRenderScope(scope){
   aiRenderHistory(scope);
   if(scope!=="learning")aiRenderProjectChips();
   aiUpdateComposer(scope);
+  if(scope!=="learning")aiRenderModeOptions(scope);
 }
 function aiFormatBytes(size){const n=Number(size)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(1)+" MB";}
 function aiRenderPending(scope){
@@ -9767,7 +9794,54 @@ async function aiMakePayload(scope,conversation,prompt,pendingAttachments){
   }
   const permissions=aiGetPermissions(scope),contextProjects=await aiBuildProjectContext(scope,permissions,conversation);
   const attachments=(pendingAttachments||[]).map(item=>({name:item.name,mime:item.mime,type:item.type,content:item.content||"",dataUrl:item.dataUrl||""}));
-  return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,selectedProjectIds:scope==="global"?[...new Set((conversation.projectIds||[]).map(String))].slice(0,100):[],attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
+  return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,aiMode:aiNormalizeMode(conversation.aiMode),permissions:permissions,projects:contextProjects,selectedProjectIds:scope==="global"?[...new Set((conversation.projectIds||[]).map(String))].slice(0,100):[],attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
+}
+function aiSetPendingStatus(conversation,pendingId,label){
+  const pending=(conversation.messages||[]).find(item=>String(item.id)===String(pendingId)&&item.pending);
+  if(!pending)return;
+  pending.activeStatus=String(label||"A aguardar resposta da IA…").slice(0,120);
+  aiRenderScope(conversation.scope||"global");
+}
+function aiSetPendingActivity(conversation,pendingId,events){
+  const pending=(conversation.messages||[]).find(item=>String(item.id)===String(pendingId)&&item.pending);
+  if(!pending)return;
+  pending.activityEvents=Array.isArray(events)?events.slice(0,40):[];
+  aiRenderScope(conversation.scope||"global");
+}
+async function aiReadChatStream(response,conversation,pendingId,requestEvents,serverEvents){
+  const contentType=String(response.headers?.get?.("content-type")||"").toLowerCase();
+  if(!contentType.includes("application/x-ndjson")||!response.body?.getReader){
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
+    if(Array.isArray(data.activityEvents)&&!serverEvents.length)serverEvents.push(...data.activityEvents.slice(0,40));
+    return data;
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer="",result=null,streamError=null;
+  const readLine=line=>{
+    if(!line.trim())return;
+    let event;
+    try{event=JSON.parse(line);}catch(_){streamError=new Error("A resposta em fluxo do serviço de IA veio num formato inválido.");return;}
+    if(event.type==="status")aiSetPendingStatus(conversation,pendingId,event.label);
+    else if(event.type==="activity"&&event.event&&serverEvents.length<40){
+      serverEvents.push(event.event);
+      aiSetPendingActivity(conversation,pendingId,[...requestEvents,...serverEvents]);
+    }else if(event.type==="result"){
+      if(event.ok===false)streamError=new Error(event.data?.error||"O serviço de IA não conseguiu concluir o pedido.");
+      else result=event.data||{};
+    }else if(event.type==="error")streamError=new Error(event.message||"O serviço de IA não conseguiu concluir o pedido.");
+  };
+  while(true){
+    const part=await reader.read();
+    buffer+=decoder.decode(part.value||new Uint8Array(),{stream:!part.done});
+    let lineEnd;
+    while((lineEnd=buffer.indexOf("\n"))>=0){const line=buffer.slice(0,lineEnd);buffer=buffer.slice(lineEnd+1);readLine(line);}
+    if(part.done)break;
+  }
+  if(buffer.trim())readLine(buffer);
+  if(streamError)throw streamError;
+  if(!result)throw new Error("O serviço terminou sem devolver uma resposta válida.");
+  return result;
 }
 async function aiSendMessage(scope){
   if(aiSending)return;
@@ -9777,35 +9851,94 @@ async function aiSendMessage(scope){
   const prompt=String(textarea?.value||"").trim();
   const pendingAttachments=scope==="learning"?[]:(aiPending[scope]||[]).slice();
   if(!prompt&&!pendingAttachments.length)return;if(prompt.length>8000){toast("A mensagem ultrapassa o limite permitido.");return;}
-  const conversation=aiCurrentConversation(scope);if(!conversation.messages.length)conversation.title=aiPlainTitle(prompt||pendingAttachments[0]?.name||"Nova conversa");
+  const conversation=aiCurrentConversation(scope);
+  if(scope!=="learning")conversation.aiMode=aiNormalizeMode(conversation.aiMode);
+  if(!conversation.messages.length)conversation.title=aiPlainTitle(prompt||pendingAttachments[0]?.name||"Nova conversa");
   if(scope==="learning")conversation.model="learning-assistant-v1";
   const userMessage={id:createNodeId("ai_message"),role:"user",content:prompt||"Analisa os anexos que enviei.",attachments:pendingAttachments.map(item=>({name:item.name,type:item.type})),createdAt:new Date().toISOString()};
   conversation.messages.push(userMessage);conversation.updatedAt=userMessage.createdAt;textarea.value="";aiPending[scope]=[];aiSaveState();aiRenderScope(scope);aiRenderPending(scope);
   aiSending=true;aiUpdateComposer(scope);if(send)send.textContent="…";
-  const pendingId=createNodeId("ai_message");conversation.messages.push({id:pendingId,role:"assistant",content:"A analisar o pedido…",createdAt:new Date().toISOString(),pending:true});aiRenderScope(scope);
+  const pendingId=createNodeId("ai_message");
+  const pendingMessage={id:pendingId,role:"assistant",content:"",createdAt:new Date().toISOString(),pending:true,activeStatus:"A preparar pedido…",activityEvents:[]};
+  conversation.messages.push(pendingMessage);aiRenderScope(scope);
+  const requestEvents=[],serverEvents=[];
   try{
-    const token=await currentUser.getIdToken(),payload=await aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
-    const response=await fetch(LUZACODE_AI_API+"/api/chat",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
-    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
-    const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||"",pluginActions:Array.isArray(data.pendingActions)?data.pendingActions:[]};
+    const token=await currentUser.getIdToken();
+    aiSetPendingStatus(conversation,pendingId,"A preparar contexto autorizado…");
+    const payload=await aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
+    requestEvents.push({label:"Pedido preparado",status:"completed"});
+    aiSetPendingActivity(conversation,pendingId,requestEvents);
+    aiSetPendingStatus(conversation,pendingId,"A enviar pedido ao serviço de IA…");
+    const response=await fetch(LUZACODE_AI_API+"/api/chat",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/x-ndjson"},
+      body:JSON.stringify(payload)
+    });
+    aiSetPendingStatus(conversation,pendingId,"A receber resposta do serviço de IA…");
+    const data=await aiReadChatStream(response,conversation,pendingId,requestEvents,serverEvents);
+    const finalEvents=[...requestEvents,...serverEvents,{label:"Resposta recebida",status:"completed"}].slice(0,40);
+    const index=conversation.messages.findIndex(item=>item.id===pendingId);
+    const assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||"",pluginActions:Array.isArray(data.pendingActions)?data.pendingActions:[],activityEvents:finalEvents,activityExpanded:pendingMessage.activityExpanded===true};
     if(index>=0)conversation.messages[index]=assistant;else conversation.messages.push(assistant);conversation.updatedAt=assistant.createdAt;
   }catch(error){
-    const index=conversation.messages.findIndex(item=>item.id===pendingId);if(index>=0)conversation.messages.splice(index,1);
-    const failure={id:createNodeId("ai_message"),role:"assistant",content:"Não consegui concluir esta resposta. "+String(error.message||"Verifique a ligação e tente novamente."),createdAt:new Date().toISOString(),isError:true};
+    const index=conversation.messages.findIndex(item=>item.id===pendingId);
+    const finalEvents=[...requestEvents,...serverEvents,{label:"Pedido não concluído",status:"failed"}].slice(0,40);
+    if(index>=0)conversation.messages.splice(index,1);
+    const failure={id:createNodeId("ai_message"),role:"assistant",content:"Não consegui concluir esta resposta. "+String(error.message||"Verifique a ligação e tente novamente."),createdAt:new Date().toISOString(),isError:true,activityEvents:finalEvents,activityExpanded:pendingMessage.activityExpanded===true};
     conversation.messages.push(failure);conversation.updatedAt=failure.createdAt;
   }finally{aiSending=false;aiSaveState();aiRenderScope(scope);aiUpdateComposer(scope);if(send)send.innerHTML=luzaIcon("send",16);}
 }
 function aiOpenConversation(scope,id){const item=aiConversations.find(chat=>String(chat.id)===String(id)&&chat.scopeKey===aiScopeKey(scope));if(!item)return;aiActiveByScope[aiScopeKey(scope)]=item.id;aiSaveState();aiSetMenuOpen(scope,false);aiRenderScope(scope);}
 function aiDeletePending(scope,id){aiPending[scope]=(aiPending[scope]||[]).filter(item=>item.id!==id);aiRenderPending(scope);aiUpdateComposer(scope);}
+function aiRenderModeOptions(scope){
+  if(scope==="learning")return;
+  const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu"));
+  if(!menu)return;
+  const selected=aiNormalizeMode(aiCurrentConversation(scope).aiMode);
+  menu.querySelectorAll("[data-ai-mode]").forEach(button=>{
+    const active=button.dataset.aiMode===selected;
+    button.classList.toggle("is-selected",active);
+    button.setAttribute("aria-pressed",String(active));
+  });
+}
+function aiSetConversationMode(scope,value){
+  if(scope==="learning")return;
+  const mode=aiNormalizeMode(value),conversation=aiCurrentConversation(scope);
+  conversation.aiMode=mode;
+  conversation.updatedAt=new Date().toISOString();
+  aiSaveState();
+  aiRenderModeOptions(scope);
+  toast(aiModeLabel(mode)+" seleccionado nesta conversa.");
+}
 function aiOpenAttachMenu(scope){
   const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu")),btn=$("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"));
   if(!menu||!btn)return;menu.hidden=!menu.hidden;btn.setAttribute("aria-expanded",String(!menu.hidden));
+  if(!menu.hidden)aiRenderModeOptions(scope);
 }
 function aiHandleAttach(scope,kind){
   const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu")),plus=$("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"));
   if(menu)menu.hidden=true;if(plus)plus.setAttribute("aria-expanded","false");
   if(kind==="project"&&scope==="global"){aiOpenProjectPicker();return;}
   const input=$("#"+(scope==="project"?(kind==="photo"?"projectAiPhotoInput":"projectAiFileInput"):(kind==="photo"?"globalAiPhotoInput":"globalAiFileInput")));input?.click();
+}
+function aiRunProjectTask(kind){
+  if(aiSending){toast("A IA está a processar outro pedido. Tenta novamente quando terminar.");return;}
+  const textarea=$("#projectAiComposer");
+  if(!textarea)return;
+  const prompts={
+    diagnose:"Faz um diagnóstico detalhado do projecto actualmente aberto. Usa apenas os ficheiros e metadados que estão realmente disponíveis e autorizados nesta conversa. Avalia a estrutura, organização, dependências, riscos técnicos, acessibilidade, segurança e manutenção. Distingue problemas confirmados de hipóteses. Não alteres ficheiros, não executes código e não afirmes que fizeste testes que não foram executados. Se a leitura de ficheiros não estiver autorizada ou não houver contexto suficiente, explica exactamente o que falta.",
+    errors:"Identifica erros e problemas no código do projecto actualmente aberto. Analisa os ficheiros reais que estiverem disponíveis e autorizados, indica o ficheiro e a localização quando conseguires confirmar, explica o impacto e propõe a correcção. Separa erros confirmados de possíveis problemas. Não afirmes que executaste testes ou código se isso não aconteceu e não alteres ficheiros sem pedido e confirmação.",
+    convert:"Quero converter código deste projecto para outra linguagem, framework ou formato. Usa apenas o contexto e os ficheiros que estiverem autorizados. Primeiro identifica o que consegues realmente analisar; se eu ainda não tiver indicado o formato de destino, pergunta qual é. Não alteres ficheiros nem substituas código antes de eu confirmar a conversão."
+  };
+  const prompt=prompts[kind];
+  if(!prompt)return;
+  const menu=$("#projectAiAttachMenu"),plus=$("#projectAiPlusBtn");
+  if(menu)menu.hidden=true;
+  if(plus)plus.setAttribute("aria-expanded","false");
+  textarea.value=prompt;
+  aiUpdateComposer("project");
+  textarea.focus();
+  if(kind!=="convert")void aiSendMessage("project");
 }
 function aiCopyCode(scope,messageId,index){
   const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)];
@@ -9989,11 +10122,21 @@ function aiWireScope(scope){
     $("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"))?.addEventListener("click",()=>aiOpenAttachMenu(scope));
     $("#"+(scope==="project"?"projectAiPhotoInput":"globalAiPhotoInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
     $("#"+(scope==="project"?"projectAiFileInput":"globalAiFileInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
-    $("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-attach],[data-project-ai-attach]");if(button)aiHandleAttach(scope,button.dataset.aiAttach||button.dataset.projectAiAttach);});
+    $("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu"))?.addEventListener("click",event=>{
+      const button=event.target.closest("[data-ai-mode],[data-ai-task],[data-ai-attach],[data-project-ai-attach]");
+      if(!button)return;
+      if(button.dataset.aiMode){aiSetConversationMode(scope,button.dataset.aiMode);return;}
+      if(button.dataset.aiTask){if(scope==="project")aiRunProjectTask(button.dataset.aiTask);return;}
+      aiHandleAttach(scope,button.dataset.aiAttach||button.dataset.projectAiAttach);
+    });
   }
   $("#"+(scope==="project"?"projectAiHistoryList":learning?"learningAiHistoryList":"aiHistoryList"))?.addEventListener("click",event=>{const item=event.target.closest("[data-ai-open-chat]");if(item)aiOpenConversation(scope,item.dataset.aiOpenChat);});
   const messages=$("#"+(scope==="project"?"projectAiMessages":learning?"learningAiMessages":"aiMessages"));
   messages?.addEventListener("click",event=>{
+    const showActivity=event.target.closest("[data-ai-show-activity]");
+    if(showActivity){const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(showActivity.dataset.aiShowActivity));if(message){message.activityExpanded=true;aiRenderScope(scope);}return;}
+    const hideActivity=event.target.closest("[data-ai-hide-activity]");
+    if(hideActivity){const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(hideActivity.dataset.aiHideActivity));if(message){message.activityExpanded=false;aiRenderScope(scope);}return;}
     const copy=event.target.closest("[data-ai-copy-code]");if(copy){aiCopyCode(scope,copy.dataset.aiMessageId,copy.dataset.aiCopyCode);return;}
     const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project")void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);
     const plugin=event.target.closest("[data-ai-execute-plugin]");if(plugin&&scope==="global")void aiExecutePluginAction(plugin.dataset.aiMessageId,plugin.dataset.aiExecutePlugin);

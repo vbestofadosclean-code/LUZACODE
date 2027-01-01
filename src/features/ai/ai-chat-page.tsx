@@ -23,6 +23,41 @@ function AttachMenu({ scope }: { scope: AiScope }) {
           <small>Escolher projecto para analisar</small>
         </button>
       )}
+      {project && (
+        <>
+          <div className="ai-attach-menu-divider" />
+          <div className="ai-attach-menu-heading">Ferramentas do projecto</div>
+          <button type="button" data-ai-task="diagnose">
+            <span><Icon name="activity" size={17} /></span>
+            <strong>Diagnosticar projecto</strong>
+            <small>Analisar a estrutura e os pontos críticos.</small>
+          </button>
+          <button type="button" data-ai-task="errors">
+            <span><Icon name="search" size={17} /></span>
+            <strong>Identificar erros</strong>
+            <small>Procurar problemas no código autorizado.</small>
+          </button>
+          <button type="button" data-ai-task="convert">
+            <span><Icon name="refresh-cw" size={17} /></span>
+            <strong>Converter código</strong>
+            <small>Preparar uma conversão para outro formato.</small>
+          </button>
+        </>
+      )}
+      <div className="ai-attach-menu-divider" />
+      <div className="ai-attach-menu-heading">Modo</div>
+      <button type="button" className="ai-mode-option" data-ai-mode="basic" aria-pressed="false">
+        <span><Icon name="gauge" size={17} /></span>
+        <strong>Modo - Básico</strong>
+      </button>
+      <button type="button" className="ai-mode-option" data-ai-mode="normal" aria-pressed="true">
+        <span><Icon name="sliders-horizontal" size={17} /></span>
+        <strong>Modo - Normal</strong>
+      </button>
+      <button type="button" className="ai-mode-option" data-ai-mode="advanced" aria-pressed="false">
+        <span><Icon name="sparkles" size={17} /></span>
+        <strong>Modo - Avançado</strong>
+      </button>
     </div>
   );
 }

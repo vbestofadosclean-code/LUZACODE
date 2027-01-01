@@ -1250,3 +1250,94 @@ body.dark .ai-react-v6 .ai-v5-prompt-grid button {
 @media(prefers-reduced-motion:reduce){
   .ai-react-v8 *,.ai-react-v8 *::before,.ai-react-v8 *::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+
+/* Modos por conversa, ferramentas do projecto e estados reais da IA. */
+.ai-react-v8 .ai-attach-menu{
+  max-height:min(72dvh,560px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+.ai-react-v8 .ai-attach-menu-divider{
+  height:1px;
+  margin:6px 5px;
+  background:var(--border);
+}
+.ai-react-v8 .ai-attach-menu-heading{
+  padding:7px 9px 4px;
+  color:var(--muted);
+  font-size:8px;
+  font-weight:900;
+  letter-spacing:.7px;
+  text-transform:uppercase;
+}
+.ai-react-v8 .ai-attach-menu button.ai-mode-option{
+  min-height:39px;
+  grid-template-columns:27px minmax(0,1fr) 18px;
+  align-items:center;
+  padding:7px 9px;
+}
+.ai-react-v8 .ai-attach-menu button.ai-mode-option strong{font-size:9px}
+.ai-react-v8 .ai-attach-menu button.ai-mode-option.is-selected{
+  border-color:color-mix(in srgb,var(--primary) 42%,var(--border));
+  background:color-mix(in srgb,var(--primary) 9%,var(--panel));
+  color:var(--primary);
+}
+.ai-react-v8 .ai-attach-menu button.ai-mode-option.is-selected::after{
+  content:"✓";
+  justify-self:end;
+  color:var(--primary);
+  font-size:12px;
+  font-weight:900;
+}
+.ai-react-v8 .ai-attach-menu button[data-ai-task] strong{font-size:9px}
+.ai-operation-status{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:34px;
+  padding:9px 11px;
+  border:1px solid var(--border);
+  border-radius:11px;
+  background:color-mix(in srgb,var(--soft) 68%,var(--panel));
+  color:var(--text);
+  font-size:10px;
+  line-height:1.45;
+}
+.ai-operation-status strong{font-size:10px;font-weight:800}
+.ai-operation-spinner{
+  width:13px;height:13px;flex:0 0 13px;
+  border:2px solid color-mix(in srgb,var(--primary) 22%,transparent);
+  border-top-color:var(--primary);
+  border-radius:50%;
+  animation:ai-operation-spin .8s linear infinite;
+}
+@keyframes ai-operation-spin{to{transform:rotate(360deg)}}
+.ai-operation-history{display:grid;gap:7px;margin-top:10px}
+.ai-operation-history-controls{display:flex;justify-content:flex-start;gap:7px}
+.ai-operation-history-controls button{
+  min-height:28px;padding:5px 8px;
+  border:1px solid var(--border);border-radius:8px;
+  background:var(--panel);color:var(--muted);
+  font-size:8px;font-weight:800;cursor:pointer;
+}
+.ai-operation-history-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ai-operation-history-item{
+  display:grid;grid-template-columns:8px minmax(0,1fr) auto;
+  align-items:center;gap:8px;padding:7px 9px;
+  border:1px solid var(--border);border-radius:9px;
+  background:color-mix(in srgb,var(--soft) 45%,var(--panel));
+  font-size:8px;line-height:1.4;
+}
+.ai-operation-history-dot{width:7px;height:7px;border-radius:50%;background:#16834a}
+.ai-operation-history-item[data-state="pending"] .ai-operation-history-dot{background:#b57c11}
+.ai-operation-history-item[data-state="failed"] .ai-operation-history-dot{background:#c13a3a}
+.ai-operation-history-item strong{font-size:8px;font-weight:750}
+.ai-operation-history-item small{color:var(--muted);font-size:7px;white-space:nowrap}
+@media(max-width:760px){
+  .ai-react-v8 .ai-attach-menu{max-height:68dvh;max-width:min(290px,calc(100vw - 28px))}
+  .ai-operation-status{font-size:9px;padding:8px 9px}
+  .ai-operation-history-item{grid-template-columns:7px minmax(0,1fr) auto;padding:7px}
+}
+@media(prefers-reduced-motion:reduce){.ai-operation-spinner{animation:none}}
