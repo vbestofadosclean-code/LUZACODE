@@ -6,7 +6,8 @@ export type IconName =
   | "shield" | "bell" | "palette" | "monitor" | "lock" | "plug" | "hard-drive"
   | "accessibility" | "info" | "globe" | "image" | "camera" | "external-link"
   | "link" | "target" | "graduation-cap" | "check" | "chevron-right" | "file"
-  | "database" | "eye" | "key" | "sun" | "moon" | "mail" | "keyboard" | "send" | "paperclip";
+  | "database" | "eye" | "key" | "sun" | "moon" | "mail" | "keyboard" | "send" | "paperclip"
+  | "alert-triangle" | "maximize" | "minus";
 
 const paths: Record<IconName, ReactNode> = {
   code: <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" /></>,
@@ -31,6 +32,9 @@ const paths: Record<IconName, ReactNode> = {
   plug: <><path d="M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-6 6v4m0-4a6 6 0 0 1-6-6z" /></>,
   "hard-drive": <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15h.01M11 15h.01M15 15h.01M3 10h18" /></>,
   accessibility: <><circle cx="12" cy="4" r="2" /><path d="M4 8h16M12 8l-2 6 4 2m-4-2-4 7m8-5 3 5" /></>,
+  "alert-triangle": <><path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4m0 3h.01" /></>,
+  maximize: <><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" /></>,
+  minus: <><path d="M5 12h14" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18m0-18a15 15 0 0 0 0 18" /></>,
   image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></>,

@@ -126,3 +126,29 @@
 body.editor-fullscreen #editorReactIsland {
   display: none !important;
 }
+
+
+/* Barra compacta no telemóvel e painel de diagnósticos do Editor. */
+.editor-react-shell .editor-react-toolbar button{min-height:38px;gap:7px}
+.editor-react-shell .editor-react-toolbar button svg{display:block;width:17px;height:17px;flex:0 0 auto}
+.editor-react-shell .editor-diagnostics-toggle{position:relative}
+.editor-react-shell .editor-error-count{position:absolute;top:-5px;right:-5px;display:grid;min-width:16px;height:16px;place-items:center;padding:0 4px;border:1px solid var(--panel);border-radius:999px;background:#d93036;color:#fff;font-size:9px;font-weight:900;line-height:1}
+.editor-react-shell .editor-error-count[hidden]{display:none!important}
+.editor-react-shell .editor-diagnostics-toggle.has-errors{border-color:color-mix(in srgb,#d93036 45%,var(--border));color:#d93036}
+.editor-status-row.diagnostics-open{align-items:stretch;flex-wrap:wrap;min-height:0;max-height:none}
+.editor-status-row .editor-diagnostics{min-width:0}
+.editor-status-row .editor-diagnostics-summary{display:block;font-weight:850}
+.editor-status-row .editor-diagnostic-item{display:none}
+.editor-status-row .editor-diagnostics.is-expanded{display:grid;flex:1 0 100%;gap:6px;max-height:220px;overflow-y:auto;overscroll-behavior:contain;padding:9px;border:1px solid #334155;border-radius:9px;background:#111a28;color:#e7edf7}
+.editor-status-row .editor-diagnostics.is-expanded .editor-diagnostic-item{display:block;width:100%;padding:8px 9px;border:1px solid #34435b;border-radius:7px;background:#1a2638;color:#e7edf7;text-align:left;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.editor-status-row .editor-diagnostics.is-expanded .editor-diagnostic-item.error{border-left:3px solid #ef4444}
+.editor-status-row .editor-diagnostics.is-expanded .editor-diagnostic-item.warning{border-left:3px solid #eab308}
+.editor-diagnostics-fallback{margin:9px 0;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:760px){
+ .editor-react-shell .editor-react-toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .editor-react-shell .editor-react-toolbar::-webkit-scrollbar{display:none}
+ .editor-react-shell .editor-react-toolbar label{flex:0 0 auto;white-space:nowrap}
+ .editor-react-shell .editor-react-toolbar button{display:grid;flex:0 0 42px;width:42px;min-width:42px;height:42px;min-height:42px;place-items:center;padding:0}
+ .editor-react-shell .editor-react-toolbar button>span:not(.editor-error-count){display:none}
+}
+@media(prefers-reduced-motion:reduce){.editor-status-row .editor-diagnostics{scroll-behavior:auto}}
