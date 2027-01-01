@@ -1,0 +1,67 @@
+name: LUZACODE — Migração React e TypeScript (Fase 6 — Editor)
+
+on:
+  push:
+    branches:
+      - migration/react-typescript-phase6-editor
+  pull_request:
+    branches:
+      - migration/react-typescript-phase5-editor
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Push e Pull Request usam a mesma chave para não publicar o Preview em paralelo.
+concurrency:
+  group: phase6-preview-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: TypeScript, build e regressão do motor do Editor
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências exactas do lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Verificar TypeScript
+        run: npm run typecheck
+
+      - name: Compilar aplicação estática
+        run: npm run build
+
+      - name: Executar regressões das fases anteriores e das Fases 6A/6B/6C/6D
+        run: npm test
+
+      - name: Guardar artefacto compilado para Preview isolado
+        uses: actions/upload-artifact@v4
+        with:
+          name: luzacode-react-typescript-phase6g-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Preparar branch estática de Preview
+        env:
+          PREVIEW_ARTIFACT_BRANCH: migration/react-typescript-phase6-preview-artifacts
+        run: |
+          mkdir -p /tmp/luzacode-phase6g-dist
+          cp -R dist/. /tmp/luzacode-phase6d-dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan "$PREVIEW_ARTIFACT_BRANCH"
+          git clean -fdx
+          cp -R /tmp/luzacode-phase6d-dist/. .
+          git add -A
+          git commit -m "Preview build for React and TypeScript Phase 6G"
+          git push --force origin "$PREVIEW_ARTIFACT_BRANCH"
