@@ -9383,16 +9383,59 @@ function aiRenderMessageContent(message,scope){
   }
   return html;
 }
+function aiHistoryDateLabel(value){
+  const stamp=Date.parse(value||"");
+  if(!Number.isFinite(stamp))return "Sem data";
+  const now=new Date(),date=new Date(stamp);
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  const day=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+  const diff=Math.max(0,Math.round((today-day)/86400000));
+  if(diff===0)return "Hoje";
+  if(diff===1)return "Ontem";
+  if(diff<7)return "Há "+diff+" dias";
+  return date.toLocaleDateString("pt-PT",{day:"2-digit",month:"short",year:"numeric"});
+}
 function aiRenderHistory(scope){
-  const target=$(scope==="project"?"#projectAiHistoryList":scope==="learning"?"#learningAiHistoryList":"#aiHistoryList");if(!target)return;
-  const key=aiScopeKey(scope),search=scope==="global"?String($("#aiHistorySearch")?.value||"").toLowerCase().trim():scope==="learning"?String($("#learningAiHistorySearch")?.value||"").toLowerCase().trim():"";
-  const items=aiConversations.filter(chat=>chat.scopeKey===key&&(!search||String(chat.title||"").toLowerCase().includes(search))).sort((a,b)=>Date.parse(b.updatedAt||"")-Date.parse(a.updatedAt||""));
-  const activeId=String(aiActiveByScope[key]||"");
-  if(!items.length){target.innerHTML='<div class="ai-history-empty">As suas conversas vão aparecer aqui.</div>';return;}
-  target.innerHTML=items.map(item=>{
-    const active=String(item.id)===activeId,when=item.updatedAt?new Date(item.updatedAt).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"}):"";
-    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">'+luzaIcon("message-square",17)+'</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
-  }).join("");
+  const target=$(scope==="project"?"#projectAiHistoryList":scope==="learning"?"#learningAiHistoryList":"#aiHistoryList");
+  if(!target)return;
+  const searchId=scope==="project"?"#projectAiHistorySearch":scope==="learning"?"#learningAiHistorySearch":"#aiHistorySearch";
+  const search=String($(searchId)?.value||"").toLowerCase().trim();
+  const key=aiScopeKey(scope),activeId=String(aiActiveByScope[key]||"");
+  const items=aiConversations.filter(chat=>{
+    if(chat.scopeKey!==key)return false;
+    if(!search)return true;
+    const title=String(chat.title||"").toLowerCase();
+    const text=(Array.isArray(chat.messages)?chat.messages:[]).map(message=>String(message.content||"")).join(" ").toLowerCase();
+    return title.includes(search)||text.includes(search);
+  }).sort((a,b)=>(Date.parse(b.updatedAt||b.createdAt||"")||0)-(Date.parse(a.updatedAt||a.createdAt||"")||0));
+  if(!items.length){
+    target.innerHTML='<div class="ai-history-empty">'+(search?'Não foram encontradas conversas para esta pesquisa.':'As tuas conversas vão aparecer aqui.')+'</div>';
+    return;
+  }
+  const now=Date.now(),recent=[],archive=[];
+  for(const item of items){
+    const stamp=Date.parse(item.updatedAt||item.createdAt||"")||0;
+    (stamp&&now-stamp<=7*86400000?recent:archive).push(item);
+  }
+  const renderItem=item=>{
+    const active=String(item.id)===activeId;
+    const updated=item.updatedAt||item.createdAt||"";
+    const lastUser=(item.messages||[]).filter(message=>message.role==="user").at(-1);
+    const preview=String(lastUser?.content||"").replace(/\s+/g," ").trim();
+    const summary=preview?preview.slice(0,62)+(preview.length>62?"…":""):"Conversa sem mensagens";
+    const count=Array.isArray(item.messages)?item.messages.length:0;
+    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-current="'+(active?"true":"false")+'">'+
+      '<span class="ai-history-symbol">'+luzaIcon("message-square",16)+'</span>'+
+      '<span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(summary)+'</small><span class="ai-history-date">'+escapeHtml(aiHistoryDateLabel(updated))+'</span></span>'+
+      '<span class="ai-history-count" aria-label="'+count+' mensagens">'+count+'</span></button>';
+  };
+  const renderGroup=(label,group,icon)=>{
+    if(!group.length)return "";
+    return '<section class="ai-history-group" data-history-group="'+label.toLowerCase()+'"><div class="ai-history-group-heading"><span>'+luzaIcon(icon,13)+' '+label+'</span><small>'+group.length+'</small></div>'+group.map(renderItem).join("")+'</section>';
+  };
+  target.innerHTML=search
+    ? '<div class="ai-history-results-label">'+items.length+' resultado(s)</div>'+renderGroup("Recentes",recent,"clock")+renderGroup("Histórico",archive,"history")
+    : renderGroup("Recentes",recent,"clock")+renderGroup("Histórico",archive,"history");
 }
 function aiRenderProjectChips(){
   const target=$("#aiAttachedProjects");if(!target)return;const ids=aiCurrentConversation("global").projectIds||[];
@@ -9463,12 +9506,29 @@ async function aiOpenActivity(scope){
   if(!["global","project"].includes(scope))return;
   const modal=$("#aiActivityModal"),target=$("#aiActivityList"),title=$("#aiActivityTitle"),description=$("#aiActivityDescription");
   if(!modal||!target)return;
+  const total=$("#aiActivityTotal"),success=$("#aiActivitySuccess"),attention=$("#aiActivityAttention");
+  if(total)total.textContent="—";
+  if(success)success.textContent="—";
+  if(attention)attention.textContent="—";
   const uid=String(activeAccountId()||""),projectId=scope==="project"?String(activeProjectWorkspaceId||""):"";
-  if(!uid||!supabaseClient){target.textContent="Inicie sessão para consultar o histórico.";modal.hidden=false;return;}
-  if(scope==="project"&&!projectId){target.textContent="Não foi possível identificar o projecto actual.";modal.hidden=false;return;}
-  if(title)title.textContent=scope==="project"?"Histórico de acções do projecto":"Histórico de acções da IA principal";
-  if(description)description.textContent=scope==="project"?"Registos da IA associados apenas ao projecto actualmente aberto.":"Registos das acções realizadas pela IA principal nesta conta.";
-  modal.dataset.activityScope=scope;target.innerHTML='<div class="ai-activity-loading">A carregar o histórico…</div>';modal.hidden=false;
+  if(!uid||!supabaseClient){
+    target.innerHTML='<div class="ai-activity-empty"><strong>Inicia sessão para consultar o histórico</strong><small>Os registos são privados da tua conta.</small></div>';
+    if(total)total.textContent="0";
+    if(success)success.textContent="0";
+    if(attention)attention.textContent="0";
+    modal.hidden=false;return;
+  }
+  if(scope==="project"&&!projectId){
+    target.innerHTML='<div class="ai-activity-error"><strong>Projecto não identificado</strong><small>Abre um projecto antes de consultar este histórico.</small></div>';
+    modal.hidden=false;return;
+  }
+  if(title)title.textContent=scope==="project"?"Actividades da IA neste projecto":"Actividades da IA principal";
+  if(description)description.textContent=scope==="project"
+    ?"Registos associados apenas ao projecto actualmente aberto."
+    :"Registos da IA principal nesta conta, com os respectivos resultados.";
+  modal.dataset.activityScope=scope;
+  target.innerHTML='<div class="ai-activity-loading"><span class="ai-activity-loading-mark">'+luzaIcon("clock",18)+'</span><strong>A carregar actividades</strong><small>A consultar os registos desta conta.</small></div>';
+  modal.hidden=false;
   try{
     let query=supabaseClient.from("ai_activity_log").select("id,scope,project_id,actor,action_key,outcome,summary,details,created_at")
       .eq("owner_id",uid).eq("scope",scope);
@@ -9476,18 +9536,63 @@ async function aiOpenActivity(scope){
     const result=await query.order("created_at",{ascending:false}).limit(100);
     if(result.error)throw result.error;
     const rows=Array.isArray(result.data)?result.data:[];
-    if(!rows.length){target.innerHTML='<div class="ai-activity-empty">Ainda não existem acções registadas neste âmbito.</div>';return;}
-    target.innerHTML=rows.map(item=>{
+    const successCount=rows.filter(item=>item.outcome==="success").length;
+    const attentionCount=rows.filter(item=>["pending","denied","failed"].includes(item.outcome)).length;
+    if(total)total.textContent=String(rows.length);
+    if(success)success.textContent=String(successCount);
+    if(attention)attention.textContent=String(attentionCount);
+    if(!rows.length){
+      target.innerHTML='<div class="ai-activity-empty"><span>'+luzaIcon("history",22)+'</span><strong>Sem actividades registadas</strong><small>Quando a IA realizar uma operação, o registo aparecerá aqui.</small></div>';
+      return;
+    }
+    const groups=new Map();
+    for(const item of rows){
       const date=item.created_at?new Date(item.created_at):null;
-      const when=date&&!Number.isNaN(date.getTime())?date.toLocaleString("pt-PT",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
-      const state=aiActivityOutcomeLabel(item.outcome),outcomeClass=item.outcome==="success"?"is-success":item.outcome==="failed"||item.outcome==="denied"?"is-error":"";
-      return '<article class="ai-activity-item"><div class="ai-activity-item-top"><strong>'+escapeHtml(aiActivityActionLabel(item.action_key))+'</strong><span class="ai-activity-state '+outcomeClass+'">'+escapeHtml(state)+'</span></div><p>'+escapeHtml(item.summary||"Acção registada.")+'</p><small>'+escapeHtml(when)+'</small></article>';
-    }).join("");
+      const key=date&&!Number.isNaN(date.getTime())
+        ?[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-")
+        :"sem-data";
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(item);
+    }
+    const todayDate=new Date();
+    const today=[todayDate.getFullYear(),String(todayDate.getMonth()+1).padStart(2,"0"),String(todayDate.getDate()).padStart(2,"0")].join("-");
+    const yesterdayDate=new Date();yesterdayDate.setDate(yesterdayDate.getDate()-1);
+    const yesterday=[yesterdayDate.getFullYear(),String(yesterdayDate.getMonth()+1).padStart(2,"0"),String(yesterdayDate.getDate()).padStart(2,"0")].join("-");
+    const groupLabel=key=>key==="sem-data"?"Sem data":key===today?"Hoje":key===yesterday?"Ontem":
+      new Date(key+"T12:00:00").toLocaleDateString("pt-PT",{day:"2-digit",month:"long",year:"numeric"});
+    const iconFor=key=>({
+      "chat.response":"message-square","deploy.preview.requested":"cloud-upload","project.create":"folder-plus",
+      "repository.branch.create":"git-branch","repository.commit.create":"git-commit"
+    })[String(key||"")]||"history";
+    const renderItem=item=>{
+      const state=aiActivityOutcomeLabel(item.outcome);
+      const outcomeClass=item.outcome==="success"?"is-success":
+        item.outcome==="failed"||item.outcome==="denied"?"is-error":
+        item.outcome==="pending"?"is-pending":item.outcome==="cancelled"?"is-cancelled":"";
+      const date=item.created_at?new Date(item.created_at):null;
+      const when=date&&!Number.isNaN(date.getTime())?date.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}):"";
+      const actor=item.actor==="project_ai"?"IA do projecto":"IA principal";
+      const outcomeIcon=item.outcome==="success"?"check":item.outcome==="failed"?"info":
+        item.outcome==="denied"?"lock":item.outcome==="pending"?"clock":"circle";
+      return '<article class="ai-activity-item '+outcomeClass+'" data-activity-outcome="'+escapeHtml(item.outcome||"")+'">'+
+        '<span class="ai-activity-item-icon">'+luzaIcon(iconFor(item.action_key),17)+'</span>'+
+        '<div class="ai-activity-item-content"><div class="ai-activity-item-top"><strong>'+escapeHtml(aiActivityActionLabel(item.action_key))+'</strong>'+
+        '<span class="ai-activity-state '+outcomeClass+'">'+luzaIcon(outcomeIcon,12)+' '+escapeHtml(state)+'</span></div>'+
+        '<p>'+escapeHtml(item.summary||"Actividade registada.")+'</p>'+
+        '<div class="ai-activity-item-meta"><span>'+escapeHtml(actor)+'</span><time>'+escapeHtml(when)+'</time></div></div></article>';
+    };
+    target.innerHTML=[...groups.entries()].map(([key,items])=>
+      '<section class="ai-activity-day" data-activity-day="'+escapeHtml(key)+'"><div class="ai-activity-day-heading"><strong>'+escapeHtml(groupLabel(key))+'</strong><small>'+items.length+' registo(s)</small></div>'+items.map(renderItem).join("")+'</section>'
+    ).join("");
   }catch(error){
-    target.innerHTML='<div class="ai-activity-error">Não foi possível carregar o histórico. Verifique a ligação à conta e tente novamente.</div>';
+    if(total)total.textContent="—";
+    if(success)success.textContent="—";
+    if(attention)attention.textContent="—";
+    target.innerHTML='<div class="ai-activity-error"><span>'+luzaIcon("info",21)+'</span><strong>Não foi possível carregar o histórico</strong><small>Verifica a ligação à conta e tenta novamente.</small></div>';
     console.warn("LUZACODE AI: leitura do histórico falhou.",error);
   }
 }
+
 
 function aiOpenScope(scope){
   if(!aiLoadAccountState())return;
@@ -9898,8 +10003,8 @@ function aiWireScope(scope){
     if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}
   });
   document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
-  if(scope==="global")$("#aiHistorySearch")?.addEventListener("input",()=>aiRenderHistory("global"));
-  if(scope==="learning")$("#learningAiHistorySearch")?.addEventListener("input",()=>aiRenderHistory("learning"));
+  const historySearch=scope==="project"?"#projectAiHistorySearch":scope==="learning"?"#learningAiHistorySearch":"#aiHistorySearch";
+  $(historySearch)?.addEventListener("input",()=>aiRenderHistory(scope));
 }
 aiWireScope("global");aiWireScope("project");aiWireScope("learning");
 document.addEventListener("luzacode:learning-ai-open",()=>{
