@@ -1,4 +1,0 @@
-# LUZACODE V1 — publicação estática no Netlify.
-# Não há processo de compilação; publicar os ficheiros da raiz.
-[build]
-  publish = "."

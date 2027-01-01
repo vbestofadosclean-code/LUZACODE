@@ -24,7 +24,7 @@
     "test:phase6f": "node --experimental-strip-types tests/phase6f-editor-document.test.mjs",
     "test:phase6g": "node --experimental-strip-types tests/phase6g-editor-runtime.test.mjs",
     "test:learning": "node --experimental-strip-types tests/learning-progress.test.mjs && node --experimental-strip-types tests/learning-space.test.mjs && node tests/learning-ai-isolation.test.mjs",
-    "test:dual-ai": "node tests/dual-ai-system.test.mjs"
+    "test:dual-ai": "node tests/dual-ai-system.test.mjs && node tests/ai-control-center-phase2.test.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

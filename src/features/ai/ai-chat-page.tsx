@@ -32,47 +32,89 @@ function ChatMenu({ scope }: { scope: AiScope }) {
   const learning = scope === "learning";
   const drawerId = project ? "projectAiMenuDrawer" : learning ? "learningAiMenuDrawer" : "aiMenuDrawer";
   const historyId = project ? "projectAiHistoryList" : learning ? "learningAiHistoryList" : "aiHistoryList";
-  const title = project ? "Menu deste projecto" : learning ? "Menu do Professor IA" : "Menu do LUZACODE AI";
+  const title = project ? "Centro de controlo do projecto" : learning ? "Menu do Professor IA" : "Centro de controlo do LUZACODE AI";
+  const assistantTitle = project ? "Assistente do projecto" : learning ? "Professor IA" : "LUZACODE AI";
+  const contextText = project
+    ? "Controlos e conversas deste projecto."
+    : learning
+      ? "A tua área de aprendizagem."
+      : "Controla acessos, integrações e conversas da conta.";
 
   return (
     <>
       <button type="button" className="ai-menu-backdrop" data-ai-close-menu={scope} aria-label="Fechar menu" hidden />
-      <aside className="ai-menu-drawer ai-react-drawer" id={drawerId} aria-label={title} hidden>
-        <div className="ai-menu-drawer-heading">
-          <div className="ai-react-drawer-title">
-            <span className="ai-react-drawer-mark"><Icon name={learning ? "graduation-cap" : "sparkles"} size={17} /></span>
-            <strong>{project ? "Assistente do projecto" : learning ? "Professor IA" : "LUZACODE AI"}</strong>
+      <aside className="ai-menu-drawer ai-react-drawer ai-control-center-drawer" id={drawerId} aria-label={title} hidden>
+        <div className="ai-menu-drawer-heading ai-control-center-heading">
+          <div className="ai-control-center-brand">
+            <span className="ai-react-drawer-mark"><Icon name={learning ? "graduation-cap" : "sparkles"} size={18} /></span>
+            <div>
+              <small>CENTRO DE CONTROLO</small>
+              <strong>{assistantTitle}</strong>
+              <p>{contextText}</p>
+            </div>
           </div>
           <button type="button" data-ai-close-menu={scope} aria-label="Fechar menu"><Icon name="plus" size={17} /></button>
         </div>
-        <button type="button" className="ai-menu-new-chat" data-ai-new-chat={scope}>
-          <span><Icon name="plus" size={17} /></span> Nova conversa
+
+        <button type="button" className="ai-menu-new-chat ai-control-center-new-chat" data-ai-new-chat={scope}>
+          <span><Icon name="plus" size={17} /></span>
+          <span className="ai-control-center-new-copy"><strong>Nova conversa</strong><small>Começar uma conversa separada</small></span>
+          <Icon name="arrow-up-right" size={16} />
         </button>
-        {!project && !learning && (
-          <button type="button" className="ai-menu-permissions ai-menu-plugins" data-ai-open-plugins>
-            <span><Icon name="plug" size={17} /></span> Plugins
-          </button>
+
+        {!learning && (
+          <section className="ai-menu-control-section" aria-label="Controlos da IA">
+            <div className="ai-menu-section-heading">
+              <span>CONTROLAR A IA</span>
+              <small>{project ? "Âmbito do projecto" : "Âmbito da conta"}</small>
+            </div>
+            <div className="ai-menu-control-grid">
+              {!project && (
+                <button type="button" className="ai-menu-control-item" data-ai-open-plugins>
+                  <span className="ai-menu-control-icon"><Icon name="plug" size={17} /></span>
+                  <span><strong>Plugins e integrações</strong><small>Contas ligadas e serviços</small></span>
+                  <Icon name="chevron-right" size={15} />
+                </button>
+              )}
+              <button type="button" className="ai-menu-control-item" data-ai-open-activity={scope}>
+                <span className="ai-menu-control-icon"><Icon name="history" size={17} /></span>
+                <span><strong>Histórico de actividades</strong><small>Acções e respectivos resultados</small></span>
+                <Icon name="chevron-right" size={15} />
+              </button>
+              <button type="button" className="ai-menu-control-item" data-ai-open-permissions={scope}>
+                <span className="ai-menu-control-icon"><Icon name="shield-check" size={17} /></span>
+                <span><strong>Permissões e acessos</strong><small>O que esta IA pode consultar ou executar</small></span>
+                <Icon name="chevron-right" size={15} />
+              </button>
+            </div>
+          </section>
         )}
-        <div className="ai-menu-section-label">CONVERSAS</div>
-        {!project && (
-          <label className="ai-history-search">
+
+        <section className="ai-menu-conversations" aria-label="Conversas e histórico">
+          <div className="ai-menu-section-heading ai-menu-conversations-heading">
+            <span>{learning ? "CONVERSAS DE APRENDIZAGEM" : "CONVERSAS"}</span>
+            <small>Recentes e anteriores</small>
+          </div>
+          <label className="ai-history-search ai-control-center-search">
             <Icon name="search" size={15} />
-            <input type="search" id={learning ? "learningAiHistorySearch" : "aiHistorySearch"} placeholder="Pesquisar conversas" aria-label="Pesquisar conversas" />
+            <input
+              type="search"
+              id={project ? "projectAiHistorySearch" : learning ? "learningAiHistorySearch" : "aiHistorySearch"}
+              placeholder="Pesquisar conversas"
+              aria-label="Pesquisar conversas"
+            />
+            <kbd>/</kbd>
           </label>
-        )}
-        <div id={historyId} className="ai-history-list" aria-label={project ? "Conversas deste projecto" : learning ? "Conversas de aprendizagem" : "Conversas anteriores"} />
-        <div className="ai-menu-drawer-footer">
-          {!learning && <button type="button" className="ai-menu-permissions" data-ai-open-activity={scope}>
-            <span><Icon name="clock" size={17} /></span> Histórico de ações
-          </button>}
-          {!learning && <button type="button" className="ai-menu-permissions" data-ai-open-permissions={scope}>
-            <span><Icon name="shield" size={17} /></span> Permissões da IA
-          </button>}
+          <div id={historyId} className="ai-history-list ai-control-center-history" aria-label={project ? "Conversas deste projecto" : learning ? "Conversas de aprendizagem" : "Conversas da conta"} />
+        </section>
+
+        <div className="ai-menu-drawer-footer ai-control-center-footer">
+          <span className="ai-control-center-footer-mark"><Icon name={learning ? "book-open" : "lock"} size={14} /></span>
           <p>{learning
-            ? "O Professor IA recebe apenas o contexto da lição seleccionada e as mensagens desta conversa. Não acede aos teus projectos, ficheiros, plugins ou bases de dados."
+            ? "O Professor IA recebe apenas o contexto da lição e as mensagens desta conversa. Não acede aos teus projectos, ficheiros ou Plugins."
             : project
-              ? "A IA mantém o foco neste projecto. As permissões deste espaço são independentes das permissões globais."
-              : "As conversas são separadas por conta. Não envies palavras-passe, tokens ou credenciais."}</p>
+              ? "As permissões deste espaço são independentes das permissões globais. As operações importantes continuam a exigir confirmação."
+              : "As permissões são separadas por capacidade. As credenciais nunca são apresentadas à IA e as operações importantes exigem confirmação."}</p>
         </div>
       </aside>
     </>
@@ -93,7 +135,7 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
   const scopeName = scope;
 
   return (
-    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7" : learning ? "ai-app-shell ai-learning-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7" : "ai-app-shell ai-global-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7"} data-ai-scope={scopeName}>
+    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7 ai-react-v8" : learning ? "ai-app-shell ai-learning-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7 ai-react-v8" : "ai-app-shell ai-global-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7 ai-react-v8"} data-ai-scope={scopeName}>
       <section className="ai-chat-panel" aria-label={project ? "Conversa sobre este projecto" : learning ? "Conversa com o Professor IA de Aprendizagem" : "Conversa com LUZACODE AI"}>
         <header className="ai-chat-header ai-react-header">
           <button type="button" className="ai-menu-toggle" data-ai-toggle-menu={scope} aria-label="Abrir menu da IA" aria-expanded="false" aria-controls={project ? "projectAiMenuDrawer" : learning ? "learningAiMenuDrawer" : "aiMenuDrawer"}>

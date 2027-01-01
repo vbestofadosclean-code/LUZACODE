@@ -686,47 +686,75 @@
 </nav>
 <div id="toast" class="toast"></div>
 
-<div id="aiPermissionsModal" class="ai-permissions-modal" hidden>
+<div id="aiPermissionsModal" class="ai-permissions-modal ai-phase2-modal" hidden>
   <button type="button" class="ai-modal-backdrop" data-ai-close-permissions aria-label="Fechar permissões"></button>
-  <section class="ai-permissions-card ai-permissions-page" role="dialog" aria-modal="true" aria-labelledby="aiPermissionsTitle">
-    <header><div><span class="eyebrow">CONTROLO DE ACESSO</span><h2 id="aiPermissionsTitle">Permissões da IA</h2><p>Active apenas as capacidades de que a IA necessita. As alterações são guardadas nesta conta.</p></div><button type="button" class="provider-modal-close" data-ai-close-permissions aria-label="Fechar">×</button></header>
-    <div class="ai-permission-scope"><strong id="aiPermissionsScopeLabel">Modo geral</strong><small id="aiPermissionsScopeDescription">Permissões da IA principal.</small></div>
-    <div class="ai-permission-groups">
-      <section class="ai-global-only"><h3>Projectos e informação</h3>
-        <label class="ai-permission-row"><span><strong>Aceder a todos os meus projectos</strong><small>Permite à IA principal trabalhar com qualquer projecto desta conta. Desligado por padrão.</small></span><input type="checkbox" id="aiPermissionAllProjects" data-ai-permission="allProjects"></label>
-        <label class="ai-permission-row"><span><strong>Consultar a lista de projectos</strong><small>Permite conhecer nomes e descrições, sem ler automaticamente o código.</small></span><input type="checkbox" id="aiPermissionProjectList" data-ai-permission="projectList"></label>
-        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permissão independente: permite ler o código dos projectos autorizados.</small></span><input type="checkbox" id="aiPermissionReadFiles" data-ai-permission="readFiles"></label>
-        <label class="ai-permission-row"><span><strong>Criar projectos</strong><small>Permite à IA principal preparar uma proposta. O assistente só cria o projecto depois de escolheres o tipo, o modelo e confirmares.</small></span><input type="checkbox" id="aiPermissionCreateProjects" data-ai-permission="createProjects"></label>
-        <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar imagens e ficheiros que anexar à conversa.</small></span><input type="checkbox" id="aiPermissionAttachments" data-ai-permission="attachments"></label>
+  <section class="ai-permissions-card ai-permissions-page ai-phase2-permissions" role="dialog" aria-modal="true" aria-labelledby="aiPermissionsTitle">
+    <header class="ai-phase2-panel-header">
+      <div><span class="eyebrow">CENTRO DE CONTROLO · ACESSO</span><h2 id="aiPermissionsTitle">Permissões da IA</h2><p>Escolhe quais as capacidades disponíveis. Cada permissão é independente e pode ser alterada a qualquer momento.</p></div>
+      <button type="button" class="provider-modal-close" data-ai-close-permissions aria-label="Fechar">×</button>
+    </header>
+    <div class="ai-permission-overview">
+      <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-shield-check"></use></svg></span><span><small>ACESSO</small><strong>Por capacidade</strong></span></div>
+      <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-hand"></use></svg></span><span><small>OPERAÇÕES</small><strong>Com confirmação</strong></span></div>
+      <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-lock"></use></svg></span><span><small>SEGURANÇA</small><strong>Credenciais protegidas</strong></span></div>
+    </div>
+    <div class="ai-permission-scope ai-phase2-scope">
+      <span class="ai-permission-scope-mark"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-user-round"></use></svg></span>
+      <span><small>ÂMBITO ACTUAL</small><strong id="aiPermissionsScopeLabel">Modo geral</strong><small id="aiPermissionsScopeDescription">Permissões da IA principal.</small></span>
+      <span class="ai-permission-scope-tag">Configuração independente</span>
+    </div>
+    <div class="ai-permission-groups ai-phase2-permission-groups">
+      <section class="ai-permission-group-card ai-global-only">
+        <header class="ai-permission-group-heading"><span><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-folder"></use></svg></span><div><h3>Projectos e informação</h3><p>Define o que a IA principal pode conhecer e consultar.</p></div><small>01</small></header>
+        <label class="ai-permission-row"><span><strong>Aceder a todos os meus projectos</strong><small>Permite conhecer e trabalhar com todos os projectos da conta. Não activa automaticamente a leitura do código.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Âmbito</em><input type="checkbox" role="switch" id="aiPermissionAllProjects" data-ai-permission="allProjects"></span></label>
+        <label class="ai-permission-row"><span><strong>Consultar a lista de projectos</strong><small>Permite consultar nomes e descrições, sem ler automaticamente os ficheiros.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Metadados</em><input type="checkbox" role="switch" id="aiPermissionProjectList" data-ai-permission="projectList"></span></label>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permite ler o conteúdo dos ficheiros dos projectos autorizados.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Leitura</em><input type="checkbox" role="switch" id="aiPermissionReadFiles" data-ai-permission="readFiles"></span></label>
+        <label class="ai-permission-row"><span><strong>Criar projectos</strong><small>Permite preparar uma proposta. A criação só acontece depois de reveres e confirmares no assistente.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Confirmação</em><input type="checkbox" role="switch" id="aiPermissionCreateProjects" data-ai-permission="createProjects"></span></label>
+        <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar imagens e ficheiros que adicionares à conversa.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Anexos</em><input type="checkbox" role="switch" id="aiPermissionAttachments" data-ai-permission="attachments"></span></label>
       </section>
-      <section class="ai-project-only"><h3>Projecto actual</h3>
-        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permite analisar os ficheiros apenas deste projecto.</small></span><input type="checkbox" id="aiPermissionReadFilesProject" data-ai-permission="readFilesProject"></label>
-        <label class="ai-permission-row"><span><strong>Consultar outros projectos (só metadados)</strong><small>Permite ver nomes e descrições de outros projectos, sem os alterar.</small></span><input type="checkbox" id="aiPermissionOtherProjectsRead" data-ai-permission="otherProjectsRead"></label>
-        <label class="ai-permission-row"><span><strong>Ler ficheiros de outros projectos (só leitura)</strong><small>Permite consultar o código de outros projectos. Nunca permite editar, criar commits ou fazer Deploy neles.</small></span><input type="checkbox" id="aiPermissionOtherProjectsReadFiles" data-ai-permission="otherProjectsReadFiles" disabled></label>
-        <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar anexos nesta conversa do projecto.</small></span><input type="checkbox" id="aiPermissionAttachmentsProject" data-ai-permission="attachmentsProject"></label>
-        <label class="ai-permission-row"><span><strong>Alterar ficheiros</strong><small>Permite aplicar código sugerido, sempre após confirmação.</small></span><input type="checkbox" id="aiPermissionEditFiles" data-ai-permission="editFiles"></label>
-        <label class="ai-permission-row"><span><strong>Utilizar a base de dados deste projecto</strong><small>Permite consultar o estado da ligação. Operações SQL e alterações de tabelas ainda não estão disponíveis.</small></span><input type="checkbox" id="aiPermissionDatabaseProject" data-ai-permission="databaseProject"></label>
-        <label class="ai-permission-row"><span><strong>Fazer Deploy deste projecto</strong><small>Permite preparar pré-visualizações nos serviços compatíveis. Cada publicação exige confirmação; Render não é executado pela IA.</small></span><input type="checkbox" id="aiPermissionDeployProject" data-ai-permission="deployProject"></label>
-        <label class="ai-permission-row"><span><strong>Criar commits</strong><small>Permite à IA propor commits; confirma cada commit antes de o gravar.</small></span><input type="checkbox" id="aiPermissionCommits" data-ai-permission="commits"></label>
-        <label class="ai-permission-row"><span><strong>Criar branches</strong><small>Permite propor uma nova branch. A criação só acontece após confirmação.</small></span><input type="checkbox" id="aiPermissionBranches" data-ai-permission="branches"></label>
+      <section class="ai-permission-group-card ai-project-only">
+        <header class="ai-permission-group-heading"><span><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-code"></use></svg></span><div><h3>Projecto actual</h3><p>Permissões limitadas ao projecto que está aberto.</p></div><small>01</small></header>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros e código</strong><small>Permite analisar os ficheiros apenas deste projecto.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Leitura</em><input type="checkbox" role="switch" id="aiPermissionReadFilesProject" data-ai-permission="readFilesProject"></span></label>
+        <label class="ai-permission-row"><span><strong>Consultar outros projectos (só metadados)</strong><small>Permite ver nomes e descrições de outros projectos, sem os alterar.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Só leitura</em><input type="checkbox" role="switch" id="aiPermissionOtherProjectsRead" data-ai-permission="otherProjectsRead"></span></label>
+        <label class="ai-permission-row"><span><strong>Ler ficheiros de outros projectos</strong><small>Permite consultar o código de outros projectos. Nunca permite editá-los, criar commits ou fazer Deploy neles.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Só leitura</em><input type="checkbox" role="switch" id="aiPermissionOtherProjectsReadFiles" data-ai-permission="otherProjectsReadFiles" disabled></span></label>
+        <label class="ai-permission-row"><span><strong>Usar anexos</strong><small>Permite analisar anexos nesta conversa do projecto.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Anexos</em><input type="checkbox" role="switch" id="aiPermissionAttachmentsProject" data-ai-permission="attachmentsProject"></span></label>
+        <label class="ai-permission-row"><span><strong>Alterar ficheiros</strong><small>Permite aplicar código sugerido ao projecto, sempre após confirmação.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Confirmação</em><input type="checkbox" role="switch" id="aiPermissionEditFiles" data-ai-permission="editFiles"></span></label>
+        <label class="ai-permission-row"><span><strong>Utilizar a base de dados deste projecto</strong><small>Permite consultar o estado da ligação. SQL e alterações de tabelas ainda não estão disponíveis.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Integração</em><input type="checkbox" role="switch" id="aiPermissionDatabaseProject" data-ai-permission="databaseProject"></span></label>
+        <label class="ai-permission-row"><span><strong>Fazer Deploy deste projecto</strong><small>Permite preparar pré-visualizações compatíveis. Cada publicação exige confirmação; Render não é executado pela IA.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Confirmação</em><input type="checkbox" role="switch" id="aiPermissionDeployProject" data-ai-permission="deployProject"></span></label>
+        <label class="ai-permission-row"><span><strong>Criar commits</strong><small>Permite propor commits no projecto actual; confirma cada gravação.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Confirmação</em><input type="checkbox" role="switch" id="aiPermissionCommits" data-ai-permission="commits"></span></label>
+        <label class="ai-permission-row"><span><strong>Criar branches</strong><small>Permite propor uma branch nova neste projecto. A criação exige confirmação.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Confirmação</em><input type="checkbox" role="switch" id="aiPermissionBranches" data-ai-permission="branches"></span></label>
       </section>
-      <section class="ai-global-only"><h3>Plugins da conta</h3>
-        <label class="ai-permission-row"><span><strong>Plugin de bases de dados</strong><small>Permite à IA consultar a conta de base de dados ligada e usar as operações que forem autorizadas e implementadas. Não concede acesso automático ao código dos projectos.</small></span><input type="checkbox" id="aiPermissionDatabase" data-ai-permission="database"></label>
-        <label class="ai-permission-row"><span><strong>Plugin de Deploy</strong><small>Permite à IA consultar a conta de publicação ligada e usar as operações de Deploy que forem activadas. O acesso aos ficheiros de um projecto continua a depender de permissões próprias.</small></span><input type="checkbox" id="aiPermissionDeploy" data-ai-permission="deploy"></label>
+      <section class="ai-permission-group-card ai-global-only">
+        <header class="ai-permission-group-heading"><span><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-plug"></use></svg></span><div><h3>Plugins da conta</h3><p>Controla o acesso às integrações ligadas à tua conta.</p></div><small>02</small></header>
+        <label class="ai-permission-row"><span><strong>Plugin de bases de dados</strong><small>Permite consultar a ligação de bases de dados e apenas as operações que estejam implementadas e autorizadas.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Integração</em><input type="checkbox" role="switch" id="aiPermissionDatabase" data-ai-permission="database"></span></label>
+        <label class="ai-permission-row"><span><strong>Plugin de Deploy</strong><small>Permite consultar a ligação de publicação e operações compatíveis. Não concede acesso automático ao código.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Integração</em><input type="checkbox" role="switch" id="aiPermissionDeploy" data-ai-permission="deploy"></span></label>
       </section>
     </div>
-    <div class="ai-permissions-safety"><strong>Limites de segurança</strong><p>A IA de projecto só consulta outros projectos quando autorizares expressamente a leitura correspondente; nunca os pode alterar. Palavras-passe, tokens e chaves privadas nunca são partilhados com o modelo. Alterações no projecto aberto, commits, branches e Deploys exigem confirmação. As permissões de Plugins não concedem acesso automático ao código.</p></div>
-    <footer><button type="button" class="secondary" data-ai-reset-permissions>Restaurar padrões</button><button type="button" class="primary" data-ai-save-permissions>Guardar permissões</button></footer>
+    <aside class="ai-permissions-safety ai-phase2-safety">
+      <span class="ai-phase2-safety-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-shield-check"></use></svg></span>
+      <div><strong>Limites de segurança</strong><p>A IA de projecto só consulta outros projectos quando autorizares expressamente a leitura correspondente; nunca os pode alterar. Palavras-passe, tokens e chaves privadas nunca são partilhados com o modelo. Alterações, commits, branches e Deploys exigem confirmação.</p></div>
+    </aside>
+    <footer class="ai-phase2-modal-footer"><button type="button" class="secondary" data-ai-reset-permissions>Restaurar padrões</button><button type="button" class="primary" data-ai-save-permissions>Guardar permissões</button></footer>
   </section>
 </div>
-<div id="aiActivityModal" class="ai-permissions-modal ai-activity-modal" hidden>
+
+<div id="aiActivityModal" class="ai-permissions-modal ai-activity-modal ai-phase2-modal" hidden>
   <button type="button" class="ai-modal-backdrop" data-ai-close-activity aria-label="Fechar histórico"></button>
-  <section class="ai-permissions-card ai-activity-card" role="dialog" aria-modal="true" aria-labelledby="aiActivityTitle">
-    <header><div><span class="eyebrow">REGISTO DE ACTIVIDADE</span><h2 id="aiActivityTitle">Histórico de acções</h2><p id="aiActivityDescription">Acções efectuadas pela IA.</p></div><button type="button" class="provider-modal-close" data-ai-close-activity aria-label="Fechar">×</button></header>
+  <section class="ai-permissions-card ai-activity-card ai-phase2-activity" role="dialog" aria-modal="true" aria-labelledby="aiActivityTitle">
+    <header class="ai-phase2-panel-header">
+      <div><span class="eyebrow">CENTRO DE CONTROLO · ACTIVIDADE</span><h2 id="aiActivityTitle">Histórico de actividades</h2><p id="aiActivityDescription">Acções efectuadas pela IA e os respectivos resultados.</p></div>
+      <button type="button" class="provider-modal-close" data-ai-close-activity aria-label="Fechar">×</button>
+    </header>
+    <div class="ai-activity-summary" aria-label="Resumo das actividades">
+      <div><small>Total de registos</small><strong id="aiActivityTotal">—</strong></div>
+      <div><small>Concluídas</small><strong id="aiActivitySuccess">—</strong></div>
+      <div><small>Atenção necessária</small><strong id="aiActivityAttention">—</strong></div>
+    </div>
     <div id="aiActivityList" class="ai-activity-list" role="log" aria-live="polite"><div class="ai-activity-loading">O histórico será carregado ao abrir esta área.</div></div>
-    <footer><button type="button" class="secondary" data-ai-close-activity>Fechar</button><button type="button" class="primary" data-ai-refresh-activity>Actualizar</button></footer>
+    <footer class="ai-phase2-modal-footer"><button type="button" class="secondary" data-ai-close-activity>Fechar</button><button type="button" class="primary" data-ai-refresh-activity>Actualizar</button></footer>
   </section>
 </div>
+
 <div id="aiProjectPickerModal" class="ai-permissions-modal" hidden>
   <button type="button" class="ai-modal-backdrop" data-ai-close-project-picker aria-label="Fechar selecção"></button>
   <section class="ai-permissions-card ai-project-picker-card" role="dialog" aria-modal="true" aria-labelledby="aiProjectPickerTitle">
@@ -735,19 +763,37 @@
     <footer><button type="button" class="secondary" data-ai-close-project-picker>Cancelar</button><button type="button" class="primary" id="aiProjectPickerConfirm">Adicionar seleccionados</button></footer>
   </section>
 </div>
-<div id="aiPluginsModal" class="ai-permissions-modal ai-plugins-modal" hidden>
+<div id="aiPluginsModal" class="ai-permissions-modal ai-plugins-modal ai-phase2-modal" hidden>
   <button type="button" class="ai-modal-backdrop" data-ai-close-plugins aria-label="Fechar Plugins"></button>
-  <section class="ai-permissions-card ai-plugins-card ai-plugins-hub" role="dialog" aria-modal="true" aria-labelledby="aiPluginsTitle">
-    <header><div><span class="eyebrow">CENTRO DE INTEGRAÇÕES</span><h2 id="aiPluginsTitle">Plugins</h2><p>Conecte a IA principal às suas contas existentes. Cada ligação fica associada à sua conta LUZACODE e pode ser reutilizada em qualquer projecto.</p></div><button type="button" class="provider-modal-close" data-ai-close-plugins aria-label="Fechar">×</button></header>
-    <div class="ai-plugins-info"><strong>Uma ligação por conta, não por projecto</strong><p>O botão «Conectar» valida o acesso à sua conta no próprio serviço. Depois de ligada, a conta pode ser reutilizada nos projectos sem voltar a introduzir credenciais.</p><small>As credenciais são cifradas no servidor e nunca são enviadas ao modelo. A ligação da conta não dá automaticamente à IA acesso ao código de todos os projectos; as permissões de projectos continuam separadas. As operações reais de criação, gestão de bases de dados e publicação serão activadas por serviço depois de testes específicos.</small></div>
-    <div class="ai-plugins-provider-groups">
-      <section><div class="ai-plugins-group-heading"><div><span class="eyebrow">BASES DE DADOS</span><h3>Conecte a sua base de dados</h3></div><span>4 serviços</span></div><div id="aiPluginDatabaseGrid" class="ai-plugin-provider-grid"></div></section>
-      <section><div class="ai-plugins-group-heading"><div><span class="eyebrow">DEPLOY</span><h3>Conecte o serviço de publicação</h3></div><span>4 serviços</span></div><div id="aiPluginDeployGrid" class="ai-plugin-provider-grid"></div></section>
+  <section class="ai-permissions-card ai-plugins-card ai-plugins-hub ai-phase2-plugins" role="dialog" aria-modal="true" aria-labelledby="aiPluginsTitle">
+    <header class="ai-phase2-panel-header">
+      <div><span class="eyebrow">CENTRO DE CONTROLO · INTEGRAÇÕES</span><h2 id="aiPluginsTitle">Plugins e integrações</h2><p>Gere as ligações da tua conta. Os mesmos conectores podem ser reutilizados nos projectos, respeitando as permissões de cada IA.</p></div>
+      <button type="button" class="provider-modal-close" data-ai-close-plugins aria-label="Fechar">×</button>
+    </header>
+    <div class="ai-plugins-info ai-phase2-plugin-intro">
+      <span class="ai-plugins-info-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-link"></use></svg></span>
+      <div><strong>Uma ligação por conta, não por projecto</strong><p>Conecta uma conta ao serviço correspondente. O estado da ligação é consultado antes de activar os campos de conexão.</p><small>As credenciais são enviadas ao serviço seguro do LUZACODE e não são apresentadas ao modelo. A ligação não concede automaticamente acesso ao código. Operações reais só ficam disponíveis quando o serviço e as permissões correspondentes estiverem configurados.</small></div>
     </div>
-    <div id="aiPluginsStatus" class="ai-plugins-status" role="status" aria-live="polite">A consultar as ligações da conta…</div>
-    <footer><button type="button" class="secondary" data-ai-close-plugins>Fechar</button></footer>
+    <div class="ai-plugin-summary-grid" aria-label="Resumo das ligações">
+      <article><span class="ai-plugin-summary-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-database"></use></svg></span><div><small>Bases de dados ligadas</small><strong id="aiPluginDatabaseConnected">—</strong><span>Supabase · Firebase · Neon · MongoDB</span></div></article>
+      <article><span class="ai-plugin-summary-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-cloud-upload"></use></svg></span><div><small>Serviços de Deploy ligados</small><strong id="aiPluginDeployConnected">—</strong><span>Cloudflare · Netlify · Vercel · Render</span></div></article>
+      <article class="ai-plugin-summary-total"><span class="ai-plugin-summary-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-plug"></use></svg></span><div><small>Total de ligações activas</small><strong id="aiPluginTotalConnected">—</strong><span>Na conta LUZACODE</span></div></article>
+    </div>
+    <div class="ai-plugins-provider-groups">
+      <section class="ai-plugin-category">
+        <div class="ai-plugins-group-heading"><div><span class="eyebrow">ARMAZENAMENTO E DADOS</span><h3>Bases de dados</h3><p>Serviços de dados associados à tua conta.</p></div><span class="ai-plugin-category-count">4 serviços</span></div>
+        <div id="aiPluginDatabaseGrid" class="ai-plugin-provider-grid"></div>
+      </section>
+      <section class="ai-plugin-category">
+        <div class="ai-plugins-group-heading"><div><span class="eyebrow">PUBLICAÇÃO</span><h3>Deploy</h3><p>Serviços que podem receber publicações conforme as capacidades disponíveis.</p></div><span class="ai-plugin-category-count">4 serviços</span></div>
+        <div id="aiPluginDeployGrid" class="ai-plugin-provider-grid"></div>
+      </section>
+    </div>
+    <div id="aiPluginsStatus" class="ai-plugins-status ai-phase2-plugin-status" role="status" aria-live="polite">A consultar as ligações da conta…</div>
+    <footer class="ai-phase2-modal-footer"><button type="button" class="secondary" data-ai-close-plugins>Fechar</button></footer>
   </section>
 </div>
+
 </main>
 </div>
 <div id="projectWizardModal" class="project-wizard-modal" hidden>
