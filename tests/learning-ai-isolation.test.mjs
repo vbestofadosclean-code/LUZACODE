@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const worker=await readFile("workers/ai-api.js","utf8");
-const chatStart=worker.indexOf("async function handleChat(request,env,cors){");
+const chatStart=worker.indexOf("async function handleChat(request,env,cors,onProgress){");
 assert.ok(chatStart>=0);
-const routeAt=worker.indexOf('if(body.scope==="learning")return await handleLearningChat(auth,env,cors,body);',chatStart);
+const routeAt=worker.indexOf('if(body.scope==="learning"){',chatStart);
+const learningCallAt=worker.indexOf("handleLearningChat(auth,env,cors,body,report)",routeAt);
 const permissionsAt=worker.indexOf("loadAIPermissions(auth,env,scope,projectId)",chatStart);
-assert.ok(routeAt>=0&&permissionsAt>routeAt,"O ramo learning tem de sair antes de carregar permissões.");
-const handlerStart=worker.indexOf("async function handleLearningChat(auth,env,cors,body){");
+assert.ok(routeAt>=0&&learningCallAt>routeAt&&permissionsAt>learningCallAt,
+  "O ramo learning tem de sair antes de carregar permissões.");
+const handlerStart=worker.indexOf("async function handleLearningChat(auth,env,cors,body,onProgress){");
 const handlerEnd=worker.indexOf("\nasync function handleChat(",handlerStart);
 assert.ok(handlerStart>=0&&handlerEnd>handlerStart);
 const learningHandler=worker.slice(handlerStart,handlerEnd);
