@@ -9728,9 +9728,26 @@ async function aiBuildProjectContext(scope,permissions,conversation){
   if(scope==="project"){
     const current=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
     if(current){
-      const tree=permissions.readFiles?await aiLoadProjectFiles(current,100):{branch:"main",files:[],truncated:false};
+      let tree;
+      const activeBranchReady=permissions.readFiles&&projectWorkspaceOpen&&projectWorkspaceRepositoryReady&&
+        activeRepositoryDetail&&String(activeProjectWorkspaceId||"")===String(current.id)&&String(activeRepositoryId||"");
+      if(activeBranchReady){
+        const sourceFiles=Array.isArray(activeRepositoryDetail.files)?activeRepositoryDetail.files:[];
+        const sourceFolders=Array.isArray(activeRepositoryDetail.folders)?activeRepositoryDetail.folders:[];
+        const files=[];let truncated=sourceFiles.length>100;
+        for(const file of sourceFiles.slice(0,100)){
+          const path=projectNodePath({folders:sourceFolders},file);
+          if(!aiSafeProjectFilePath(path))continue;
+          const raw=String(file.content??"");
+          if(raw.length>12000)truncated=true;
+          files.push({path:path,content:raw.slice(0,12000),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)});
+        }
+        tree={branch:String(activeRepositoryDetail.branchName||activeRepositoryBranch||"main"),files:files,truncated:truncated};
+      }else{
+        tree=permissions.readFiles?await aiLoadProjectFiles(current,100):{branch:"main",files:[],truncated:false};
+      }
       selected.push({id:String(current.id),name:current.name||"",description:current.description||"",
-        branch:String(activeRepositoryDetail?.branchName||tree.branch||"main"),
+        branch:String(tree.branch||activeRepositoryDetail?.branchName||"main"),
         files:tree.files,filesTruncated:tree.truncated,current:true});
     }
     if(permissions.otherProjectsRead){
@@ -9744,7 +9761,7 @@ async function aiBuildProjectContext(scope,permissions,conversation){
             if(remainingChars<=0)return null;
             const content=String(file.content||"").slice(0,Math.min(6000,remainingChars));
             remainingChars-=content.length;
-            return {...file,content};
+            return {...file,content:content};
           }).filter(Boolean);
           if(remainingChars<=0)truncated=true;
         }
@@ -9770,7 +9787,7 @@ async function aiBuildProjectContext(scope,permissions,conversation){
         files=tree.files.map(file=>{
           if(remainingChars<=0)return null;
           const content=String(file.content||"").slice(0,Math.min(12000,remainingChars));remainingChars-=content.length;
-          return {...file,content};
+          return {...file,content:content};
         }).filter(Boolean);
       }
       selected.push({id:String(project.id),name:project.name||"",description:project.description||"",
