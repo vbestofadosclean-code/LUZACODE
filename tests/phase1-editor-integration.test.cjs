@@ -5,12 +5,14 @@ const html = fs.readFileSync("index.html", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const css = fs.readFileSync("style.css", "utf8");
 const editor = fs.readFileSync("editor-codemirror.mjs", "utf8");
+const editorReact = fs.readFileSync("src/features/editor/editor-page.tsx", "utf8");
 
 assert.match(html, /<textarea id="codeEditor"/, "O textarea legado deve continuar presente como API de compatibilidade.");
 assert.match(html, /type="module" src="editor-codemirror\.mjs"/, "O módulo CodeMirror deve carregar no editor actual.");
-assert.match(html, /id="editorSearchBtn"/, "A pesquisa deve estar na barra de ferramentas já existente.");
-assert.ok(html.includes("<button id=\"editorSearchBtn\" type=\"button\" title=\"Localizar e substituir texto neste ficheiro (Ctrl+F)\" aria-label=\"Localizar e substituir texto neste ficheiro\"><svg class=\"luza-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><use href=\"#luza-icon-search\"></use></svg> <span>Localizar</span></button>"), "O botão localizar/substituir deve ter ícone visível e nome acessível.");
-assert.match(editor, /openSearchPanel\(view\)/, "O botão de pesquisa deve abrir o painel localizar/substituir do CodeMirror.");
+assert.doesNotMatch(html, /id="editorSearchBtn"/, "A pesquisa do Editor foi substituída pela área de erros.");
+assert.match(editorReact, /id="editorDiagnosticsToggle"/, "A barra do Editor deve expor a nova área de erros.");
+assert.match(editorReact, /luzacode:editor-diagnostics-toggle/, "O botão de erros deve abrir o painel de diagnósticos.");
+assert.doesNotMatch(editor, /@codemirror\/search|openSearchPanel|searchKeymap/, "A pesquisa foi removida do CodeMirror.");
 
 for (const packageVersion of [
   "@codemirror/state@6.7.6",
@@ -18,7 +20,6 @@ for (const packageVersion of [
   "@codemirror/language@6.13.1",
   "@codemirror/autocomplete@6.20.4",
   "@codemirror/lint@6.9.8",
-  "@codemirror/search@6.7.3",
   "@codemirror/lang-html@6.4.12",
   "@codemirror/lang-css@6.3.1",
   "@codemirror/lang-javascript@6.2.5",
