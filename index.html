@@ -694,12 +694,12 @@
       <button type="button" class="provider-modal-close" data-ai-close-permissions aria-label="Fechar">×</button>
     </header>
     <div class="ai-permission-overview">
-      <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-shield-check"></use></svg></span><span><small>ACESSO</small><strong>Por capacidade</strong></span></div>
-      <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-hand"></use></svg></span><span><small>OPERAÇÕES</small><strong>Com confirmação</strong></span></div>
+      <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-lock"></use></svg></span><span><small>ACESSO</small><strong>Por capacidade</strong></span></div>
+      <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-check"></use></svg></span><span><small>OPERAÇÕES</small><strong>Com confirmação</strong></span></div>
       <div><span class="ai-permission-overview-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-lock"></use></svg></span><span><small>SEGURANÇA</small><strong>Credenciais protegidas</strong></span></div>
     </div>
     <div class="ai-permission-scope ai-phase2-scope">
-      <span class="ai-permission-scope-mark"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-user-round"></use></svg></span>
+      <span class="ai-permission-scope-mark"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-files"></use></svg></span>
       <span><small>ÂMBITO ACTUAL</small><strong id="aiPermissionsScopeLabel">Modo geral</strong><small id="aiPermissionsScopeDescription">Permissões da IA principal.</small></span>
       <span class="ai-permission-scope-tag">Configuração independente</span>
     </div>
@@ -725,13 +725,13 @@
         <label class="ai-permission-row"><span><strong>Criar branches</strong><small>Permite propor uma branch nova neste projecto. A criação exige confirmação.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Confirmação</em><input type="checkbox" role="switch" id="aiPermissionBranches" data-ai-permission="branches"></span></label>
       </section>
       <section class="ai-permission-group-card ai-global-only">
-        <header class="ai-permission-group-heading"><span><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-plug"></use></svg></span><div><h3>Plugins da conta</h3><p>Controla o acesso às integrações ligadas à tua conta.</p></div><small>02</small></header>
+        <header class="ai-permission-group-heading"><span><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-settings"></use></svg></span><div><h3>Plugins da conta</h3><p>Controla o acesso às integrações ligadas à tua conta.</p></div><small>02</small></header>
         <label class="ai-permission-row"><span><strong>Plugin de bases de dados</strong><small>Permite consultar a ligação de bases de dados e apenas as operações que estejam implementadas e autorizadas.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Integração</em><input type="checkbox" role="switch" id="aiPermissionDatabase" data-ai-permission="database"></span></label>
         <label class="ai-permission-row"><span><strong>Plugin de Deploy</strong><small>Permite consultar a ligação de publicação e operações compatíveis. Não concede acesso automático ao código.</small></span><span class="ai-permission-control"><em class="ai-permission-level">Integração</em><input type="checkbox" role="switch" id="aiPermissionDeploy" data-ai-permission="deploy"></span></label>
       </section>
     </div>
     <aside class="ai-permissions-safety ai-phase2-safety">
-      <span class="ai-phase2-safety-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-shield-check"></use></svg></span>
+      <span class="ai-phase2-safety-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-lock"></use></svg></span>
       <div><strong>Limites de segurança</strong><p>A IA de projecto só consulta outros projectos quando autorizares expressamente a leitura correspondente; nunca os pode alterar. Palavras-passe, tokens e chaves privadas nunca são partilhados com o modelo. Alterações, commits, branches e Deploys exigem confirmação.</p></div>
     </aside>
     <footer class="ai-phase2-modal-footer"><button type="button" class="secondary" data-ai-reset-permissions>Restaurar padrões</button><button type="button" class="primary" data-ai-save-permissions>Guardar permissões</button></footer>
@@ -771,13 +771,13 @@
       <button type="button" class="provider-modal-close" data-ai-close-plugins aria-label="Fechar">×</button>
     </header>
     <div class="ai-plugins-info ai-phase2-plugin-intro">
-      <span class="ai-plugins-info-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-link"></use></svg></span>
+      <span class="ai-plugins-info-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-external-link"></use></svg></span>
       <div><strong>Uma ligação por conta, não por projecto</strong><p>Conecta uma conta ao serviço correspondente. O estado da ligação é consultado antes de activar os campos de conexão.</p><small>As credenciais são enviadas ao serviço seguro do LUZACODE e não são apresentadas ao modelo. A ligação não concede automaticamente acesso ao código. Operações reais só ficam disponíveis quando o serviço e as permissões correspondentes estiverem configurados.</small></div>
     </div>
     <div class="ai-plugin-summary-grid" aria-label="Resumo das ligações">
       <article><span class="ai-plugin-summary-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-database"></use></svg></span><div><small>Bases de dados ligadas</small><strong id="aiPluginDatabaseConnected">—</strong><span>Supabase · Firebase · Neon · MongoDB</span></div></article>
       <article><span class="ai-plugin-summary-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-cloud-upload"></use></svg></span><div><small>Serviços de Deploy ligados</small><strong id="aiPluginDeployConnected">—</strong><span>Cloudflare · Netlify · Vercel · Render</span></div></article>
-      <article class="ai-plugin-summary-total"><span class="ai-plugin-summary-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-plug"></use></svg></span><div><small>Total de ligações activas</small><strong id="aiPluginTotalConnected">—</strong><span>Na conta LUZACODE</span></div></article>
+      <article class="ai-plugin-summary-total"><span class="ai-plugin-summary-icon"><svg class="luza-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#luza-icon-settings"></use></svg></span><div><small>Total de ligações activas</small><strong id="aiPluginTotalConnected">—</strong><span>Na conta LUZACODE</span></div></article>
     </div>
     <div class="ai-plugins-provider-groups">
       <section class="ai-plugin-category">
