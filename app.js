@@ -9902,7 +9902,11 @@ function aiWireScope(scope){
   if(scope==="learning")$("#learningAiHistorySearch")?.addEventListener("input",()=>aiRenderHistory("learning"));
 }
 aiWireScope("global");aiWireScope("project");aiWireScope("learning");
-document.addEventListener("luzacode:learning-ai-open",()=>aiOpenScope("learning"));
+document.addEventListener("luzacode:learning-ai-open",()=>{
+  showPage("learning-ai");
+  aiOpenScope("learning");
+});
+$("#learningAiBackToManual")?.addEventListener("click",()=>showPage("manual"));
 // A montagem React substitui os elementos HTML estáticos. Reassociamos os eventos
 // directos aos novos controlos React, sem duplicar os listeners globais delegados.
 window.luzaAiRebind=function(){

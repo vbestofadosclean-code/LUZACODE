@@ -93,7 +93,7 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
   const scopeName = scope;
 
   return (
-    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4 ai-react-v5 ai-react-v6" : learning ? "ai-app-shell ai-learning-shell ai-react-v4" : "ai-app-shell ai-global-shell ai-react-v4 ai-react-v5 ai-react-v6"} data-ai-scope={scopeName}>
+    <div className={project ? "ai-app-shell ai-project-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7" : learning ? "ai-app-shell ai-learning-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7" : "ai-app-shell ai-global-shell ai-react-v4 ai-react-v5 ai-react-v6 ai-react-v7"} data-ai-scope={scopeName}>
       <section className="ai-chat-panel" aria-label={project ? "Conversa sobre este projecto" : learning ? "Conversa com o Professor IA de Aprendizagem" : "Conversa com LUZACODE AI"}>
         <header className="ai-chat-header ai-react-header">
           <button type="button" className="ai-menu-toggle" data-ai-toggle-menu={scope} aria-label="Abrir menu da IA" aria-expanded="false" aria-controls={project ? "projectAiMenuDrawer" : learning ? "learningAiMenuDrawer" : "aiMenuDrawer"}>
@@ -203,11 +203,10 @@ export function AiChatExperience({ scope }: { scope: AiScope }) {
                 </button>
                 <AttachMenu scope={scope} />
               </div>
-              <span className="ai-react-composer-hint"><Icon name="paperclip" size={13} /> {project ? "Anexos deste projecto" : "Anexos e projectos opcionais"}</span>
+              <span className="ai-react-composer-hint" aria-label={project ? "Anexos deste projecto" : "Anexos e projectos opcionais"} title={project ? "Anexos deste projecto" : "Anexos e projectos opcionais"}><Icon name="paperclip" size={13} /></span>
             </div>}
-            <textarea id={composerId} rows={2} maxLength={8000} placeholder={project ? "Escreve uma mensagem sobre este projecto..." : learning ? "Pergunta sobre a lição, o exemplo ou o exercício..." : "Escreve a tua mensagem para o LUZACODE AI..."} aria-label={learning ? "Escrever pergunta ao Professor IA" : project ? "Escrever mensagem sobre o projecto" : "Escrever mensagem para a IA principal"} />
+            <textarea id={composerId} rows={1} maxLength={8000} placeholder={project ? "Escreve uma mensagem sobre este projecto..." : learning ? "Pergunta sobre a lição, o exemplo ou o exercício..." : "Escreve a tua mensagem para o LUZACODE AI..."} aria-label={learning ? "Escrever pergunta ao Professor IA" : project ? "Escrever mensagem sobre o projecto" : "Escrever mensagem para a IA principal"} />
             <div className="ai-composer-bottom ai-react-composer-bottom">
-              <small>{learning ? "Enter para enviar · Shift + Enter para nova linha" : "Enter para enviar · Shift + Enter para nova linha"}</small>
               <button type="button" id={sendId} className="ai-send-btn ai-react-send" disabled aria-label="Enviar mensagem"><Icon name="send" size={17} /></button>
             </div>
           </div>

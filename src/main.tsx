@@ -46,6 +46,7 @@ function startReactPages(): void {
   mountIsland("settingsNavReactIsland", <SettingsNavigation />);
   mountIsland("aiReactIsland", <AiChatExperience scope="global" />);
   mountIsland("projectAiReactIsland", <AiChatExperience scope="project" />);
+  mountIsland("learningAiReactIsland", <AiChatExperience scope="learning" />);
   mountIsland("editorReactIsland", <EditorHeaderToolbar />);
   mountIsland("editorFileTreeReactIsland", <EditorFileTree />);
   mountIsland("editorFileTabsReactIsland", <EditorFileTabs />);

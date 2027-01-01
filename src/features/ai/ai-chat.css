@@ -873,3 +873,79 @@ body.dark .ai-react-v6 .ai-composer-card,
 body.dark .ai-react-v6 .ai-v5-prompt-grid button {
   box-shadow: 0 8px 26px rgba(0, 0, 0, .16);
 }
+
+
+/* AJUSTES DE USABILIDADE — chat em área total, menu acessível e composer compacto. */
+.ai-react-v7.ai-app-shell{position:relative;display:flex;flex:1 1 auto;flex-direction:column;width:100%;height:100%;min-height:0;max-height:none;overflow:visible;border:0;border-radius:0;box-shadow:none;isolation:auto}
+.ai-react-v7.ai-project-shell{height:100%;min-height:0}
+.ai-react-v7 .ai-chat-panel{display:flex;flex:1 1 auto;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden}
+.ai-react-v7 .ai-react-header{flex:0 0 auto}
+.ai-react-v7 .ai-react-welcome,.ai-react-v7 .ai-messages{flex:1 1 0;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.ai-react-v7 .ai-composer-area{flex:0 0 auto}
+.ai-react-v7 .ai-menu-backdrop{position:fixed;z-index:220;inset:0;display:block;width:100vw;height:100dvh;border:0;background:rgba(10,16,30,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.ai-react-v7 .ai-menu-backdrop[hidden]{display:none!important}
+.ai-react-v7 .ai-menu-drawer{position:fixed;z-index:221;inset:0 auto 0 0;display:flex;flex-direction:column;width:min(360px,90vw);height:100dvh;max-height:100dvh;min-height:0;gap:11px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:16px 14px calc(18px + env(safe-area-inset-bottom));border-right:1px solid var(--border);background:color-mix(in srgb,var(--panel) 96%,var(--bg));box-shadow:18px 0 48px rgba(8,14,28,.24)}
+.ai-react-v7 .ai-menu-drawer[hidden]{display:none!important}
+.ai-react-v7 .ai-menu-drawer-heading,.ai-react-v7 .ai-menu-new-chat,.ai-react-v7 .ai-menu-permissions,.ai-react-v7 .ai-menu-plugins,.ai-react-v7 .ai-history-search,.ai-react-v7 .ai-menu-drawer-footer{flex:0 0 auto}
+.ai-react-v7 .ai-menu-drawer .ai-history-list{flex:1 1 auto;min-height:82px;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.ai-react-v7 .ai-menu-drawer-footer{margin-top:auto;padding-bottom:2px}
+.ai-react-v7 .ai-menu-drawer-footer p{line-height:1.55}
+.ai-react-v7 .ai-header-new-chat{border-color:color-mix(in srgb,var(--primary) 38%,var(--border));background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;box-shadow:0 7px 18px color-mix(in srgb,var(--primary) 22%,transparent)}
+.ai-react-v7 .ai-header-new-chat:hover{border-color:color-mix(in srgb,var(--primary) 65%,var(--border));background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;filter:brightness(1.06)}
+.ai-react-v7 .ai-composer-area{padding:8px clamp(9px,2vw,22px) max(8px,env(safe-area-inset-bottom))}
+.ai-react-v7 .ai-composer-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;width:min(100%,1080px);padding:6px 8px;border-radius:16px}
+.ai-react-v7 .ai-composer-toolbar{display:flex;grid-column:1;grid-row:1;align-items:center;gap:6px;min-width:0;padding:0!important}
+.ai-react-v7 .ai-react-plus{width:31px;height:31px;flex:0 0 31px;border-radius:10px}
+.ai-react-v7 .ai-react-composer-hint{display:grid;flex:0 0 27px;width:27px;height:27px;place-items:center;margin:0;padding:0;border-radius:9px;color:var(--muted);font-size:0}
+.ai-react-v7 .ai-composer-card textarea{grid-column:2;grid-row:1;width:100%;min-width:0;height:42px;min-height:42px;max-height:108px;margin:0;padding:9px 10px;border:0;border-radius:10px;background:transparent;box-shadow:none;font-size:13px;line-height:1.45;resize:none;overflow-x:hidden;overflow-y:auto}
+.ai-react-v7 .ai-composer-card textarea:focus{outline:none;box-shadow:none}
+.ai-react-v7 .ai-react-composer-bottom{display:contents;padding:0!important}
+.ai-react-v7 .ai-react-send{grid-column:3;grid-row:1;width:36px;height:36px;flex:0 0 36px;border-radius:11px}
+.ai-react-v7.ai-learning-shell .ai-composer-card{grid-template-columns:minmax(0,1fr) auto}
+.ai-react-v7.ai-learning-shell .ai-composer-card textarea{grid-column:1}
+.ai-react-v7.ai-learning-shell .ai-react-send{grid-column:2}
+.ai-react-v7 .ai-react-footer-note{width:min(100%,1080px);margin:4px auto 0;font-size:7px;line-height:1.4}
+
+/* Professor IA passa a ser uma página própria, aberta a partir do Manual. */
+#learning-ai.page.active{display:flex!important;flex-direction:column;width:100%;max-width:none;height:calc(100dvh - 74px);min-height:0;margin:0;padding:0!important;overflow:hidden;background:var(--panel)}
+.learning-ai-page-header{display:flex;flex:0 0 auto;align-items:center;gap:13px;min-height:58px;padding:7px clamp(11px,2vw,22px);border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--panel) 96%,var(--soft))}
+.learning-ai-back{display:inline-flex;flex:0 0 auto;align-items:center;gap:7px;min-height:35px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:11px;font-weight:750;cursor:pointer}
+.learning-ai-back:hover{border-color:var(--primary);color:var(--primary)}
+.learning-ai-back .luza-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.learning-ai-page-title{display:grid;gap:2px;min-width:0}
+.learning-ai-page-title .eyebrow{font-size:8px}
+.learning-ai-page-title strong{font-size:13px}
+#learningAiReactIsland{display:flex;flex:1 1 0;width:100%;height:100%;min-height:0}
+#learningAiReactIsland>.ai-app-shell{height:100%;min-height:0}
+
+/* Chat do projecto ocupa toda a área útil acima da navegação do projecto. */
+#project-workspace:has(#projectAiArea:not([hidden])){display:flex!important;flex-direction:column;width:100%;height:100dvh;min-height:0;padding:0!important;overflow:hidden}
+#project-workspace:has(#projectAiArea:not([hidden])) .project-workspace-topbar{flex:0 0 auto}
+#project-workspace:has(#projectAiArea:not([hidden])) .project-module-stage{display:flex;flex:1 1 auto;flex-direction:column;width:100%;max-width:none;height:100%;min-height:0;margin:0;padding:0 0 calc(78px + env(safe-area-inset-bottom))}
+#projectAiArea:not([hidden]){display:flex!important;flex:1 1 auto;flex-direction:column;width:100%;height:100%;min-height:0}
+#projectAiReactIsland{display:flex;flex:1 1 auto;width:100%;height:100%;min-height:0}
+#projectAiReactIsland>.ai-app-shell{width:100%;height:100%;min-height:0}
+
+@media(max-width:760px){
+ #learning-ai.page.active{height:calc(100dvh - 145px);min-height:0}
+ .learning-ai-page-header{min-height:49px;gap:9px;padding:5px 9px}
+ .learning-ai-back{min-height:32px;padding:6px 8px;font-size:10px}
+ .learning-ai-page-title .eyebrow{font-size:7px}
+ .learning-ai-page-title strong{font-size:11px}
+ .ai-react-v7 .ai-menu-drawer{width:min(340px,92vw);padding:12px 11px calc(14px + env(safe-area-inset-bottom))}
+ .ai-react-v7 .ai-composer-area{padding:6px 7px max(7px,env(safe-area-inset-bottom))}
+ .ai-react-v7 .ai-composer-card{gap:5px;padding:5px 6px;border-radius:13px}
+ .ai-react-v7 .ai-react-plus{width:29px;height:29px;flex-basis:29px}
+ .ai-react-v7 .ai-react-composer-hint{width:24px;height:26px;flex-basis:24px}
+ .ai-react-v7 .ai-composer-card textarea{height:40px;min-height:40px;max-height:92px;padding:8px;font-size:12px}
+ .ai-react-v7 .ai-react-send{width:34px;height:34px;flex-basis:34px}
+ .ai-react-v7 .ai-react-footer-note{font-size:6.5px}
+}
+@media(max-width:380px){
+ .learning-ai-back span{display:none}
+ .learning-ai-back{width:34px;justify-content:center}
+ .ai-react-v7 .ai-composer-card{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ai-react-v7 *,.ai-react-v7 *::before,.ai-react-v7 *::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}

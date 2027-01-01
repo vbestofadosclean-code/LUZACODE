@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { Icon } from "../../shared/ui/icon";
-import { AiChatExperience } from "../ai/ai-chat-page";
 import {
   findLearningLesson,
   findLearningTrack,
@@ -22,7 +21,7 @@ import {
   type LearningProgressMap
 } from "./learning-progress";
 
-type LearningView = "explore" | "progress" | "ai";
+type LearningView = "explore" | "progress";
 const levelOptions: Array<{ id: "all" | LearningLevel; label: string }> = [
   { id:"all", label:"Todos os níveis" },
   { id:"beginner", label:"Iniciante" },
@@ -143,7 +142,7 @@ export function ManualPage() {
     persist(setProjectMilestoneCompleted(progress,selectedTrackId,String(index),completed),selectedTrackId);
   };
   const openLearningAI = (preferredTrack?:LearningTrack) => {
-    const learningTrack = preferredTrack || track;
+    const learningTrack = preferredTrack || track || findLearningTrack("html");
     if(!learningTrack)return;
     const context = currentLesson && currentModule ? {
       technology:learningTrack.name,
@@ -173,7 +172,6 @@ export function ManualPage() {
       acceptance:["O plano está dividido em etapas curtas e verificáveis."]
     };
     window.LuzaCodeReactBridge?.setLearningAIContext?.(context);
-    setView("ai");
     window.setTimeout(() => window.dispatchEvent(new CustomEvent("luzacode:learning-ai-open")),0);
   };
   const openEditor = () => {
@@ -209,16 +207,8 @@ export function ManualPage() {
       <nav className="learning-main-tabs" aria-label="Áreas de aprendizagem">
         <button type="button" className={view==="explore"?"is-active":""} onClick={()=>setView("explore")}><Icon name="compass" size={17}/> Explorar</button>
         <button type="button" className={view==="progress"?"is-active":""} onClick={()=>setView("progress")}><Icon name="target" size={17}/> O meu progresso</button>
-        <button type="button" className={view==="ai"?"is-active":""} onClick={()=>openLearningAI()}><Icon name="sparkles" size={17}/> Professor IA</button>
+        <button type="button" onClick={()=>openLearningAI()} aria-controls="learning-ai"><Icon name="sparkles" size={17}/> Professor IA</button>
       </nav>
-
-      <section className="learning-ai-embedded" hidden={view!=="ai"}>
-        <div className="learning-ai-explainer">
-          <span><Icon name="shield" size={17}/></span>
-          <p><strong>Professor IA de Aprendizagem</strong> — explica passo a passo, dá pistas progressivas e ajuda a rever o teu código. Esta IA não recebe os teus ficheiros nem acede aos teus projectos.</p>
-        </div>
-        <AiChatExperience scope="learning"/>
-      </section>
 
       {view==="explore" && (
         <>
@@ -230,7 +220,6 @@ export function ManualPage() {
                 <h2>{currentLesson.title}</h2>
                 <p>{currentLesson.objective}</p>
                 <div className="learning-lesson-heading-actions">
-                  <button type="button" className="secondary" onClick={()=>openLearningAI()}><Icon name="sparkles" size={16}/> Perguntar ao Professor IA</button>
                   <button type="button" className="primary" onClick={openEditor}><Icon name="code" size={16}/> Abrir no Editor</button>
                 </div>
               </div>
@@ -288,7 +277,6 @@ export function ManualPage() {
                     </div>
                   </article>
                   <div className="learning-next-actions">
-                    <button type="button" className="secondary" onClick={()=>openLearningAI()}><Icon name="sparkles" size={16}/> Pedir explicação ao Professor IA</button>
                     <button type="button" className="primary" onClick={()=>{
                       const index=allLessons.findIndex(item=>item.id===currentLesson.id);
                       const next=allLessons[index+1];
@@ -338,7 +326,6 @@ export function ManualPage() {
                   ))}
                 </div>
                 <div className="learning-project-files"><strong>Ficheiros sugeridos</strong><div>{track.project.recommendedFiles.map(file=><code key={file}>{file}</code>)}</div></div>
-                <button type="button" className="secondary" onClick={()=>openLearningAI()}><Icon name="sparkles" size={16}/> Planear este projecto com o Professor IA</button>
               </section>
               {notice && <p className="learning-inline-notice" role="status">{notice}</p>}
             </div>
@@ -351,7 +338,6 @@ export function ManualPage() {
               </div>
               <div className="learning-explorer-heading">
                 <div><span className="eyebrow">BIBLIOTECA</span><h2>Escolhe o que queres aprender</h2><p>Segue uma sequência desde os fundamentos até à construção de projectos.</p></div>
-                <button type="button" className="learning-ai-cta" onClick={()=>openLearningAI(findLearningTrack("html"))}><Icon name="sparkles" size={17}/> Ajuda do Professor IA</button>
               </div>
               <div className="learning-search-filters">
                 <label className="learning-search"><Icon name="search" size={17}/><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Pesquisar tecnologia, módulo ou lição..." aria-label="Pesquisar conteúdos"/></label>
