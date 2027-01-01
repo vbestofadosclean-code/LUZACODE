@@ -121,7 +121,8 @@ assert.match(app,/window\.luzaRecordAIActivity/);
 assert.match(app,/ai_activity_log/);
 assert.match(app,/\.eq\("owner_id",uid\)/);
 assert.match(component,/data-ai-open-activity=\{scope\}/);
-assert.match(worker,/prepare_project_build/);\nassert.match(worker,/request_project_file_changes/);
+assert.match(worker,/prepare_project_build/);
+assert.match(worker,/request_project_file_changes/);
 assert.match(worker,/só pode preparar Deploy no projecto aberto/);
 assert.match(worker,/só está autorizado no projecto actualmente aberto/);
 
