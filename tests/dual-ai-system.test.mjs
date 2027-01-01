@@ -66,12 +66,12 @@ const globalCode=clean(projects,"global","",{allProjects:true,projectList:true,r
 assert.equal(globalCode.every(item=>item.files.length===1),true);
 
 // The project builder is available only in the global AI and remains pending until confirmation.
-const toolList=vm.runInNewContext(extract(worker,"function aiPluginTools(","async function readProjectIntegrations(")+"\\naiPluginTools",
+const toolList=vm.runInNewContext(extract(worker,"function aiPluginTools(","async function readProjectIntegrations(")+"\naiPluginTools",
   {PLUGIN_PREVIEW_PROVIDERS:["cloudflare","netlify","vercel"]});
 assert.ok(toolList("global",{createProjects:true}).some(x=>x.function.name==="prepare_project_build"));
 assert.equal(toolList("project",{createProjects:true}).some(x=>x.function.name==="prepare_project_build"),false);
 assert.ok(toolList("project",{readFiles:true,editFiles:true}).some(x=>x.function.name==="request_project_file_changes"));
-const execute=vm.runInNewContext(extract(worker,"async function executeAIPluginTool(","async function handlePluginExecute(")+"\\nexecuteAIPluginTool",{
+const execute=vm.runInNewContext(extract(worker,"async function executeAIPluginTool(","async function handlePluginExecute(")+"\nexecuteAIPluginTool",{
   safeText:(v,n)=>String(v??"").replace(/\\u0000/g,"").slice(0,n),
   safeFilePath:value=>{const path=String(value||"").replace(/\\\\/g,"/");return !!path&&!path.startsWith("/")&&!path.split("/").includes("..")&&!path.toLowerCase().split("/").some(part=>[".git","node_modules",".env","credentials","credential","secrets","secret"].includes(part)||part.startsWith(".env."));},
   PLUGIN_PREVIEW_PROVIDERS:["cloudflare","netlify","vercel"],
