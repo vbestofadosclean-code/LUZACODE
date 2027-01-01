@@ -59,7 +59,7 @@ function ChatMenu({ scope }: { scope: AiScope }) {
         <button type="button" className="ai-menu-new-chat ai-control-center-new-chat" data-ai-new-chat={scope}>
           <span><Icon name="plus" size={17} /></span>
           <span className="ai-control-center-new-copy"><strong>Nova conversa</strong><small>Começar uma conversa separada</small></span>
-          <Icon name="arrow-up-right" size={16} />
+          <Icon name="arrow" size={16} />
         </button>
 
         {!learning && (
@@ -77,12 +77,12 @@ function ChatMenu({ scope }: { scope: AiScope }) {
                 </button>
               )}
               <button type="button" className="ai-menu-control-item" data-ai-open-activity={scope}>
-                <span className="ai-menu-control-icon"><Icon name="history" size={17} /></span>
+                <span className="ai-menu-control-icon"><Icon name="clock" size={17} /></span>
                 <span><strong>Histórico de actividades</strong><small>Acções e respectivos resultados</small></span>
                 <Icon name="chevron-right" size={15} />
               </button>
               <button type="button" className="ai-menu-control-item" data-ai-open-permissions={scope}>
-                <span className="ai-menu-control-icon"><Icon name="shield-check" size={17} /></span>
+                <span className="ai-menu-control-icon"><Icon name="shield" size={17} /></span>
                 <span><strong>Permissões e acessos</strong><small>O que esta IA pode consultar ou executar</small></span>
                 <Icon name="chevron-right" size={15} />
               </button>
@@ -109,7 +109,7 @@ function ChatMenu({ scope }: { scope: AiScope }) {
         </section>
 
         <div className="ai-menu-drawer-footer ai-control-center-footer">
-          <span className="ai-control-center-footer-mark"><Icon name={learning ? "book-open" : "lock"} size={14} /></span>
+          <span className="ai-control-center-footer-mark"><Icon name={learning ? "book" : "lock"} size={14} /></span>
           <p>{learning
             ? "O Professor IA recebe apenas o contexto da lição e as mensagens desta conversa. Não acede aos teus projectos, ficheiros ou Plugins."
             : project
