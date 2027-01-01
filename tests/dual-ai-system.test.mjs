@@ -65,27 +65,35 @@ assert.equal(globalMetadata.every(item=>item.files.length===0),true);
 const globalCode=clean(projects,"global","",{allProjects:true,projectList:true,readFiles:true},new Set());
 assert.equal(globalCode.every(item=>item.files.length===1),true);
 
-// Project creation tool belongs only to the global AI and returns a pending action.
-const toolList=vm.runInNewContext(extract(worker,"function aiPluginTools(","async function readProjectIntegrations(")+"\naiPluginTools",
+// The project builder is available only in the global AI and remains pending until confirmation.
+const toolList=vm.runInNewContext(extract(worker,"function aiPluginTools(","async function readProjectIntegrations(")+"\\naiPluginTools",
   {PLUGIN_PREVIEW_PROVIDERS:["cloudflare","netlify","vercel"]});
-assert.ok(toolList("global",{createProjects:true}).some(x=>x.function.name==="request_project_creation"));
-assert.equal(toolList("project",{createProjects:true}).some(x=>x.function.name==="request_project_creation"),false);
-const execute=vm.runInNewContext(extract(worker,"async function executeAIPluginTool(","async function handlePluginExecute(")+"\nexecuteAIPluginTool",{
-  safeText:(v,n)=>String(v??"").replace(/\u0000/g,"").slice(0,n),
+assert.ok(toolList("global",{createProjects:true}).some(x=>x.function.name==="prepare_project_build"));
+assert.equal(toolList("project",{createProjects:true}).some(x=>x.function.name==="prepare_project_build"),false);
+assert.ok(toolList("project",{readFiles:true,editFiles:true}).some(x=>x.function.name==="request_project_file_changes"));
+const execute=vm.runInNewContext(extract(worker,"async function executeAIPluginTool(","async function handlePluginExecute(")+"\\nexecuteAIPluginTool",{
+  safeText:(v,n)=>String(v??"").replace(/\\u0000/g,"").slice(0,n),
+  safeFilePath:value=>{const path=String(value||"").replace(/\\\\/g,"/");return !!path&&!path.startsWith("/")&&!path.split("/").includes("..")&&!path.toLowerCase().split("/").some(part=>[".git","node_modules",".env","credentials","credential","secrets","secret"].includes(part)||part.startsWith(".env."));},
   PLUGIN_PREVIEW_PROVIDERS:["cloudflare","netlify","vercel"],
   crypto:{randomUUID:()=>"00000000-0000-4000-8000-000000000001"},
   fetch:async()=>{throw new Error("Unexpected network call");},AbortSignal,
   readProjectIntegrations:async()=>({database:[],deploy:[]})
 });
 const pending=[];
-const proposal=await execute({function:{name:"request_project_creation",arguments:JSON.stringify({projectName:"Meu projecto",description:"Aplicação de demonstração"})}},
-  {scope:"global",permissions:{createProjects:true},pendingActions:pending,projects:[]});
+const proposal=await execute({function:{name:"prepare_project_build",arguments:JSON.stringify({
+  projectName:"Meu projecto",description:"Aplicação de demonstração",projectType:"website",
+  framework:"HTML + CSS + JavaScript",entryFile:"index.html",
+  files:[{path:"index.html",content:"<html><body>Demo</body></html>"}]
+})}},{scope:"global",permissions:{createProjects:true},pendingActions:pending,projects:[]});
 assert.equal(proposal.ok,true);
 assert.equal(proposal.pendingConfirmation,true);
 assert.equal(pending[0].type,"create_project");
+assert.equal(pending[0].files.length,1);
 assert.equal(pending[0].status,"awaiting_confirmation");
-assert.equal((await execute({function:{name:"request_project_creation",arguments:JSON.stringify({projectName:"Outro"})}},
-  {scope:"project",permissions:{createProjects:true},pendingActions:[],projects:[]})).ok,false);
+assert.equal((await execute({function:{name:"prepare_project_build",arguments:JSON.stringify({
+  projectName:"Outro",description:"",projectType:"website",framework:"HTML + CSS + JavaScript",
+  entryFile:"index.html",files:[{path:"index.html",content:"<html></html>"}]
+})}},{scope:"project",permissions:{createProjects:true},pendingActions:[],projects:[]})).ok,false);
 
 // Other-project context may only be read. Integration, deploy, branch and commit actions are rejected.
 const otherContext={scope:"project",projectId:"current",
@@ -113,7 +121,7 @@ assert.match(app,/window\.luzaRecordAIActivity/);
 assert.match(app,/ai_activity_log/);
 assert.match(app,/\.eq\("owner_id",uid\)/);
 assert.match(component,/data-ai-open-activity=\{scope\}/);
-assert.match(worker,/request_project_creation/);
+assert.match(worker,/prepare_project_build/);\nassert.match(worker,/request_project_file_changes/);
 assert.match(worker,/só pode preparar Deploy no projecto aberto/);
 assert.match(worker,/só está autorizado no projecto actualmente aberto/);
 

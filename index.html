@@ -795,6 +795,21 @@
 
 </main>
 </div>
+<div id="aiProjectActionModal" class="ai-permissions-modal ai-phase2-modal ai-project-action-modal" hidden>
+  <button type="button" class="ai-modal-backdrop" data-ai-project-action-close aria-label="Fechar revisão"></button>
+  <section class="ai-permissions-card ai-project-action-dialog" role="dialog" aria-modal="true" aria-labelledby="aiProjectActionTitle">
+    <header class="ai-phase2-panel-header">
+      <div><span class="eyebrow">CONFIRMAÇÃO DA IA</span><h2 id="aiProjectActionTitle">Rever operação</h2><p id="aiProjectActionDescription">Confirma os ficheiros antes de os guardar.</p></div>
+      <button type="button" class="provider-modal-close" data-ai-project-action-close aria-label="Fechar">×</button>
+    </header>
+    <div id="aiProjectActionPreview" class="ai-project-action-preview"></div>
+    <div id="aiProjectActionStatus" class="ai-project-action-status" role="status" aria-live="polite"></div>
+    <footer class="ai-phase2-modal-footer">
+      <button type="button" class="secondary" data-ai-project-action-close>Cancelar</button>
+      <button type="button" class="primary" id="aiProjectActionConfirm">Confirmar e guardar</button>
+    </footer>
+  </section>
+</div>
 <div id="projectWizardModal" class="project-wizard-modal" hidden>
   <button type="button" class="pw-backdrop" data-wizard-close aria-label="Fechar assistente de criação"></button>
   <section class="pw-dialog" role="dialog" aria-modal="true" aria-labelledby="projectWizardTitle">

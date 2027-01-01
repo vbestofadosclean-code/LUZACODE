@@ -1356,3 +1356,34 @@ body.dark .ai-react-v6 .ai-v5-prompt-grid button {
   #aiReactIsland>.ai-app-shell{border-radius:0}
   #aiReactIsland .ai-composer-area{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 }
+
+
+/* Cartões de criação e alteração de projectos propostos pelas IAs. */
+.ai-project-build-actions{display:grid;gap:9px;margin-top:12px}
+.ai-project-build-card{display:grid;gap:9px;padding:12px;border:1px solid var(--border);border-radius:13px;background:color-mix(in srgb,var(--soft) 50%,var(--panel))}
+.ai-project-build-card.is-complete{border-color:color-mix(in srgb,#16834a 38%,var(--border))}
+.ai-project-build-card.is-error{border-color:color-mix(in srgb,#c13a3a 40%,var(--border))}
+.ai-project-build-card-head{display:flex;align-items:center;gap:9px}
+.ai-project-build-card-head>svg{flex:0 0 auto;color:var(--primary)}
+.ai-project-build-card-head>div{display:grid;gap:3px;min-width:0}
+.ai-project-build-card-head strong{font-size:11px}
+.ai-project-build-card-head small{color:var(--muted);font-size:9px}
+.ai-project-build-card>p{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+.ai-project-build-card .ai-project-build-error{color:#c13a3a}
+.ai-project-build-card>button{justify-self:start;min-height:34px;padding:7px 11px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);font-size:10px;font-weight:800}
+.ai-project-action-dialog{display:flex;flex-direction:column;max-height:min(88dvh,820px);overflow:hidden}
+.ai-project-action-preview{min-height:0;overflow:auto;padding:12px 0;overscroll-behavior:contain}
+.ai-project-action-summary{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:10px;border:1px solid var(--border);border-radius:10px;background:var(--soft);font-size:11px}
+.ai-project-action-summary span{color:var(--muted)}
+.ai-project-action-file-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.ai-project-action-file{display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.ai-project-action-file>div{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ai-project-action-file>div strong{min-width:0;font-size:10px;overflow-wrap:anywhere}
+.ai-project-action-file>div small{flex:0 0 auto;color:var(--muted);font-size:8px}
+.ai-project-action-file details summary{cursor:pointer;color:var(--primary);font-size:9px;font-weight:800}
+.ai-project-action-file pre{max-height:190px;overflow:auto;margin:8px 0 0;padding:10px;border-radius:8px;background:#111827;color:#e7edf7;font-size:9px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-project-action-status{flex:0 0 auto;min-height:20px;padding:7px 0;color:var(--muted);font-size:9px}
+@media(max-width:760px){
+ .ai-project-action-dialog{width:calc(100vw - 18px);max-height:calc(100dvh - 24px);margin:12px auto}
+ .ai-project-action-file>div{flex-direction:column;gap:4px}
+}

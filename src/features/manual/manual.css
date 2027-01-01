@@ -161,3 +161,35 @@
   #manual .learning-code-block{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;padding:11px;font-size:11px;line-height:1.6}
   #manual .learning-content-card{padding:13px}
 }
+
+
+/* Botão de acesso ao Professor IA visível durante a navegação das lições. */
+#manual .learning-professor-access{
+  position:fixed;
+  right:14px;
+  bottom:calc(98px + env(safe-area-inset-bottom));
+  z-index:49;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  max-width:calc(100vw - 28px);
+  min-height:48px;
+  padding:8px 13px;
+  border:1px solid color-mix(in srgb,var(--primary) 35%,var(--border));
+  border-radius:15px;
+  background:var(--panel);
+  color:var(--text);
+  box-shadow:0 9px 26px rgba(15,23,42,.18);
+  cursor:pointer;
+}
+#manual .learning-professor-access>svg:first-child{color:var(--primary);flex:0 0 auto}
+#manual .learning-professor-access>span{display:grid;gap:2px;text-align:left}
+#manual .learning-professor-access strong{font-size:10px;font-weight:850}
+#manual .learning-professor-access small{color:var(--muted);font-size:8px}
+#manual .learning-professor-access>svg:last-child{color:var(--muted);flex:0 0 auto}
+#manual .learning-professor-access:hover{border-color:var(--primary);transform:translateY(-1px)}
+@media(max-width:760px){
+  #manual .learning-professor-access{right:10px;bottom:calc(96px + env(safe-area-inset-bottom));min-height:44px;padding:7px 10px}
+  #manual .learning-professor-access strong{font-size:9px}
+  #manual .learning-professor-access small{font-size:7px}
+}

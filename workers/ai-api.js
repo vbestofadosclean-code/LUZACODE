@@ -298,9 +298,51 @@ function aiPluginTools(scope,permissions){
     }});
   }
   if(canCreateProjects)tools.push({type:"function",function:{
-    name:"request_project_creation",
-    description:"Propõe a criação de um novo projecto na conta do utilizador. Recolhe um nome e descrição. Apenas cria um pedido pendente; nunca cria o projecto automaticamente. A pessoa tem de abrir o assistente, escolher tipo e modelo e confirmar.",
-    parameters:{type:"object",properties:{projectName:{type:"string",description:"Nome sugerido, entre 2 e 80 caracteres."},description:{type:"string",description:"Descrição do projecto, até 500 caracteres."}},required:["projectName"],additionalProperties:false}
+    name:"prepare_project_build",
+    description:"Prepara um projecto web funcional completo com ficheiros reais HTML, CSS e JavaScript para o Editor actual. Gera conteúdo completo em files e inclui um ficheiro HTML de entrada. A ferramenta apenas prepara uma proposta pendente; nunca grava nem publica. A pessoa revê os caminhos e confirma no LUZACODE antes da criação.",
+    parameters:{
+      type:"object",
+      properties:{
+        projectName:{type:"string",description:"Nome do projecto, entre 2 e 80 caracteres."},
+        description:{type:"string",description:"Descrição do que o projecto faz, até 500 caracteres."},
+        projectType:{type:"string",enum:["website","webapp","game2d","game3d","mobile"]},
+        framework:{type:"string",enum:["HTML + CSS + JavaScript","Canvas 2D + JavaScript","Canvas 3D + JavaScript"]},
+        entryFile:{type:"string",description:"Caminho do ficheiro HTML principal, normalmente index.html."},
+        files:{type:"array",minItems:1,maxItems:18,items:{
+          type:"object",
+          properties:{
+            path:{type:"string",description:"Caminho relativo, por exemplo index.html ou css/style.css."},
+            content:{type:"string",description:"Conteúdo completo do ficheiro de texto."}
+          },
+          required:["path","content"],
+          additionalProperties:false
+        }}
+      },
+      required:["projectName","description","projectType","framework","entryFile","files"],
+      additionalProperties:false
+    }
+  }});
+  const canEditCurrentProject=scope==="project"&&permissions.editFiles===true&&permissions.readFiles===true;
+  if(canEditCurrentProject)tools.push({type:"function",function:{
+    name:"request_project_file_changes",
+    description:"Prepara um conjunto de alterações no projecto actualmente aberto. Só permite criar ficheiros novos ou substituir ficheiros de texto existentes. A IA deve ler o conteúdo actual antes de propor substituições. Não apaga ficheiros e não aplica nada até a pessoa rever e confirmar.",
+    parameters:{
+      type:"object",
+      properties:{
+        operations:{type:"array",minItems:1,maxItems:12,items:{
+          type:"object",
+          properties:{
+            operation:{type:"string",enum:["create","update"]},
+            path:{type:"string",description:"Caminho relativo do ficheiro no projecto aberto."},
+            content:{type:"string",description:"Conteúdo final completo do ficheiro."}
+          },
+          required:["operation","path","content"],
+          additionalProperties:false
+        }}
+      },
+      required:["operations"],
+      additionalProperties:false
+    }
   }});
   if(canRead)tools.push({type:"function",function:{
     name:"read_project_files",description:"Lê ficheiros e código apenas de projectos autorizados para consulta. A IA de projecto só pode ler ficheiros de outros projectos se a permissão específica de leitura cruzada estiver activa.",
@@ -364,16 +406,49 @@ async function executeAIPluginTool(call,context){
       return {ok:false,error:"O serviço seguro de Plugins não respondeu. A ligação precisa de estar publicada e configurada."};
     }
   }
-  if(fn.name==="request_project_creation"){
+  if(fn.name==="prepare_project_build"){
     if(context.scope!=="global"||context.permissions.createProjects!==true)
-      return {ok:false,error:"A criação de projectos só está disponível na IA principal e exige permissão própria."};
-    const projectName=safeText(args.projectName,80).trim(),description=safeText(args.description,500).trim();
-    if(projectName.length<2)return {ok:false,error:"O nome do projecto deve ter pelo menos 2 caracteres."};
+      return {ok:false,error:"A criação de projectos só está autorizada na IA principal com a permissão correspondente."};
+    const projectName=safeText(args.projectName,80).trim();
+    const description=safeText(args.description,500).trim();
+    const projectTypes=["website","webapp","game2d","game3d","mobile"];
+    const frameworks=["HTML + CSS + JavaScript","Canvas 2D + JavaScript","Canvas 3D + JavaScript"];
+    const projectType=projectTypes.includes(String(args.projectType))?String(args.projectType):"website";
+    const framework=frameworks.includes(String(args.framework))?String(args.framework):"HTML + CSS + JavaScript";
+    if(projectName.length<2)return {ok:false,error:"O nome do projecto deve ter entre 2 e 80 caracteres."};
+    if(!Array.isArray(args.files)||!args.files.length||args.files.length>18)
+      return {ok:false,error:"A proposta deve conter entre 1 e 18 ficheiros."};
+    const files=[],seen=new Set();let totalChars=0;
+    for(const item of args.files){
+      const path=safeText(item?.path,180).replace(/\\/g,"/").trim();
+      const content=String(item?.content??"");
+      const parts=path.split("/");
+      const extension=parts[parts.length-1]?.split(".").pop()?.toLowerCase()||"";
+      const allowedExtensions=new Set(["html","htm","css","js","mjs","json","md","txt","svg"]);
+      if(!safeFilePath(path)||parts.some(part=>!part||part==="."||part==="..")||!allowedExtensions.has(extension))
+        return {ok:false,error:"A proposta contém um caminho ou tipo de ficheiro não permitido: "+safeText(path,100)};
+      const key=path.toLowerCase();
+      if(seen.has(key))return {ok:false,error:"A proposta contém caminhos duplicados: "+safeText(path,100)};
+      if(content.length>10000)return {ok:false,error:"Um dos ficheiros ultrapassa 10 000 caracteres: "+safeText(path,100)};
+      totalChars+=content.length;
+      if(totalChars>48000)return {ok:false,error:"O projecto ultrapassa o limite de 48 000 caracteres da criação inicial por IA."};
+      seen.add(key);
+      const mimeType=extension==="html"||extension==="htm"?"text/html":extension==="css"?"text/css":extension==="js"||extension==="mjs"?"text/javascript":extension==="json"?"application/json":extension==="svg"?"image/svg+xml":"text/plain";
+      files.push({path:path,content:content,binary:false,mimeType:mimeType});
+    }
+    const requestedEntry=safeText(args.entryFile,180).replace(/\\/g,"/").trim();
+    const entryFile=files.some(file=>file.path===requestedEntry&&/\.html?$/i.test(file.path))
+      ?requestedEntry
+      :(files.find(file=>/^index\.html?$/i.test(file.path))?.path||files.find(file=>/\.html?$/i.test(file.path))?.path||"");
+    if(!entryFile)return {ok:false,error:"O projecto precisa de pelo menos um ficheiro HTML de entrada."};
     const action={id:crypto.randomUUID(),type:"create_project",scope:"global",projectName:projectName,
-      description:description,status:"awaiting_confirmation"};
+      description:description,projectType:projectType,framework:framework,language:"html",
+      runtimeTarget:"browser",runtimeReady:true,entryFile:entryFile,files:files,
+      status:"awaiting_confirmation",createdAt:new Date().toISOString()};
     context.pendingActions.push(action);
     return {ok:true,pendingConfirmation:true,actionId:action.id,projectName:projectName,
-      message:"Pedido de criação preparado. Aguarda a revisão e confirmação do utilizador no assistente de criação."};
+      fileCount:files.length,entryFile:entryFile,
+      message:"O projecto e os ficheiros foram preparados para revisão. Nada foi gravado ainda; aguarda a confirmação explícita da pessoa."};
   }
   if(fn.name==="list_account_plugin_resources"){
     if(context.scope!=="global")return {ok:false,error:"A consulta da conta externa só está disponível na IA principal."};
@@ -403,6 +478,40 @@ async function executeAIPluginTool(call,context){
   if(!isCurrentProject&&!isOtherProjectRead&&!isGlobalScope)return {ok:false,error:"Projecto fora do âmbito autorizado para esta IA."};
   const project=context.projects.find(item=>String(item.id)===projectId);
   if(!project)return {ok:false,error:"Projecto não autorizado nesta conversa."};
+  if(fn.name==="request_project_file_changes"){
+    if(!isProjectScope||!isCurrentProject)
+      return {ok:false,error:"A IA só pode preparar alterações no projecto actualmente aberto."};
+    if(!context.permissions.readFiles||!context.permissions.editFiles)
+      return {ok:false,error:"A leitura e a edição de ficheiros têm de estar autorizadas para o projecto actual."};
+    if(project.filesTruncated===true)
+      return {ok:false,error:"A árvore de ficheiros está incompleta. Actualiza o contexto do projecto antes de propor alterações."};
+    if(!Array.isArray(args.operations)||!args.operations.length||args.operations.length>12)
+      return {ok:false,error:"A proposta deve conter entre 1 e 12 operações."};
+    const existing=new Map((Array.isArray(project.files)?project.files:[]).map(file=>[String(file.path||"").toLowerCase(),file]));
+    const operations=[],seen=new Set();let totalChars=0;
+    for(const item of args.operations){
+      const operation=String(item?.operation||"");
+      const path=safeText(item?.path,180).replace(/\\/g,"/").trim();
+      const content=String(item?.content??"");
+      const parts=path.split("/");
+      if(!["create","update"].includes(operation)||!safeFilePath(path)||parts.some(part=>!part||part==="."||part===".."))
+        return {ok:false,error:"A proposta contém uma operação ou caminho não permitido."};
+      const key=path.toLowerCase(),found=existing.get(key);
+      if(seen.has(key))return {ok:false,error:"O mesmo ficheiro aparece mais de uma vez na proposta: "+safeText(path,100)};
+      if(content.length>10000)return {ok:false,error:"Um ficheiro ultrapassa 10 000 caracteres: "+safeText(path,100)};
+      if(operation==="create"&&found)return {ok:false,error:"O ficheiro já existe; não será substituído automaticamente: "+safeText(path,100)};
+      if(operation==="update"&&(!found||found.binary))return {ok:false,error:"Só é possível substituir um ficheiro de texto existente e identificado: "+safeText(path,100)};
+      seen.add(key);totalChars+=content.length;
+      if(totalChars>40000)return {ok:false,error:"A proposta ultrapassa o limite de 40 000 caracteres."};
+      operations.push({operation:operation,path:path,content:content});
+    }
+    const action={id:crypto.randomUUID(),type:"update_project_files",scope:"project",projectId:projectId,
+      projectName:safeText(project.name,100),operations:operations,status:"awaiting_confirmation",
+      createdAt:new Date().toISOString()};
+    context.pendingActions.push(action);
+    return {ok:true,pendingConfirmation:true,actionId:action.id,operationCount:operations.length,
+      message:"As alterações foram preparadas e aguardam revisão e confirmação. Nenhum ficheiro foi alterado."};
+  }
   if(fn.name==="read_project_files"){
     const mayRead=isCurrentProject?context.permissions.readFiles:
       (isOtherProjectRead?context.permissions.otherProjectsReadFiles:
@@ -548,6 +657,8 @@ function aiToolActivityLabel(name){
     request_project_branch:"Pedido de criação de branch",
     request_project_commit:"Pedido de criação de commit",
     request_project_creation:"Preparação de projecto",
+    prepare_project_build:"Geração dos ficheiros do projecto",
+    request_project_file_changes:"Preparação de alterações nos ficheiros",
     list_account_plugin_connections:"Consulta das ligações externas",
     list_account_plugin_resources:"Consulta dos recursos externos"
   })[String(name||"")]||"Execução de ferramenta autorizada";
@@ -618,7 +729,7 @@ async function handleChat(request,env,cors,onProgress){
     "Não inventes factos, funcionalidades, nomes de APIs, resultados de testes, ficheiros, ligações ou estados de serviços. Usa apenas o contexto recebido e resultados reais das ferramentas. Se não tiveres dados suficientes, diz exactamente o que falta e faz no máximo uma pergunta essencial.",
     "Distingue sempre o que foi confirmado, o que é uma proposta e o que ainda precisa de ser testado. Quando houver incerteza, declara-a em vez de adivinhar. Não transformes uma possibilidade numa garantia.",
     "Quando propuseres código, usa blocos de código Markdown e indica o nome do ficheiro no cabeçalho quando souberes qual é. Explica o motivo da mudança e os passos necessários, sem repetir detalhes irrelevantes.",
-    "A IA principal só consulta metadados quando a permissão correspondente está activa e só lê código quando a permissão de leitura de ficheiros está activa. A permissão de acesso a todos os projectos não activa automaticamente a leitura do código. Se a permissão criar projectos estiver activa, pode propor um projecto através de request_project_creation; a ferramenta apenas cria um pedido pendente e a pessoa escolhe tipo/modelo e confirma no assistente. A IA de projecto pode consultar outros projectos em leitura quando isso estiver explicitamente autorizado, mas só pode modificar ficheiros, criar commits, branches ou preparar Deploy no projecto actualmente aberto. Operações críticas exigem confirmação explícita.",
+    "A IA principal só consulta metadados quando a permissão correspondente está activa e só lê código quando a permissão de leitura de ficheiros está activa. A permissão de acesso a todos os projectos não activa automaticamente a leitura do código. Quando a permissão criar projectos estiver activa e o utilizador pedir construção, usa prepare_project_build para preparar ficheiros HTML, CSS e JavaScript completos e funcionais. Prepara uma pequena árvore coerente de ficheiros, inclui um HTML de entrada, CSS e JavaScript quando forem úteis, e garante que os scripts e estilos estão ligados correctamente. Esta ferramenta apenas prepara uma proposta pendente; a pessoa revê os caminhos e confirma antes de o projecto ser criado e guardado no Editor. Nunca digas que o projecto foi criado antes de receberes a confirmação de gravação. Nesta fase constrói apenas projectos executáveis no navegador com HTML, CSS e JavaScript sem instalações npm, sem servidores Node e sem integrações de backend simuladas. Em projectos móveis, entrega uma aplicação web responsiva, não uma APK nativa. Em pedidos que precisem de autenticação real, dados multiutilizador ou serviços externos, explica que essas ligações pertencem às fases seguintes e não simules sucesso. A IA de projecto só pode propor alterações em ficheiros do projecto actualmente aberto e apenas quando as permissões de leitura e edição de ficheiros estiverem activas; usa request_project_file_changes para operações multi-ficheiro, que ficam pendentes até confirmação. Não proponhas eliminações de ficheiros nesta fase. A IA de projecto pode consultar outros projectos em leitura quando isso estiver explicitamente autorizado, mas nunca os modifica. Operações críticas exigem confirmação explícita.",
     "As ligações globais dos Plugins pertencem à conta externa do utilizador, não a um projecto LUZACODE. As permissões de Bases de dados e Deploy são independentes da permissão de acesso a todos os projectos. Consulta apenas o estado das ligações autorizadas; não afirmes que executaste operações externas que ainda não estejam implementadas e confirmadas.",
     "Na IA principal, os Plugins de conta podem consultar o estado das ligações e listar recursos existentes nas contas externas conectadas, apenas em leitura. Não criam, alteram ou apagam recursos nesta fase. Nunca revelam credenciais. A ligação não concede acesso ao código dos projectos LUZACODE.",
     "Plugins de Deploy podem preparar pré-visualizações apenas em Cloudflare Pages, Netlify e Vercel; o Render não é acionado pela IA. Nunca publiques em produção. Cada acção exige confirmação explícita.",

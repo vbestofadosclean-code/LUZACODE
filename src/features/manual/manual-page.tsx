@@ -207,7 +207,7 @@ export function ManualPage() {
       <nav className="learning-main-tabs" aria-label="Áreas de aprendizagem">
         <button type="button" className={view==="explore"?"is-active":""} onClick={()=>setView("explore")}><Icon name="compass" size={17}/> Explorar</button>
         <button type="button" className={view==="progress"?"is-active":""} onClick={()=>setView("progress")}><Icon name="target" size={17}/> O meu progresso</button>
-        <button type="button" onClick={()=>openLearningAI()} aria-controls="learning-ai"><Icon name="sparkles" size={17}/> Professor IA</button>
+        <button type="button" className="learning-professor-tab" onClick={()=>openLearningAI()} aria-controls="learning-ai"><Icon name="sparkles" size={17}/> Professor IA</button>
       </nav>
 
       {view==="explore" && (
@@ -377,6 +377,11 @@ export function ManualPage() {
           </div>
         </section>
       )}
+      <button type="button" className="learning-professor-access" onClick={()=>openLearningAI()} aria-label="Abrir Professor IA de aprendizagem">
+        <Icon name="sparkles" size={19}/>
+        <span><strong>Professor IA</strong><small>Tira dúvidas sobre esta lição</small></span>
+        <Icon name="arrow" size={16}/>
+      </button>
     </div>
   );
 }
