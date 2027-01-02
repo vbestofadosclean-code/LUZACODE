@@ -63,7 +63,8 @@ assert.match(ai, /data-ai-open-plugins/);
 assert.match(ai, /data-ai-open-permissions={scope}/);
 assert.match(ai, /data-ai-new-chat={scope}/);
 
-assert.match(app, /document\.addEventListener\("luzacode:learning-ai-open",\(\)=>\{\s*showPage\("learning-ai"\);\s*aiOpenScope\("learning"\);\s*\}\)/);
+assert.match(app, /window\.addEventListener\("luzacode:learning-ai-open",\(\)=>\{\s*showPage\("learning-ai"\);\s*aiOpenScope\("learning"\);\s*\}\)/);
+assert.doesNotMatch(app, /document\.addEventListener\("luzacode:learning-ai-open"/);
 assert.match(app, /learningAiBackToManual.*showPage\("manual"\)/);
 assert.match(app, /function aiWireScope\(scope\)/);
 assert.match(app, /window\.luzaAiRebind=function/);
