@@ -37,7 +37,7 @@ for(const needle of [
 // Permission IDs and data hooks remain wired to existing persistence logic.
 for(const id of [
  "aiPermissionsModal","aiPermissionAllProjects","aiPermissionProjectList","aiPermissionReadFiles",
- "aiPermissionCreateProjects","aiPermissionAttachments","aiPermissionReadFilesProject",
+ "aiPermissionCreateProjects","aiPermissionAutoSaveProjects","aiPermissionAttachments","aiPermissionReadFilesProject",
  "aiPermissionOtherProjectsRead","aiPermissionOtherProjectsReadFiles","aiPermissionAttachmentsProject",
  "aiPermissionEditFiles","aiPermissionDatabaseProject","aiPermissionDeployProject","aiPermissionCommits",
  "aiPermissionBranches","aiPermissionDatabase","aiPermissionDeploy"
@@ -81,6 +81,9 @@ for(const needle of [".ai-action-card",".ai-action-confirm",".ai-action-notice"]
 
 // The create-project permission is read by the modal, saved locally and synchronised to Supabase.
 assert.match(app,/createProjects:"aiPermissionCreateProjects"/);
+assert.match(app,/autoSaveProjects:"aiPermissionAutoSaveProjects"/);
+assert.match(app,/autoSaveProjects:false/);
+assert.match(html,/id="aiPermissionAutoSaveProjects"/);
 assert.match(app,/createProjects:true/);
 assert.match(app,/input.checked=key==="createProjects"\?scope==="global":!!perms\[key\];input.disabled=key==="createProjects"\|\|/);
 assert.match(html,/id="aiPermissionCreateProjects"[^>]*checked disabled/);
