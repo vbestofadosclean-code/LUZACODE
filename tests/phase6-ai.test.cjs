@@ -98,8 +98,8 @@ assert.match(worker, /cleanProjects\(verifiedProjects,scope,projectId,permission
 
 // 5. Ferramentas de branch/commit têm guardas funcionais e pedem confirmação em vez de executar.
 assert.match(worker, /const isProjectScope=context\.scope==="project"/);
-assert.match(worker, /if\(!isProjectScope\|\|!context\.permissions\.branches\)/);
-assert.match(worker, /if\(!isProjectScope\|\|!context\.permissions\.commits\)/);
+assert.match(worker, /if\(!isProjectScope\|\|!isCurrentProject\|\|!context\.permissions\.branches\)/);
+assert.match(worker, /if\(!isProjectScope\|\|!isCurrentProject\|\|!context\.permissions\.commits\)/);
 const toolSource = extractFunction(worker, "async function executeAIPluginTool(call,context){", "async function handlePluginExecute(");
 const executeAIPluginTool = vm.runInNewContext(
   toolSource + "\nexecuteAIPluginTool",

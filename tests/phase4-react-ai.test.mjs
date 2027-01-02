@@ -7,13 +7,16 @@ const html = await readFile(join(root, "index.html"), "utf8");
 const app = await readFile(join(root, "app.js"), "utf8");
 const main = await readFile(join(root, "src/main.tsx"), "utf8");
 const ai = await readFile(join(root, "src/features/ai/ai-chat-page.tsx"), "utf8");
+const manual = await readFile(join(root, "src/features/manual/manual-page.tsx"), "utf8");
 const css = await readFile(join(root, "src/features/ai/ai-chat.css"), "utf8");
 const worker = await readFile(join(root, "workers/ai-api.js"), "utf8");
 
-for (const id of ["aiReactIsland", "projectAiReactIsland"]) {
+for (const id of ["aiReactIsland", "projectAiReactIsland", "learningAiReactIsland"]) {
   assert.equal((html.match(new RegExp(`id="${id}"`, "g")) ?? []).length, 1,
     `Deve existir exatamente um ponto React para ${id}.`);
 }
+assert.match(html, /<section id="learning-ai" class="page learning-ai-page" aria-label="Professor IA de Aprendizagem">/);
+assert.match(html, /id="learningAiBackToManual"/);
 assert.match(html, /<section id="projectAiArea" class="project-module" data-project-module="ai" hidden>/,
   "O módulo de IA deve continuar dentro da navegação do projecto.");
 
@@ -60,11 +63,15 @@ assert.match(ai, /data-ai-open-plugins/);
 assert.match(ai, /data-ai-open-permissions={scope}/);
 assert.match(ai, /data-ai-new-chat={scope}/);
 
+assert.match(app, /window\.addEventListener\("luzacode:learning-ai-open",\(\)=>\{\s*showPage\("learning-ai"\);\s*aiOpenScope\("learning"\);\s*\}\)/);
+assert.doesNotMatch(app, /document\.addEventListener\("luzacode:learning-ai-open"/);
+assert.match(app, /learningAiBackToManual.*showPage\("manual"\)/);
 assert.match(app, /function aiWireScope\(scope\)/);
 assert.match(app, /window\.luzaAiRebind=function/);
 assert.match(app, /aiWireScope\("global"\);\s*aiWireScope\("project"\);/);
 assert.match(main, /mountIsland\("aiReactIsland", <AiChatExperience scope="global" \/>\)/);
 assert.match(main, /mountIsland\("projectAiReactIsland", <AiChatExperience scope="project" \/>\)/);
+assert.match(main, /mountIsland\("learningAiReactIsland", <AiChatExperience scope="learning" \/>\)/);
 assert.match(main, /window\.luzaAiRebind\?\.\(\)/);
 
 for (const selector of [
@@ -74,6 +81,33 @@ for (const selector of [
 ]) assert.ok(app.includes(selector), `O motor antigo deve continuar a reconhecer ${selector}.`);
 
 assert.match(css, /\.ai-react-v4\.ai-app-shell/);
+assert.match(ai, /ai-react-v5/);
+assert.match(ai, /ai-react-v6/);
+assert.match(ai, /ai-react-v7/);
+assert.match(ai, /rows={1}/);
+assert.doesNotMatch(ai, /Enter para enviar/);
+assert.match(ai, /aria-label=\{project \? "Anexos deste projecto" : "Anexos e projectos opcionais"\}/);
+assert.doesNotMatch(manual, /AiChatExperience|learning-ai-embedded|Perguntar ao Professor IA|Pedir explicação ao Professor IA|Planear este projecto com o Professor IA|Ajuda do Professor IA/);
+assert.match(manual, /Explorar/);
+assert.match(manual, /O meu progresso/);
+assert.match(manual, /Professor IA/);
+assert.equal((manual.match(/openLearningAI\(/g) ?? []).length, 1, "O Manual deve ter uma única entrada visual para o Professor IA.");
+assert.match(ai, /ai-header-new-chat/);
+assert.match(ai, /data-ai-new-chat={scope}/);
+assert.match(ai, /ai-v5-prompt-grid/);
+assert.match(ai, /Planear um projecto/);
+assert.match(ai, /Compreender o código/);
+assert.match(css, /\.ai-react-v5\.ai-app-shell/);
+assert.match(css, /\.ai-react-v6\.ai-app-shell/);
+assert.match(css, /\.ai-react-v6 \.ai-header-new-chat/);
+assert.match(css, /\.ai-react-v7\.ai-app-shell/);
+assert.match(css, /\.ai-react-v7 \.ai-menu-drawer\s*\{[^}]*position:\s*fixed/s);
+assert.match(css, /\.ai-react-v7 \.ai-menu-backdrop\s*\{[^}]*position:\s*fixed/s);
+assert.match(css, /#learning-ai\.page\.active/);
+assert.match(css, /\.ai-react-v7 \.ai-composer-card\s*\{[^}]*grid-template-columns/s);
+assert.match(css, /@media \(max-height: ?650px\)/);
+assert.match(css, /\.ai-react-v5 \.ai-message-row:not\(\.is-user\) \.ai-message-bubble/);
+assert.match(css, /@media \(max-width: ?350px\)/);
 assert.match(css, /@media \(max-width:760px\)/);
 assert.match(css, /prefers-reduced-motion/);
 
@@ -96,5 +130,8 @@ const bundledCss = await readFile(join(root, "dist/assets", cssFile), "utf8");
 assert.match(bundled, /O TEU ASSISTENTE DE DESENVOLVIMENTO/);
 assert.match(bundled, /CONTEXTO DO PROJECTO/);
 assert.match(bundledCss, /ai-react-v4/);
+assert.match(bundledCss, /ai-react-v5/);
+assert.match(bundledCss, /ai-react-v6/);
+assert.match(bundled, /Compreender o código/);
 
 process.stdout.write("Fase 4: IA global e IA do projecto em React; motor, permissões e Worker preservados.\n");

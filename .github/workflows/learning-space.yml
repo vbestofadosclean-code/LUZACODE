@@ -1,0 +1,68 @@
+name: LUZACODE — Espaço de Aprendizagem
+
+on:
+  push:
+    branches:
+      - feature/learning-space-ai
+  pull_request:
+    branches:
+      - migration/react-typescript-phase6-editor
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # Mantém o build de Preview independente da verificação do Pull Request.
+  group: learning-space-preview-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: TypeScript, build, regressões e Learning Studio
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências exactas do lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Verificar TypeScript
+        run: npm run typecheck
+
+      - name: Compilar aplicação
+        run: npm run build
+
+      - name: Executar regressões anteriores e novos testes de aprendizagem
+        run: npm test
+
+      - name: Guardar artefacto compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: luzacode-learning-studio-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Publicar artefacto para Preview isolado
+        if: github.event_name == 'push'
+        env:
+          PREVIEW_ARTIFACT_BRANCH: feature/learning-space-preview-artifacts
+        run: |
+          mkdir -p /tmp/luzacode-learning-dist
+          cp -R dist/. /tmp/luzacode-learning-dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan "$PREVIEW_ARTIFACT_BRANCH"
+          git clean -fdx
+          cp -R /tmp/luzacode-learning-dist/. .
+          git add -A
+          git commit -m "Preview build for LUZACODE Learning Studio"
+          git push --force origin "$PREVIEW_ARTIFACT_BRANCH"

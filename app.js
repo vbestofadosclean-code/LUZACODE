@@ -1596,6 +1596,8 @@ let manualLanguage="html";
 let manualShortcutsActive=false;
 let manualTopic=0;
 let courseProgress={};
+let learningProgress={};
+let learningAIContext=null;
 let completedChallenges=[];
 let activeChallengeId=null;
 let previewHistoryProjectKey="";
@@ -1773,6 +1775,47 @@ async function storeProjectsDurably(uid=activeAccountId(),projectSnapshot=projec
   return {ok:false,method:null};
 }
 function storeCourseProgress(){writeAccountJSON("luzacode_course_progress",courseProgress);}
+function normalizeLearningProgressMap(value){
+  if(!value||typeof value!=="object"||Array.isArray(value))return {};
+  const result={};
+  for(const [trackId,raw] of Object.entries(value)){
+    if(!trackId||trackId.length>100||!raw||typeof raw!=="object"||Array.isArray(raw))continue;
+    const item=raw,strings=value=>Array.isArray(value)?[...new Set(value.filter(id=>typeof id==="string"&&id.length>0&&id.length<=160))]:[];
+    const milestones={};
+    if(item.projectMilestones&&typeof item.projectMilestones==="object"&&!Array.isArray(item.projectMilestones)){
+      for(const [id,done] of Object.entries(item.projectMilestones))if(id.length<=160&&typeof done==="boolean")milestones[id]=done;
+    }
+    result[trackId]={
+      completedLessons:strings(item.completedLessons),
+      completedExercises:strings(item.completedExercises),
+      projectMilestones:milestones,
+      lastLessonId:typeof item.lastLessonId==="string"?item.lastLessonId.slice(0,160):null,
+      updatedAt:typeof item.updatedAt==="string"?item.updatedAt.slice(0,40):""
+    };
+  }
+  return result;
+}
+function storeLearningProgress(uid=activeAccountId()){
+  learningProgress=normalizeLearningProgressMap(learningProgress);
+  writeAccountJSON("luzacode_learning_progress_v1",learningProgress,uid);
+}
+async function syncLearningProgressToCloud(trackId,uid=currentUser?.uid){
+  const id=String(trackId||"");
+  if(!id||id.length>100||!uid||!cloudDataDb)return false;
+  const item=learningProgress[id];if(!item)return false;
+  const docId="learning-v1:"+id;
+  updateProjectIdList("luzacode_pending_learning_progress",docId,true,uid);
+  const completedMilestones=Object.values(item.projectMilestones||{}).filter(Boolean).length;
+  const count=(item.completedLessons||[]).length+(item.completedExercises||[]).length+completedMilestones;
+  try{
+    await userCollection("course_progress",uid).doc(docId).set({
+      course_id:docId,exercises_completed:count,progress:item,
+      updated_at:item.updatedAt||new Date().toISOString()
+    },{merge:true});
+    if(currentUser?.uid===uid)updateProjectIdList("luzacode_pending_learning_progress",docId,false,uid);
+    return true;
+  }catch(error){console.error("Erro ao sincronizar o progresso de aprendizagem:",error);return false;}
+}
 function storeCompletedChallenges(){writeAccountJSON("luzacode_completed_challenges",completedChallenges);}
 function starterMarkerKey(uid=activeAccountId()){return uid?`luzacode_starter_project_created_v1_user_${uid}`:null;}
 function markStarterProjectCreated(uid=activeAccountId()){
@@ -1785,6 +1828,7 @@ function loadAccountCache(uid){
   projects=projects.filter(p=>p&&typeof p==="object").map(normalizeProject);
   courseProgress=readAccountJSON("luzacode_course_progress",uid,{});
   if(!courseProgress||typeof courseProgress!=="object"||Array.isArray(courseProgress))courseProgress={};
+  learningProgress=normalizeLearningProgressMap(readAccountJSON("luzacode_learning_progress_v1",uid,{}));
   completedChallenges=readAccountJSON("luzacode_completed_challenges",uid,[]);
   if(!Array.isArray(completedChallenges))completedChallenges=[];
   const marker=starterMarkerKey(uid);
@@ -2218,9 +2262,11 @@ async function loadCloudData(uid=currentUser?.uid){
   // Cache privada desta conta é a cópia de recuperação se a nuvem estiver temporariamente indisponível.
   const cachedProjects=projects.map(normalizeProject);
   const cachedProgress={...courseProgress};
+  const cachedLearningProgress={...learningProgress};
   const cachedChallenges=[...completedChallenges];
   const pendingIds=new Set(readProjectIdList("luzacode_pending_projects",uid));
   const pendingCourseIds=new Set(readProjectIdList("luzacode_pending_course_progress",uid));
+  const pendingLearningIds=new Set(readProjectIdList("luzacode_pending_learning_progress",uid));
   const pendingChallengeIds=new Set(readProjectIdList("luzacode_pending_challenges",uid));
   const deletedIds=new Set(readProjectIdList("luzacode_deleted_project_ids",uid));
   try{
@@ -2248,20 +2294,34 @@ async function loadCloudData(uid=currentUser?.uid){
     }
     projects=[...merged.values()].sort((a,b)=>timestampOf(b.updated)-timestampOf(a.updated));
 
-    const cloudProgress={};
-    cpSnap.forEach(doc=>{const x=doc.data();if(x.course_id!==undefined)cloudProgress[String(x.course_id)]=Number(x.exercises_completed)||0;});
-    // Numa falha de gravação anterior, manter localmente o progresso maior em vez de o descartar.
+    const cloudProgress={},cloudLearningProgress={};
+    cpSnap.forEach(doc=>{
+      const x=doc.data(),courseId=String(x.course_id??doc.id??"");
+      if(courseId.startsWith("learning-v1:")){
+        const trackId=courseId.slice("learning-v1:".length);
+        if(trackId)cloudLearningProgress[trackId]=normalizeLearningProgressMap({[trackId]:x.progress||{}})[trackId]||{
+          completedLessons:[],completedExercises:[],projectMilestones:{},lastLessonId:null,updatedAt:String(x.updated_at||"")
+        };
+      }else if(x.course_id!==undefined)cloudProgress[courseId]=Number(x.exercises_completed)||0;
+    });
+    // Os cursos antigos mantêm o formato numérico. O Manual novo usa registos isolados learning-v1.
     courseProgress={...cloudProgress};
     for(const [id,value] of Object.entries(cachedProgress)){
       if(pendingCourseIds.has(String(id)))courseProgress[id]=Number(value)||0;
       else if(!(id in courseProgress))courseProgress[id]=Number(value)||0;
     }
     for(const id of pendingCourseIds){if(!(id in courseProgress))courseProgress[id]=0;}
+    learningProgress={...cloudLearningProgress};
+    for(const [id,value] of Object.entries(cachedLearningProgress)){
+      const remote=learningProgress[id];
+      const pending=pendingLearningIds.has("learning-v1:"+id);
+      if(!remote||pending||Date.parse(value.updatedAt||"")>Date.parse(remote.updatedAt||""))learningProgress[id]=value;
+    }
     const cloudChallenges=[];
     chSnap.forEach(doc=>{const x=doc.data();if(x.completed)cloudChallenges.push(Number(x.challenge_id));});
     completedChallenges=[...new Set([...cloudChallenges,...cachedChallenges].map(Number).filter(Number.isFinite))];
 
-    storeProjects();storeCourseProgress();storeCompletedChallenges();
+    storeProjects();storeCourseProgress();storeLearningProgress(uid);storeCompletedChallenges();
     if(projects.length)markStarterProjectCreated(uid);
 
     // Tentar recuperar automaticamente gravações que ficaram pendentes nesta conta.
@@ -2272,6 +2332,12 @@ async function loadCloudData(uid=currentUser?.uid){
       else if(!cloudMap.has(id))updateProjectIdList("luzacode_pending_projects",id,false,uid);
     }
     for(const id of pendingCourseIds)void syncCourseToCloud(id);
+    for(const docId of pendingLearningIds){
+      if(!docId.startsWith("learning-v1:"))continue;
+      const trackId=docId.slice("learning-v1:".length);
+      if(learningProgress[trackId])void syncLearningProgressToCloud(trackId,uid);
+      else updateProjectIdList("luzacode_pending_learning_progress",docId,false,uid);
+    }
     for(const id of pendingChallengeIds){const numeric=Number(id);if(Number.isFinite(numeric))void syncChallengeToCloud(numeric,completedChallenges.includes(numeric));}
     // Reaplicar eliminações pendentes sem mostrar os projectos eliminados ao utilizador.
     for(const id of deletedIds){
@@ -2385,9 +2451,10 @@ function clearActiveAccountMemory(){
   if(typeof aiConversations!=="undefined")aiConversations=[];
   if(typeof aiPermissionStore!=="undefined")aiPermissionStore={global:null,projects:{}};
   if(typeof aiActiveByScope!=="undefined")aiActiveByScope={};
-  if(typeof aiPending!=="undefined")aiPending={global:[],project:[]};
+  if(typeof aiPending!=="undefined")aiPending={global:[],project:[],learning:[]};
+  if(typeof learningAIContext!=="undefined")learningAIContext=null;
   aiCloudPermissionRows=[];
-  projects=[];courseProgress={};completedChallenges=[];starterProjectAlreadyCreated=false;starterTemplateDraftUsed=false;
+  projects=[];courseProgress={};learningProgress={};completedChallenges=[];starterProjectAlreadyCreated=false;starterTemplateDraftUsed=false;
   recoveryDraftPromptShownFor="";
   lastProjectSyncPromise=Promise.resolve(true);
   resetEditor(false);renderProjects();renderCourses();renderChallenges();updateAccountUI();
@@ -2561,9 +2628,11 @@ function showPage(id){
   }
   closeProfileMenu();
   window.scrollTo({top:0,behavior:"smooth"});
+  if(id==="ai"&&aiProjectTestTarget)void aiHandleProjectTestReturn();
 }
 $$( ".nav-item[data-page]" ).forEach(b=>b.onclick=()=>showPage(b.dataset.page));
-$$( "[data-go]" ).forEach(b=>b.onclick=()=>showPage(b.dataset.go));
+$( "[data-go]" ).forEach(b=>b.onclick=()=>showPage(b.dataset.go));
+window.addEventListener("luzacode:ai-project-test-return",()=>showPage("ai"));
 
 function toast(msg){
   const t=$("#toast"); t.textContent=msg; t.classList.add("show");
@@ -3620,6 +3689,9 @@ function createProjectFromWizard() {
   closeProjectWizard(); showPage("write"); $("#codeEditor").focus();
   toast("Projecto \"" + name + "\" criado com o modelo " + template.name + ".");
   scheduleRecoveryDraft(100);
+  window.dispatchEvent(new CustomEvent("luzacode:project-created",{detail:{
+    projectId:String(project.id),name:String(project.name||""),aiActionId:String(projectWizardState.aiActionId||"")
+  }}));
   return true;
 }
 function collectProjectWizardFields() {
@@ -6108,25 +6180,78 @@ function toggleManualExpanded(){
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#manual")?.classList.contains("manual-expanded")) toggleManualExpanded();});
 function selectManualLanguage(id){manualShortcutsActive=false;manualLanguage=id;renderManual();}
 $("#manualFilter").onchange=()=>{manualShortcutsActive=false;renderManual();};
+function learningExampleConfig(lang){
+  const key=String(lang||"html").toLowerCase();
+  const map={
+    html:{name:"index.html",language:"html"},
+    css:{name:"style.css",language:"html"},
+    javascript:{name:"script.js",language:"javascript"},
+    js:{name:"script.js",language:"javascript"},
+    typescript:{name:"index.ts",language:"javascript"},
+    ts:{name:"index.ts",language:"javascript"},
+    react:{name:"App.tsx",language:"javascript"},
+    nextjs:{name:"page.tsx",language:"javascript"},
+    tsx:{name:"App.tsx",language:"javascript"},
+    jsx:{name:"App.jsx",language:"javascript"},
+    python:{name:"main.py",language:"python"},
+    sql:{name:"schema.sql",language:"html"},
+    json:{name:"data.json",language:"html"},
+    vue:{name:"App.vue",language:"javascript"},
+    svelte:{name:"App.svelte",language:"javascript"},
+    tailwind:{name:"index.html",language:"html"},
+    vite:{name:"main.js",language:"javascript"},
+    node:{name:"server.js",language:"javascript"},
+    threejs:{name:"main.js",language:"javascript"},
+    phaser:{name:"game.js",language:"javascript"},
+    chartjs:{name:"charts.js",language:"javascript"},
+    gsap:{name:"animations.js",language:"javascript"},
+    supabase:{name:"supabase.ts",language:"javascript"},
+    firebase:{name:"firebase.js",language:"javascript"},
+    neon:{name:"schema.sql",language:"html"},
+    mongodb:{name:"queries.js",language:"javascript"}
+  };
+  return map[key]||map.html;
+}
 function useExample(code,lang){
+  const config=learningExampleConfig(lang);
   editorProject=makeDefaultProject();
   currentProjectId=null;
-  editorProject.name="Exemplo - "+(manual.find(x=>x.id===lang)?.name||lang);
-  editorProject.lang=lang==="javascript"?"javascript":"html";
-  const targetExt=lang==="javascript"?"js":"html";
-  const target=editorProject.files.find(file=>getFileExtension(file.name)===targetExt)||editorProject.files[0];
-  target.content=code;
+  const labels={
+    html:"HTML",css:"CSS",javascript:"JavaScript",js:"JavaScript",
+    typescript:"TypeScript",ts:"TypeScript",react:"React",nextjs:"Next.js",
+    tsx:"TypeScript + React",jsx:"React",python:"Python",sql:"SQL",json:"JSON",
+    vue:"Vue.js",svelte:"Svelte",tailwind:"Tailwind CSS",vite:"Vite",
+    node:"Node.js",threejs:"Three.js",phaser:"Phaser",chartjs:"Chart.js",
+    gsap:"GSAP",supabase:"Supabase",firebase:"Firebase",neon:"Neon",mongodb:"MongoDB"
+  };
+  editorProject.name="Aprendizagem - "+(labels[String(lang||"html").toLowerCase()]||"Exemplo");
+  editorProject.lang=config.language;
+  const target=editorProject.files[0];
+  target.name=config.name;
+  target.parentId=null;
+  target.content=String(code||"");
+  target.binary=false;
+  delete target.mimeType;
+  editorProject.files=editorProject.files.filter(file=>String(file.id)===String(target.id));
   activeFileId=String(target.id);
-  selectedFolderId=target.parentId||null;
+  selectedFolderId=null;
+  expandedFolderIds.clear();
   window.openFileIds=[activeFileId];
   editorDirty=true;
+  editorRevision++;
   $("#projectName").value=editorProject.name;
   $("#language").value=editorProject.lang;
-  $("#codeEditor").readOnly=false;$("#codeEditor").setAttribute("aria-label","Editor de código");
+  $("#codeEditor").readOnly=false;
+  $("#codeEditor").setAttribute("aria-label","Editor de código — "+config.name);
   $("#codeEditor").value=target.content;
-  updateLines(); renderFileSystem(); showPage("write"); scheduleRecoveryDraft(150); toast("Exemplo colocado no editor.");
+  window.LuzaCodeEditor?.setLanguageForFile(config.name,editorProject.lang);
+  updateLines();
+  renderFileSystem();
+  resetEditorHistory();
+  showPage("write");
+  scheduleRecoveryDraft(150);
+  toast("Exemplo colocado no Editor como "+config.name+". Guarda uma cópia para continuares o projecto.");
 }
-
 function courseLevel(done){
   if(done>=18) return {name:"Concluído",className:"completed",start:18,end:18};
   if(done>=12) return {name:"Avançado",className:"hard",start:12,end:18};
@@ -8774,9 +8899,14 @@ function luzaIcon(name,size=18,extraClass=""){
 const LUZACODE_AI_API="https://luzacode-ai-fase8-preview.vbestofadosclean.workers.dev";
 const AI_CHAT_STORE="luzacode_ai_conversations_v1";
 const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
-let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[]},aiSending=false,aiPermissionEditingScope="global";
-function aiDefaultPermissions(){return {projectList:true,allProjects:false,readFiles:false,attachments:true,editFiles:false,runCode:false,database:false,deploy:false};}
-function aiScopeKey(scope){return scope==="project"?"project:"+String(activeProjectWorkspaceId||"none"):"global";}
+let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[],learning:[]},aiSending=false,aiPermissionEditingScope="global";
+let aiProjectTestTarget=null;
+function aiDefaultPermissions(){return {projectList:true,allProjects:false,readFiles:false,attachments:true,createProjects:true,autoSaveProjects:false,editFiles:false,runCode:false,database:false,deploy:false};}
+function aiScopeKey(scope){
+  if(scope==="project")return "project:"+String(activeProjectWorkspaceId||"none");
+  if(scope==="learning")return "learning";
+  return "global";
+}
 function aiLoadAccountState(){
   const uid=String(activeAccountId()||"");
   if(!uid){aiConversations=[];aiPermissionStore={global:null,projects:{}};aiLoadedAccount="";return false;}
@@ -8849,6 +8979,7 @@ function aiCloudMessageMetadata(message,conversation){
   if(message?.model)result.model=String(message.model).slice(0,120);
   if(message?.usage&&typeof message.usage==="object")result.usage=aiCloudJson(message.usage,{});
   if(Array.isArray(message?.pluginActions))result.pluginActions=aiCloudJson(message.pluginActions,[]);
+  if(Array.isArray(message?.activityEvents))result.activityEvents=aiCloudJson(message.activityEvents.slice(0,40),[]);
   if(message?.isError)result.isError=true;
   result.contextProjectIds=Array.isArray(conversation?.projectIds)
     ?[...new Set(conversation.projectIds.map(String))].slice(0,100):[];
@@ -8871,6 +9002,7 @@ function aiCloudMessageRow(message,conversation,uid){
   };
 }
 function aiCloudConversationRow(conversation,uid,validProjectIds){
+  const isLearning=conversation.scope==="learning";
   const scope=conversation.scope==="project"?"project":"global";
   const projectId=scope==="project"?String(conversation.projectId||""):"";
   if(scope==="project"&&(!projectId||!validProjectIds.has(projectId)))return null;
@@ -8881,7 +9013,7 @@ function aiCloudConversationRow(conversation,uid,validProjectIds){
     scope:scope,
     project_id:scope==="project"?projectId:null,
     title:String(conversation.title||"Nova conversa").slice(0,180)||"Nova conversa",
-    model:String(conversation.model||"").slice(0,120),
+    model:(isLearning?"learning-assistant-v1":"luzacode-ai-mode:"+aiNormalizeMode(conversation.aiMode)).slice(0,120),
     archived:!!conversation.archived,
     created_at:aiCloudIso(conversation.createdAt),
     updated_at:aiCloudIso(conversation.updatedAt,conversation.createdAt)
@@ -8890,24 +9022,19 @@ function aiCloudConversationRow(conversation,uid,validProjectIds){
 function aiCloudPermissionPayload(scope,projectId){
   const permissions=aiGetPermissions(scope);
   if(scope==="project")return {
-    readFiles:!!permissions.readFiles,
-    attachments:!!permissions.attachments,
-    editFiles:!!permissions.editFiles,
-    database:!!permissions.database,
-    deploy:!!permissions.deploy,
-    commits:!!permissions.commits,
-    branches:!!permissions.branches,
-    projectList:false,allProjects:false,runCode:false
+    readFiles:!!permissions.readFiles,attachments:!!permissions.attachments,
+    editFiles:!!permissions.editFiles,database:!!permissions.database,deploy:!!permissions.deploy,
+    commits:!!permissions.commits,branches:!!permissions.branches,
+    otherProjectsRead:!!permissions.otherProjectsRead,
+    otherProjectsReadFiles:!!permissions.otherProjectsRead&&!!permissions.otherProjectsReadFiles,
+    projectList:false,allProjects:false,runCode:false,createProjects:false
   };
   return {
-    projectList:!!permissions.projectList,
-    allProjects:!!permissions.allProjects,
-    readFiles:!!permissions.readFiles,
-    attachments:!!permissions.attachments,
-    editFiles:false,
-    database:!!permissions.database,
-    deploy:!!permissions.deploy,
-    runCode:false
+    projectList:!!permissions.projectList,allProjects:!!permissions.allProjects,
+    readFiles:!!permissions.readFiles,attachments:!!permissions.attachments,
+    createProjects:true,autoSaveProjects:permissions.autoSaveProjects===true,editFiles:false,
+    database:!!permissions.database,deploy:!!permissions.deploy,
+    runCode:false,otherProjectsRead:false,otherProjectsReadFiles:false
   };
 }
 function aiCloudReadTimestamp(scope,projectId){
@@ -8917,11 +9044,11 @@ function aiCloudReadTimestamp(scope,projectId){
 function aiCloudSetPermission(scope,projectId,permissions,updatedAt){
   const stamp=aiCloudIso(updatedAt);
   if(scope==="project"){
-    aiPermissionStore.projects[String(projectId)]={...(permissions||{})};
+    aiPermissionStore.projects[String(projectId)]={...(permissions||{}),createProjects:false};
     if(!aiPermissionStore.projectUpdatedAt||typeof aiPermissionStore.projectUpdatedAt!=="object")aiPermissionStore.projectUpdatedAt={};
     aiPermissionStore.projectUpdatedAt[String(projectId)]=stamp;
   }else{
-    aiPermissionStore.global={...(permissions||{})};
+    aiPermissionStore.global={...(permissions||{}),createProjects:true};
     aiPermissionStore.globalUpdatedAt=stamp;
   }
 }
@@ -8960,8 +9087,10 @@ function aiCloudMergeRemoteState(conversationRows,messageRows){
     const remoteId=String(row.id||"");
     if(!aiCloudIsUuid(remoteId))continue;
     remoteIds.add(remoteId);
-    const scope=row.scope==="project"?"project":"global";
-    const scopeKey=scope==="project"?"project:"+String(row.project_id||""):"global";
+    const isLearning=String(row.model||"")==="learning-assistant-v1";
+    const remoteModeMatch=/^luzacode-ai-mode:(basic|normal|advanced)$/.exec(String(row.model||""));
+    const scope=isLearning?"learning":row.scope==="project"?"project":"global";
+    const scopeKey=scope==="project"?"project:"+String(row.project_id||""):scope==="learning"?"learning":"global";
     const local=localByRemoteId.get(remoteId)||null;
     const remoteStamp=aiCloudIso(row.updated_at,row.created_at);
     const localStamp=local?aiCloudIso(local.updatedAt,local.createdAt):"";
@@ -8970,11 +9099,14 @@ function aiCloudMergeRemoteState(conversationRows,messageRows){
       id:createNodeId("ai_chat"),supabaseId:remoteId,scope:scope,scopeKey:scopeKey,
       projectId:scope==="project"?String(row.project_id||""):"",
       title:String(row.title||"Nova conversa"),createdAt:aiCloudIso(row.created_at),
-      updatedAt:remoteStamp,messages:[],projectIds:[]
+      updatedAt:remoteStamp,messages:[],projectIds:[],model:isLearning?"learning-assistant-v1":""
     };
     chat.supabaseId=remoteId;
     chat.scope=scope;chat.scopeKey=scopeKey;
     chat.projectId=scope==="project"?String(row.project_id||""):"";
+    if(isLearning)chat.model="learning-assistant-v1";
+    else if(newerRemote)chat.aiMode=remoteModeMatch?.[1]||"normal";
+    else if(!["basic","normal","advanced"].includes(chat.aiMode))chat.aiMode=remoteModeMatch?.[1]||"normal";
     if(newerRemote)chat.title=String(row.title||chat.title||"Nova conversa");
     chat.createdAt=Date.parse(chat.createdAt||"")<Date.parse(row.created_at||"")
       ?aiCloudIso(chat.createdAt):aiCloudIso(row.created_at);
@@ -8997,6 +9129,7 @@ function aiCloudMergeRemoteState(conversationRows,messageRows){
           model:String(metadata.model||""),
           usage:metadata.usage||null,
           pluginActions:Array.isArray(metadata.pluginActions)?metadata.pluginActions:[],
+          activityEvents:Array.isArray(metadata.activityEvents)?metadata.activityEvents:[],
           isError:metadata.isError===true
         };
         chat.messages.push(message);
@@ -9016,7 +9149,7 @@ function aiCloudMergeRemoteState(conversationRows,messageRows){
   }
   const localOnly=localChats.filter(chat=>!aiCloudIsUuid(chat.supabaseId)||!remoteIds.has(String(chat.supabaseId)));
   aiConversations=[...merged,...localOnly].sort((x,y)=>Date.parse(y.updatedAt||"")-Date.parse(x.updatedAt||""));
-  for(const key of ["global",...new Set(aiConversations.filter(chat=>chat.scope==="project").map(chat=>chat.scopeKey))]){
+  for(const key of ["global","learning",...new Set(aiConversations.filter(chat=>chat.scope==="project").map(chat=>chat.scopeKey))]){
     const current=String(aiActiveByScope[key]||"");
     if(!aiConversations.some(chat=>chat.scopeKey===key&&String(chat.id)===current)){
       const latest=aiConversations.find(chat=>chat.scopeKey===key);
@@ -9032,18 +9165,36 @@ async function aiCloudSavePermission(uid,scope,projectId,permissions){
   const found=await query.order("updated_at",{ascending:false}).limit(1).maybeSingle();
   if(found.error)throw found.error;
   const updatedAt=new Date().toISOString();
+  let saved=null;
   if(found.data?.id){
     const update=await supabaseClient.from("ai_permission_settings")
       .update({permissions:permissions,updated_at:updatedAt})
-      .eq("id",found.data.id).eq("owner_id",uid).select("id").maybeSingle();
+      .eq("id",found.data.id).eq("owner_id",uid)
+      .select("id,permissions,updated_at").maybeSingle();
     if(update.error)throw update.error;
+    saved=update.data;
+    // PostgREST pode devolver data=null sem erro quando RLS não permite actualizar a linha.
+    // Não tratar uma resposta vazia como se a permissão tivesse sido gravada.
+    if(!saved?.id)throw new Error("O Supabase não confirmou a actualização das permissões. Verifica as políticas RLS de ai_permission_settings.");
   }else{
     const insert=await supabaseClient.from("ai_permission_settings")
       .insert({owner_id:uid,scope:scope,project_id:projectId||null,permissions:permissions,updated_at:updatedAt})
-      .select("id").single();
+      .select("id,permissions,updated_at").single();
     if(insert.error)throw insert.error;
+    saved=insert.data;
+    if(!saved?.id)throw new Error("O Supabase não confirmou a criação do registo de permissões.");
   }
-  aiCloudSetPermission(scope,projectId,permissions,updatedAt);
+  const stored=saved.permissions&&typeof saved.permissions==="object"&&!Array.isArray(saved.permissions)?saved.permissions:{};
+  const mismatch=Object.entries(permissions||{}).some(([key,value])=>stored[key]!==value);
+  if(mismatch)throw new Error("O servidor recebeu as permissões, mas a leitura de confirmação não corresponde aos valores seleccionados.");
+  if(!aiCloudSessionIsCurrent(uid))return false;
+  const savedAt=saved.updated_at||updatedAt;
+  aiCloudSetPermission(scope,projectId,stored,savedAt);
+  const row={id:saved.id,owner_id:uid,scope:scope,project_id:projectId||null,permissions:stored,updated_at:savedAt};
+  const rowKey=scope==="project"?"project:"+String(projectId||""):"global";
+  aiCloudPermissionRows=[row,...(Array.isArray(aiCloudPermissionRows)?aiCloudPermissionRows:[]).filter(item=>
+    (item.scope==="project"?"project:"+String(item.project_id||""):"global")!==rowKey
+  )];
   return true;
 }
 async function aiCloudPushPermissions(uid){
@@ -9179,6 +9330,11 @@ async function aiSyncCloudState(options={}){
       const remoteTime=Date.parse(row.updated_at||"")||0;
       if(localTime<=remoteTime)aiCloudSetPermission(scope,projectId,row.permissions||{},row.updated_at);
     }
+    const remoteGlobal=remoteByKey.get("global");
+    if(!remoteGlobal||remoteGlobal.permissions?.createProjects!==true){
+      try{await aiCloudSavePermission(uid,"global","",aiCloudPermissionPayload("global",""));}
+      catch(error){console.warn("LUZACODE AI: não foi possível actualizar a permissão permanente de criação no Supabase.",error);}
+    }
     writeAccountJSON(AI_CHAT_STORE,aiConversations,uid);
     writeAccountJSON(AI_PERMISSION_STORE,aiPermissionStore,uid);
     writeAccountJSON("luzacode_ai_active_v1",aiActiveByScope,uid);
@@ -9202,21 +9358,25 @@ window.addEventListener("online",()=>{aiScheduleCloudSync();});
 
 function aiGetPermissions(scope){
   aiLoadAccountState();const defaults=aiDefaultPermissions();
-  if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false,allProjects:false,database:false,deploy:false,runCode:false};
-  const permissions={...defaults,...(aiPermissionStore.global||{})};
-  if(permissions.allProjects){permissions.projectList=true;permissions.readFiles=true;}
+  if(scope==="learning")return {...defaults,projectList:false,allProjects:false,readFiles:false,attachments:false,createProjects:false,editFiles:false,runCode:false,database:false,deploy:false};
+  if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false,allProjects:false,createProjects:false,database:false,deploy:false,runCode:false};
+  const permissions={...defaults,...(aiPermissionStore.global||{}),createProjects:true,autoSaveProjects:aiPermissionStore.global?.autoSaveProjects===true};
+  if(permissions.allProjects){permissions.projectList=true;}
   return permissions;
 }
+function aiNormalizeMode(value){return ["basic","normal","advanced"].includes(String(value||"").toLowerCase())?String(value).toLowerCase():"normal";}
+function aiModeLabel(value){return ({basic:"Modo - Básico",normal:"Modo - Normal",advanced:"Modo - Avançado"})[aiNormalizeMode(value)];}
 function aiEnsureConversation(scope){
   const key=aiScopeKey(scope),id=String(aiActiveByScope[key]||"");
   let item=aiConversations.find(chat=>String(chat.id)===id&&chat.scopeKey===key);
-  if(!item){item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[]};aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();}
+  if(!item){item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[],model:scope==="learning"?"learning-assistant-v1":"",aiMode:"normal"};aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();}
+  if(scope!=="learning"&&!["basic","normal","advanced"].includes(item.aiMode))item.aiMode="normal";
   return item;
 }
 function aiCurrentConversation(scope){return aiEnsureConversation(scope);}
 function aiPlainTitle(value){const text=String(value||"Nova conversa").replace(/\s+/g," ").trim();return text.length>44?text.slice(0,41)+"…":text||"Nova conversa";}
 function aiSetMenuOpen(scope,open){
-  const drawer=$("#"+(scope==="project"?"projectAiMenuDrawer":"aiMenuDrawer"));
+  const drawer=$("#"+(scope==="project"?"projectAiMenuDrawer":scope==="learning"?"learningAiMenuDrawer":"aiMenuDrawer"));
   const backdrop=document.querySelector('[data-ai-close-menu="'+scope+'"].ai-menu-backdrop');
   const toggle=document.querySelector('[data-ai-toggle-menu="'+scope+'"]');
   if(!drawer||!backdrop)return;
@@ -9226,11 +9386,29 @@ function aiSetMenuOpen(scope,open){
 }
 function aiNewConversation(scope){
   aiLoadAccountState();const key=aiScopeKey(scope);
-  const item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[]};
+  const item={id:createNodeId("ai_chat"),scope:scope,scopeKey:key,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],projectIds:[],model:scope==="learning"?"learning-assistant-v1":"",aiMode:"normal"};
   aiConversations.unshift(item);aiActiveByScope[key]=item.id;aiSaveState();aiSetMenuOpen(scope,false);aiRenderScope(scope);aiRenderPending(scope);
 }
 function aiFormatText(value){let safe=escapeHtml(String(value||""));safe=safe.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");return safe.replace(/\n/g,"<br>");}
+function aiRenderActivityHistory(message){
+  const events=Array.isArray(message?.activityEvents)?message.activityEvents.slice(0,40):[];
+  if(!events.length)return "";
+  const expanded=message.activityExpanded===true;
+  const id=escapeHtml(message.id||"");
+  const rows=events.map(event=>{
+    const state=["pending","failed"].includes(event?.status)?event.status:"completed";
+    const stateLabel=state==="failed"?"Falhou":state==="pending"?"A aguardar confirmação":"Concluído";
+    return '<li class="ai-operation-history-item" data-state="'+state+'"><span class="ai-operation-history-dot" aria-hidden="true"></span><strong>'+escapeHtml(String(event?.label||"Etapa concluída"))+'</strong><small>'+stateLabel+'</small></li>';
+  }).join("");
+  return '<section class="ai-operation-history" aria-label="Estados concluídos"><div class="ai-operation-history-controls">'+
+    (expanded?'<button type="button" data-ai-hide-activity="'+id+'">Ocultar estados concluídos</button>':'<button type="button" data-ai-show-activity="'+id+'">Mostrar estados concluídos ('+events.length+')</button>')+
+    '</div><ol class="ai-operation-history-list"'+(expanded?"": " hidden")+'>'+rows+'</ol></section>';
+}
 function aiRenderMessageContent(message,scope){
+  if(message?.pending){
+    const label=String(message.activeStatus||"A preparar pedido…");
+    return '<div class="ai-operation-status" role="status" aria-live="polite"><span class="ai-operation-spinner" aria-hidden="true"></span><strong>'+escapeHtml(label)+'</strong></div>'+aiRenderActivityHistory(message);
+  }
   const text=String(message?.content||""),blocks=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
   let html="",last=0,match;
   while((match=re.exec(text))){
@@ -9255,18 +9433,79 @@ function aiRenderMessageContent(message,scope){
       return '<article class="ai-plugin-action '+(done?"is-complete":failed?"is-error":"")+'"><div class="ai-plugin-action-head">'+luzaIcon("cloud-upload",18)+'<div><strong>'+escapeHtml(provider)+' · '+escapeHtml(projectName)+'</strong><small>'+state+'</small></div></div><p>'+detail+'</p>'+(done||failed?'':'<button type="button" data-ai-execute-plugin="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Confirmar pré-visualização</button>')+'</article>';
     }).join("")+'</div>';
   }
-  return html;
+  const projectActions=(Array.isArray(message.pluginActions)?message.pluginActions:[])
+    .filter(action=>action&&["create_project","update_project_files"].includes(String(action.type||"")));
+  if(projectActions.length){
+    html+='<div class="ai-project-build-actions">'+projectActions.map(action=>{
+      const creating=action.type==="create_project";
+      const completed=action.status==="completed",failed=action.status==="failed",processing=action.status==="processing"||action.status==="testing",tested=action.status==="tested";
+      const name=String(action.projectName||"Projecto");
+      const count=creating?(Array.isArray(action.files)?action.files.length:0):(Array.isArray(action.operations)?action.operations.length:0);
+      const state=completed?(creating?"Projecto guardado":"Alterações guardadas"):tested?"Pré-visualização aberta · por guardar":failed?"A operação não foi concluída":processing?"A preparar a pré-visualização":"A aguardar revisão e confirmação";
+      const summary=completed&&action.syncPending?"Projecto guardado localmente; sincronização com a conta pendente.":creating?(count?count+" ficheiro(s) incluídos · "+String(action.framework||"HTML + CSS + JavaScript"):"Esta proposta ainda não inclui ficheiros gerados"):count+" alteração(ões) no projecto actual";
+      const button=creating
+        ?completed&&action.projectId?'<button type="button" data-ai-open-created-project="'+escapeHtml(action.projectId)+'">Abrir projecto no Editor</button>'
+        :tested?'<button type="button" data-ai-continue-tested-project="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Continuar no Editor</button><button type="button" data-ai-save-tested-project="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Guardar projecto</button>'
+        :processing?'':'<button type="button" data-ai-review-project-action="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Testar projecto</button>'
+        :completed?'':failed||processing?'':'<button type="button" data-ai-review-project-action="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||'')+'">Rever e aplicar alterações</button>';
+      return '<article class="ai-project-build-card '+(completed?"is-complete":failed?"is-error":processing?"is-processing":"")+'"><div class="ai-project-build-card-head">'+luzaIcon(creating?"folder-plus":"file-code",18)+'<div><strong>'+escapeHtml(creating?"Novo projecto · "+name:"Alterações · "+name)+'</strong><small>'+escapeHtml(state)+'</small></div></div><p>'+escapeHtml(summary)+'</p>'+(failed?'<p class="ai-project-build-error">'+escapeHtml(action.error||"Verifica a proposta e pede uma nova tentativa.")+'</p>':'')+button+'</article>';
+    }).join("")+'</div>';
+  }
+  return html+aiRenderActivityHistory(message);
+}
+function aiHistoryDateLabel(value){
+  const stamp=Date.parse(value||"");
+  if(!Number.isFinite(stamp))return "Sem data";
+  const now=new Date(),date=new Date(stamp);
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  const day=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+  const diff=Math.max(0,Math.round((today-day)/86400000));
+  if(diff===0)return "Hoje";
+  if(diff===1)return "Ontem";
+  if(diff<7)return "Há "+diff+" dias";
+  return date.toLocaleDateString("pt-PT",{day:"2-digit",month:"short",year:"numeric"});
 }
 function aiRenderHistory(scope){
-  const target=$(scope==="project"?"#projectAiHistoryList":"#aiHistoryList");if(!target)return;
-  const key=aiScopeKey(scope),search=scope==="global"?String($("#aiHistorySearch")?.value||"").toLowerCase().trim():"";
-  const items=aiConversations.filter(chat=>chat.scopeKey===key&&(!search||String(chat.title||"").toLowerCase().includes(search))).sort((a,b)=>Date.parse(b.updatedAt||"")-Date.parse(a.updatedAt||""));
-  const activeId=String(aiActiveByScope[key]||"");
-  if(!items.length){target.innerHTML='<div class="ai-history-empty">As suas conversas vão aparecer aqui.</div>';return;}
-  target.innerHTML=items.map(item=>{
-    const active=String(item.id)===activeId,when=item.updatedAt?new Date(item.updatedAt).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"}):"";
-    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'"><span class="ai-history-symbol">'+luzaIcon("message-square",17)+'</span><span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(when||"Conversa")+'</small></span><span class="ai-history-count">'+(item.messages?.length||0)+'</span></button>';
-  }).join("");
+  const target=$(scope==="project"?"#projectAiHistoryList":scope==="learning"?"#learningAiHistoryList":"#aiHistoryList");
+  if(!target)return;
+  const searchId=scope==="project"?"#projectAiHistorySearch":scope==="learning"?"#learningAiHistorySearch":"#aiHistorySearch";
+  const search=String($(searchId)?.value||"").toLowerCase().trim();
+  const key=aiScopeKey(scope),activeId=String(aiActiveByScope[key]||"");
+  const items=aiConversations.filter(chat=>{
+    if(chat.scopeKey!==key)return false;
+    if(!search)return true;
+    const title=String(chat.title||"").toLowerCase();
+    const text=(Array.isArray(chat.messages)?chat.messages:[]).map(message=>String(message.content||"")).join(" ").toLowerCase();
+    return title.includes(search)||text.includes(search);
+  }).sort((a,b)=>(Date.parse(b.updatedAt||b.createdAt||"")||0)-(Date.parse(a.updatedAt||a.createdAt||"")||0));
+  if(!items.length){
+    target.innerHTML='<div class="ai-history-empty">'+(search?'Não foram encontradas conversas para esta pesquisa.':'As tuas conversas vão aparecer aqui.')+'</div>';
+    return;
+  }
+  const now=Date.now(),recent=[],archive=[];
+  for(const item of items){
+    const stamp=Date.parse(item.updatedAt||item.createdAt||"")||0;
+    (stamp&&now-stamp<=7*86400000?recent:archive).push(item);
+  }
+  const renderItem=item=>{
+    const active=String(item.id)===activeId;
+    const updated=item.updatedAt||item.createdAt||"";
+    const lastUser=(item.messages||[]).filter(message=>message.role==="user").at(-1);
+    const preview=String(lastUser?.content||"").replace(/\s+/g," ").trim();
+    const summary=preview?preview.slice(0,62)+(preview.length>62?"…":""):"Conversa sem mensagens";
+    const count=Array.isArray(item.messages)?item.messages.length:0;
+    return '<button type="button" class="ai-history-item '+(active?"active":"")+'" data-ai-open-chat="'+escapeHtml(item.id)+'" data-ai-scope="'+scope+'" aria-current="'+(active?"true":"false")+'">'+
+      '<span class="ai-history-symbol">'+luzaIcon("message-square",16)+'</span>'+
+      '<span class="ai-history-copy"><strong>'+escapeHtml(aiPlainTitle(item.title))+'</strong><small>'+escapeHtml(summary)+'</small><span class="ai-history-date">'+escapeHtml(aiHistoryDateLabel(updated))+'</span></span>'+
+      '<span class="ai-history-count" aria-label="'+count+' mensagens">'+count+'</span></button>';
+  };
+  const renderGroup=(label,group,icon)=>{
+    if(!group.length)return "";
+    return '<section class="ai-history-group" data-history-group="'+label.toLowerCase()+'"><div class="ai-history-group-heading"><span>'+luzaIcon(icon,13)+' '+label+'</span><small>'+group.length+'</small></div>'+group.map(renderItem).join("")+'</section>';
+  };
+  target.innerHTML=search
+    ? '<div class="ai-history-results-label">'+items.length+' resultado(s)</div>'+renderGroup("Recentes",recent,"clock")+renderGroup("Histórico",archive,"history")
+    : renderGroup("Recentes",recent,"clock")+renderGroup("Histórico",archive,"history");
 }
 function aiRenderProjectChips(){
   const target=$("#aiAttachedProjects");if(!target)return;const ids=aiCurrentConversation("global").projectIds||[];
@@ -9274,17 +9513,25 @@ function aiRenderProjectChips(){
   target.innerHTML=ids.map(id=>{const project=projects.find(item=>String(item.id)===String(id));if(!project)return "";return '<span class="ai-project-chip">'+luzaIcon("folder",14)+' '+escapeHtml(project.name)+'<button type="button" data-ai-remove-project="'+escapeHtml(id)+'" aria-label="Remover projecto">×</button></span>';}).join("");
 }
 function aiRenderScope(scope){
-  aiLoadAccountState();const conversation=aiCurrentConversation(scope),messages=$(scope==="project"?"#projectAiMessages":"#aiMessages"),welcome=$(scope==="project"?"#projectAiWelcomePanel":"#aiWelcomePanel");
+  aiLoadAccountState();
+  const conversation=aiCurrentConversation(scope);
+  const messages=$(scope==="project"?"#projectAiMessages":scope==="learning"?"#learningAiMessages":"#aiMessages");
+  const welcome=$(scope==="project"?"#projectAiWelcomePanel":scope==="learning"?"#learningAiWelcomePanel":"#aiWelcomePanel");
   if(!messages||!welcome)return;
   const hasMessages=Array.isArray(conversation.messages)&&conversation.messages.length>0;messages.hidden=!hasMessages;welcome.hidden=hasMessages;
   messages.innerHTML=hasMessages?conversation.messages.map(message=>{
     const isUser=message.role==="user";
-    return '<article class="ai-message-row '+(isUser?"is-user":"is-assistant")+'" data-ai-message-row="'+escapeHtml(message.id||"")+'"><div class="ai-message-content"><div class="ai-message-meta"><strong>'+(isUser?"Você":"LUZACODE AI")+'</strong><small>'+escapeHtml(message.createdAt?new Date(message.createdAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}):"")+'</small></div><div class="ai-message-bubble">'+(isUser?aiFormatText(message.content):aiRenderMessageContent(message,scope))+'</div></div></article>';
+    return '<article class="ai-message-row '+(isUser?"is-user":"is-assistant")+'" data-ai-message-row="'+escapeHtml(message.id||"")+'"><div class="ai-message-content"><div class="ai-message-meta"><strong>'+(isUser?"Você":scope==="learning"?"Professor IA":"LUZACODE AI")+'</strong><small>'+escapeHtml(message.createdAt?new Date(message.createdAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}):"")+'</small></div><div class="ai-message-bubble">'+(isUser?aiFormatText(message.content):aiRenderMessageContent(message,scope))+'</div></div></article>';
   }).join(""):"";
-  if(hasMessages)messages.scrollTop=messages.scrollHeight;aiRenderHistory(scope);aiRenderProjectChips();aiUpdateComposer(scope);
+  if(hasMessages)messages.scrollTop=messages.scrollHeight;
+  aiRenderHistory(scope);
+  if(scope!=="learning")aiRenderProjectChips();
+  aiUpdateComposer(scope);
+  if(scope!=="learning")aiRenderModeOptions(scope);
 }
 function aiFormatBytes(size){const n=Number(size)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(1)+" MB";}
 function aiRenderPending(scope){
+  if(scope==="learning")return;
   const target=$(scope==="project"?"#projectAiAttachmentTray":"#aiAttachmentTray");if(!target)return;
   target.innerHTML=(aiPending[scope]||[]).map(item=>{
     const thumb=item.type==="image"&&item.preview?'<img src="'+item.preview+'" alt="">':'<span class="ai-attachment-file-icon">'+luzaIcon("file-text",18)+'</span>';
@@ -9292,12 +9539,141 @@ function aiRenderPending(scope){
   }).join("");
 }
 function aiUpdateComposer(scope){
-  const textarea=$(scope==="project"?"#projectAiComposer":"#aiComposer"),button=$(scope==="project"?"#projectAiSendBtn":"#aiSendBtn");
+  const textarea=$(scope==="project"?"#projectAiComposer":scope==="learning"?"#learningAiComposer":"#aiComposer");
+  const button=$(scope==="project"?"#projectAiSendBtn":scope==="learning"?"#learningAiSendBtn":"#aiSendBtn");
   if(textarea&&button)button.disabled=aiSending||(!textarea.value.trim()&&!(aiPending[scope]||[]).length);
 }
+window.luzaRecordAIActivity=async function(scope,projectId,actionKey,summary,details={},outcome="success"){
+  try{
+    if(!["global","project"].includes(scope))return false;
+    const uid=String(activeAccountId()||"");
+    if(!uid||!supabaseClient)return false;
+    if(scope==="project"&&!projects.some(item=>String(item.id)===String(projectId)))return false;
+    const safeDetails={};
+    for(const [key,value] of Object.entries(details&&typeof details==="object"?details:{}).slice(0,12)){
+      if(/token|password|secret|credential|private.?key|service.?role/i.test(key))continue;
+      if(["string","number","boolean"].includes(typeof value))
+        safeDetails[String(key).slice(0,60)]=typeof value==="string"?String(value).slice(0,240):value;
+    }
+    const row={owner_id:uid,scope:scope,project_id:scope==="project"?String(projectId):null,
+      actor:scope==="project"?"project_ai":"main_ai",
+      action_key:String(actionKey||"ai.action").slice(0,100),
+      outcome:["success","denied","failed","pending","cancelled"].includes(outcome)?outcome:"success",
+      summary:String(summary||"Acção da IA").slice(0,500),details:safeDetails};
+    const result=await supabaseClient.from("ai_activity_log").insert(row);
+    if(result.error)throw result.error;
+    return true;
+  }catch(error){console.warn("LUZACODE AI: não foi possível guardar a actividade.",error);return false;}
+};
+function aiActivityOutcomeLabel(value){
+  return ({success:"Concluída",denied:"Não autorizada",failed:"Falhou",pending:"Pendente",cancelled:"Cancelada"})[String(value||"")]||"Registada";
+}
+function aiActivityActionLabel(value){
+  return ({"chat.response":"Resposta da IA","deploy.preview.requested":"Pré-visualização solicitada",
+    "project.create":"Criação de projecto","repository.branch.create":"Criação de branch",
+    "repository.commit.create":"Criação de commit"})[String(value||"")]||String(value||"Acção da IA");
+}
+async function aiOpenActivity(scope){
+  if(!["global","project"].includes(scope))return;
+  const modal=$("#aiActivityModal"),target=$("#aiActivityList"),title=$("#aiActivityTitle"),description=$("#aiActivityDescription");
+  if(!modal||!target)return;
+  const total=$("#aiActivityTotal"),success=$("#aiActivitySuccess"),attention=$("#aiActivityAttention");
+  if(total)total.textContent="—";
+  if(success)success.textContent="—";
+  if(attention)attention.textContent="—";
+  const uid=String(activeAccountId()||""),projectId=scope==="project"?String(activeProjectWorkspaceId||""):"";
+  if(!uid||!supabaseClient){
+    target.innerHTML='<div class="ai-activity-empty"><strong>Inicia sessão para consultar o histórico</strong><small>Os registos são privados da tua conta.</small></div>';
+    if(total)total.textContent="0";
+    if(success)success.textContent="0";
+    if(attention)attention.textContent="0";
+    modal.hidden=false;return;
+  }
+  if(scope==="project"&&!projectId){
+    target.innerHTML='<div class="ai-activity-error"><strong>Projecto não identificado</strong><small>Abre um projecto antes de consultar este histórico.</small></div>';
+    modal.hidden=false;return;
+  }
+  if(title)title.textContent=scope==="project"?"Actividades da IA neste projecto":"Actividades da IA principal";
+  if(description)description.textContent=scope==="project"
+    ?"Registos associados apenas ao projecto actualmente aberto."
+    :"Registos da IA principal nesta conta, com os respectivos resultados.";
+  modal.dataset.activityScope=scope;
+  target.innerHTML='<div class="ai-activity-loading"><span class="ai-activity-loading-mark">'+luzaIcon("clock",18)+'</span><strong>A carregar actividades</strong><small>A consultar os registos desta conta.</small></div>';
+  modal.hidden=false;
+  try{
+    let query=supabaseClient.from("ai_activity_log").select("id,scope,project_id,actor,action_key,outcome,summary,details,created_at")
+      .eq("owner_id",uid).eq("scope",scope);
+    query=scope==="project"?query.eq("project_id",projectId):query.is("project_id",null);
+    const result=await query.order("created_at",{ascending:false}).limit(100);
+    if(result.error)throw result.error;
+    const rows=Array.isArray(result.data)?result.data:[];
+    const successCount=rows.filter(item=>item.outcome==="success").length;
+    const attentionCount=rows.filter(item=>["pending","denied","failed"].includes(item.outcome)).length;
+    if(total)total.textContent=String(rows.length);
+    if(success)success.textContent=String(successCount);
+    if(attention)attention.textContent=String(attentionCount);
+    if(!rows.length){
+      target.innerHTML='<div class="ai-activity-empty"><span>'+luzaIcon("history",22)+'</span><strong>Sem actividades registadas</strong><small>Quando a IA realizar uma operação, o registo aparecerá aqui.</small></div>';
+      return;
+    }
+    const groups=new Map();
+    for(const item of rows){
+      const date=item.created_at?new Date(item.created_at):null;
+      const key=date&&!Number.isNaN(date.getTime())
+        ?[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-")
+        :"sem-data";
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(item);
+    }
+    const todayDate=new Date();
+    const today=[todayDate.getFullYear(),String(todayDate.getMonth()+1).padStart(2,"0"),String(todayDate.getDate()).padStart(2,"0")].join("-");
+    const yesterdayDate=new Date();yesterdayDate.setDate(yesterdayDate.getDate()-1);
+    const yesterday=[yesterdayDate.getFullYear(),String(yesterdayDate.getMonth()+1).padStart(2,"0"),String(yesterdayDate.getDate()).padStart(2,"0")].join("-");
+    const groupLabel=key=>key==="sem-data"?"Sem data":key===today?"Hoje":key===yesterday?"Ontem":
+      new Date(key+"T12:00:00").toLocaleDateString("pt-PT",{day:"2-digit",month:"long",year:"numeric"});
+    const iconFor=key=>({
+      "chat.response":"message-square","deploy.preview.requested":"cloud-upload","project.create":"folder-plus",
+      "repository.branch.create":"git-branch","repository.commit.create":"git-commit"
+    })[String(key||"")]||"history";
+    const renderItem=item=>{
+      const state=aiActivityOutcomeLabel(item.outcome);
+      const outcomeClass=item.outcome==="success"?"is-success":
+        item.outcome==="failed"||item.outcome==="denied"?"is-error":
+        item.outcome==="pending"?"is-pending":item.outcome==="cancelled"?"is-cancelled":"";
+      const date=item.created_at?new Date(item.created_at):null;
+      const when=date&&!Number.isNaN(date.getTime())?date.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}):"";
+      const actor=item.actor==="project_ai"?"IA do projecto":"IA principal";
+      const outcomeIcon=item.outcome==="success"?"check":item.outcome==="failed"?"info":
+        item.outcome==="denied"?"lock":item.outcome==="pending"?"clock":"circle";
+      return '<article class="ai-activity-item '+outcomeClass+'" data-activity-outcome="'+escapeHtml(item.outcome||"")+'">'+
+        '<span class="ai-activity-item-icon">'+luzaIcon(iconFor(item.action_key),17)+'</span>'+
+        '<div class="ai-activity-item-content"><div class="ai-activity-item-top"><strong>'+escapeHtml(aiActivityActionLabel(item.action_key))+'</strong>'+
+        '<span class="ai-activity-state '+outcomeClass+'">'+luzaIcon(outcomeIcon,12)+' '+escapeHtml(state)+'</span></div>'+
+        '<p>'+escapeHtml(item.summary||"Actividade registada.")+'</p>'+
+        '<div class="ai-activity-item-meta"><span>'+escapeHtml(actor)+'</span><time>'+escapeHtml(when)+'</time></div></div></article>';
+    };
+    target.innerHTML=[...groups.entries()].map(([key,items])=>
+      '<section class="ai-activity-day" data-activity-day="'+escapeHtml(key)+'"><div class="ai-activity-day-heading"><strong>'+escapeHtml(groupLabel(key))+'</strong><small>'+items.length+' registo(s)</small></div>'+items.map(renderItem).join("")+'</section>'
+    ).join("");
+  }catch(error){
+    if(total)total.textContent="—";
+    if(success)success.textContent="—";
+    if(attention)attention.textContent="—";
+    target.innerHTML='<div class="ai-activity-error"><span>'+luzaIcon("info",21)+'</span><strong>Não foi possível carregar o histórico</strong><small>Verifica a ligação à conta e tenta novamente.</small></div>';
+    console.warn("LUZACODE AI: leitura do histórico falhou.",error);
+  }
+}
+
+
 function aiOpenScope(scope){
   if(!aiLoadAccountState())return;
   aiSetMenuOpen(scope,false);
+  if(scope==="learning"){
+    aiEnsureConversation("learning");
+    aiRenderScope("learning");
+    aiRenderPending("learning");
+    return;
+  }
   if(scope==="project"){
     const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));if(!project)return;
     const name=$("#projectAiContextName");if(name)name.innerHTML='<i></i> '+escapeHtml(project.name||"Projecto");
@@ -9377,12 +9753,51 @@ async function aiLoadProjectFiles(project,limit=80){
   return {branch:branch,files:files.slice(0,limit).map(file=>({path:projectNodePath({folders},file),content:String(file.content??""),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)})).filter(file=>aiSafeProjectFilePath(file.path)),truncated:files.length>limit};
 }
 async function aiBuildProjectContext(scope,permissions,conversation){
+  if(scope==="learning")return [];
   const selected=[];
   if(scope==="project"){
-    const project=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
-    if(project){
-      const tree=permissions.readFiles?await aiLoadProjectFiles(project,100):{branch:"main",files:[],truncated:false};
-      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:String(activeRepositoryDetail?.branchName||tree.branch||"main"),files:tree.files,filesTruncated:tree.truncated});
+    const current=projects.find(item=>String(item.id)===String(activeProjectWorkspaceId));
+    if(current){
+      let tree;
+      const activeBranchReady=permissions.readFiles&&projectWorkspaceOpen&&projectWorkspaceRepositoryReady&&
+        activeRepositoryDetail&&String(activeProjectWorkspaceId||"")===String(current.id)&&String(activeRepositoryId||"");
+      if(activeBranchReady){
+        const sourceFiles=Array.isArray(activeRepositoryDetail.files)?activeRepositoryDetail.files:[];
+        const sourceFolders=Array.isArray(activeRepositoryDetail.folders)?activeRepositoryDetail.folders:[];
+        const files=[];let truncated=sourceFiles.length>100;
+        for(const file of sourceFiles.slice(0,100)){
+          const path=projectNodePath({folders:sourceFolders},file);
+          if(!aiSafeProjectFilePath(path))continue;
+          const raw=String(file.content??"");
+          if(raw.length>12000)truncated=true;
+          files.push({path:path,content:raw.slice(0,12000),binary:!!file.binary,mimeType:file.mimeType||mimeForFile(file.name)});
+        }
+        tree={branch:String(activeRepositoryDetail.branchName||activeRepositoryBranch||"main"),files:files,truncated:truncated};
+      }else{
+        tree=permissions.readFiles?await aiLoadProjectFiles(current,100):{branch:"main",files:[],truncated:false};
+      }
+      selected.push({id:String(current.id),name:current.name||"",description:current.description||"",
+        branch:String(tree.branch||activeRepositoryDetail?.branchName||"main"),
+        files:tree.files,filesTruncated:tree.truncated,current:true});
+    }
+    if(permissions.otherProjectsRead){
+      let remainingChars=240000;
+      const others=projects.filter(item=>String(item.id)!==String(activeProjectWorkspaceId)).slice(0,30);
+      for(const project of others){
+        let files=[],branch="",truncated=false;
+        if(permissions.otherProjectsReadFiles&&remainingChars>0){
+          const tree=await aiLoadProjectFiles(project,40);branch=tree.branch;truncated=tree.truncated;
+          files=tree.files.map(file=>{
+            if(remainingChars<=0)return null;
+            const content=String(file.content||"").slice(0,Math.min(6000,remainingChars));
+            remainingChars-=content.length;
+            return {...file,content:content};
+          }).filter(Boolean);
+          if(remainingChars<=0)truncated=true;
+        }
+        selected.push({id:String(project.id),name:project.name||"",description:project.description||"",
+          branch:branch,files:files,filesTruncated:truncated,current:false});
+      }
     }
   }else{
     let targets=[];
@@ -9402,53 +9817,189 @@ async function aiBuildProjectContext(scope,permissions,conversation){
         files=tree.files.map(file=>{
           if(remainingChars<=0)return null;
           const content=String(file.content||"").slice(0,Math.min(12000,remainingChars));remainingChars-=content.length;
-          return {...file,content};
+          return {...file,content:content};
         }).filter(Boolean);
       }
-      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",branch:branch,files:files,filesTruncated:remainingChars<=0});
+      selected.push({id:String(project.id),name:project.name||"",description:project.description||"",
+        branch:branch,files:files,filesTruncated:remainingChars<=0});
     }
   }
   return selected;
 }
 async function aiMakePayload(scope,conversation,prompt,pendingAttachments){
+  const recent=(conversation.messages||[]).filter(item=>!item.pending).slice(0,-1).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
+  if(scope==="learning"){
+    const context=learningAIContext&&typeof learningAIContext==="object"?learningAIContext:{};
+    // Payload de aprendizagem com lista positiva de campos. Nunca inclui projectos, anexos ou permissões.
+    const clean=(value,max)=>String(value??"").replace(/\u0000/g,"").slice(0,max);
+    const cleanList=(value,maxItems,maxChars)=>Array.isArray(value)?value.slice(0,maxItems).map(item=>clean(item,maxChars)):[];
+    return {
+      scope:"learning",
+      prompt:String(prompt||"").slice(0,8000),
+      history:recent,
+      learningContext:{
+        technology:clean(context.technology,80),
+        level:clean(context.level,50),
+        module:clean(context.module,180),
+        lesson:clean(context.lesson,180),
+        objective:clean(context.objective,1000),
+        steps:cleanList(context.steps,8,500),
+        exampleLanguage:clean(context.exampleLanguage,30),
+        exampleCode:clean(context.exampleCode,3500),
+        exercise:clean(context.exercise,1000),
+        exerciseSteps:cleanList(context.exerciseSteps,8,400),
+        hint:clean(context.hint,600),
+        acceptance:cleanList(context.acceptance,6,300)
+      }
+    };
+  }
   const permissions=aiGetPermissions(scope),contextProjects=await aiBuildProjectContext(scope,permissions,conversation);
   const attachments=(pendingAttachments||[]).map(item=>({name:item.name,mime:item.mime,type:item.type,content:item.content||"",dataUrl:item.dataUrl||""}));
-  const recent=(conversation.messages||[]).filter(item=>!item.pending).slice(0,-1).slice(-12).map(item=>({role:item.role,content:String(item.content||"").slice(0,10000)}));
-  return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,permissions:permissions,projects:contextProjects,selectedProjectIds:scope==="global"?[...new Set((conversation.projectIds||[]).map(String))].slice(0,100):[],attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
+  return {scope:scope,projectId:scope==="project"?String(activeProjectWorkspaceId||""):"",prompt:prompt,history:recent,aiMode:aiNormalizeMode(conversation.aiMode),permissions:permissions,projects:contextProjects,selectedProjectIds:scope==="global"?[...new Set((conversation.projectIds||[]).map(String))].slice(0,100):[],attachments:attachments,currentProjectName:scope==="project"?(projects.find(item=>String(item.id)===String(activeProjectWorkspaceId))?.name||""):""};
+}
+function aiSetPendingStatus(conversation,pendingId,label){
+  const pending=(conversation.messages||[]).find(item=>String(item.id)===String(pendingId)&&item.pending);
+  if(!pending)return;
+  pending.activeStatus=String(label||"A aguardar resposta da IA…").slice(0,120);
+  aiRenderScope(conversation.scope||"global");
+}
+function aiSetPendingActivity(conversation,pendingId,events){
+  const pending=(conversation.messages||[]).find(item=>String(item.id)===String(pendingId)&&item.pending);
+  if(!pending)return;
+  pending.activityEvents=Array.isArray(events)?events.slice(0,40):[];
+  aiRenderScope(conversation.scope||"global");
+}
+async function aiReadChatStream(response,conversation,pendingId,requestEvents,serverEvents){
+  const contentType=String(response.headers?.get?.("content-type")||"").toLowerCase();
+  if(!contentType.includes("application/x-ndjson")||!response.body?.getReader){
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
+    if(Array.isArray(data.activityEvents)&&!serverEvents.length)serverEvents.push(...data.activityEvents.slice(0,40));
+    return data;
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer="",result=null,streamError=null;
+  const readLine=line=>{
+    if(!line.trim())return;
+    let event;
+    try{event=JSON.parse(line);}catch(_){streamError=new Error("A resposta em fluxo do serviço de IA veio num formato inválido.");return;}
+    if(event.type==="status")aiSetPendingStatus(conversation,pendingId,event.label);
+    else if(event.type==="activity"&&event.event&&serverEvents.length<40){
+      serverEvents.push(event.event);
+      aiSetPendingActivity(conversation,pendingId,[...requestEvents,...serverEvents]);
+    }else if(event.type==="result"){
+      if(event.ok===false)streamError=new Error(event.data?.error||"O serviço de IA não conseguiu concluir o pedido.");
+      else result=event.data||{};
+    }else if(event.type==="error")streamError=new Error(event.message||"O serviço de IA não conseguiu concluir o pedido.");
+  };
+  while(true){
+    const part=await reader.read();
+    buffer+=decoder.decode(part.value||new Uint8Array(),{stream:!part.done});
+    let lineEnd;
+    while((lineEnd=buffer.indexOf("\n"))>=0){const line=buffer.slice(0,lineEnd);buffer=buffer.slice(lineEnd+1);readLine(line);}
+    if(part.done)break;
+  }
+  if(buffer.trim())readLine(buffer);
+  if(streamError)throw streamError;
+  if(!result)throw new Error("O serviço terminou sem devolver uma resposta válida.");
+  return result;
 }
 async function aiSendMessage(scope){
-  if(aiSending)return;if(!currentUser?.uid){showAuthModal();toast("Entre na sua conta para conversar com o LUZACODE AI.");return;}
-  const textarea=$(scope==="project"?"#projectAiComposer":"#aiComposer"),send=$(scope==="project"?"#projectAiSendBtn":"#aiSendBtn");
-  const prompt=String(textarea?.value||"").trim(),pendingAttachments=(aiPending[scope]||[]).slice();
+  if(aiSending)return;
+  if(!currentUser?.uid){showAuthModal();toast("Entre na sua conta para conversar com o LUZACODE AI.");return;}
+  const textarea=$(scope==="project"?"#projectAiComposer":scope==="learning"?"#learningAiComposer":"#aiComposer");
+  const send=$(scope==="project"?"#projectAiSendBtn":scope==="learning"?"#learningAiSendBtn":"#aiSendBtn");
+  const prompt=String(textarea?.value||"").trim();
+  const pendingAttachments=scope==="learning"?[]:(aiPending[scope]||[]).slice();
   if(!prompt&&!pendingAttachments.length)return;if(prompt.length>8000){toast("A mensagem ultrapassa o limite permitido.");return;}
-  const conversation=aiCurrentConversation(scope);if(!conversation.messages.length)conversation.title=aiPlainTitle(prompt||pendingAttachments[0]?.name||"Nova conversa");
+  const conversation=aiCurrentConversation(scope);
+  if(scope!=="learning")conversation.aiMode=aiNormalizeMode(conversation.aiMode);
+  if(!conversation.messages.length)conversation.title=aiPlainTitle(prompt||pendingAttachments[0]?.name||"Nova conversa");
+  if(scope==="learning")conversation.model="learning-assistant-v1";
   const userMessage={id:createNodeId("ai_message"),role:"user",content:prompt||"Analisa os anexos que enviei.",attachments:pendingAttachments.map(item=>({name:item.name,type:item.type})),createdAt:new Date().toISOString()};
   conversation.messages.push(userMessage);conversation.updatedAt=userMessage.createdAt;textarea.value="";aiPending[scope]=[];aiSaveState();aiRenderScope(scope);aiRenderPending(scope);
   aiSending=true;aiUpdateComposer(scope);if(send)send.textContent="…";
-  const pendingId=createNodeId("ai_message");conversation.messages.push({id:pendingId,role:"assistant",content:"A analisar o pedido…",createdAt:new Date().toISOString(),pending:true});aiRenderScope(scope);
+  const pendingId=createNodeId("ai_message");
+  const pendingMessage={id:pendingId,role:"assistant",content:"",createdAt:new Date().toISOString(),pending:true,activeStatus:"A preparar pedido…",activityEvents:[]};
+  conversation.messages.push(pendingMessage);aiRenderScope(scope);
+  const requestEvents=[],serverEvents=[];
   try{
-    const token=await currentUser.getIdToken(),payload=await aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
-    const response=await fetch(LUZACODE_AI_API+"/api/chat",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
-    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"O serviço de IA não conseguiu responder.");
-    const index=conversation.messages.findIndex(item=>item.id===pendingId),assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||"",pluginActions:Array.isArray(data.pendingActions)?data.pendingActions:[]};
+    const token=await currentUser.getIdToken();
+    aiSetPendingStatus(conversation,pendingId,"A preparar contexto autorizado…");
+    const payload=await aiMakePayload(scope,conversation,prompt||"Analisa os anexos que enviei.",pendingAttachments);
+    requestEvents.push({label:"Pedido preparado",status:"completed"});
+    aiSetPendingActivity(conversation,pendingId,requestEvents);
+    aiSetPendingStatus(conversation,pendingId,"A enviar pedido ao serviço de IA…");
+    const response=await fetch(LUZACODE_AI_API+"/api/chat",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/x-ndjson"},
+      body:JSON.stringify(payload)
+    });
+    aiSetPendingStatus(conversation,pendingId,"A receber resposta do serviço de IA…");
+    const data=await aiReadChatStream(response,conversation,pendingId,requestEvents,serverEvents);
+    const finalEvents=[...requestEvents,...serverEvents,{label:"Resposta recebida",status:"completed"}].slice(0,40);
+    const index=conversation.messages.findIndex(item=>item.id===pendingId);
+    const assistant={id:pendingId,role:"assistant",content:String(data.answer||"Não foi possível produzir uma resposta."),createdAt:new Date().toISOString(),usage:data.usage||null,model:data.model||"",pluginActions:Array.isArray(data.pendingActions)?data.pendingActions:[],activityEvents:finalEvents,activityExpanded:pendingMessage.activityExpanded===true};
     if(index>=0)conversation.messages[index]=assistant;else conversation.messages.push(assistant);conversation.updatedAt=assistant.createdAt;
   }catch(error){
-    const index=conversation.messages.findIndex(item=>item.id===pendingId);if(index>=0)conversation.messages.splice(index,1);
-    const failure={id:createNodeId("ai_message"),role:"assistant",content:"Não consegui concluir esta resposta. "+String(error.message||"Verifique a ligação e tente novamente."),createdAt:new Date().toISOString(),isError:true};
+    const index=conversation.messages.findIndex(item=>item.id===pendingId);
+    const finalEvents=[...requestEvents,...serverEvents,{label:"Pedido não concluído",status:"failed"}].slice(0,40);
+    if(index>=0)conversation.messages.splice(index,1);
+    const failure={id:createNodeId("ai_message"),role:"assistant",content:"Não consegui concluir esta resposta. "+String(error.message||"Verifique a ligação e tente novamente."),createdAt:new Date().toISOString(),isError:true,activityEvents:finalEvents,activityExpanded:pendingMessage.activityExpanded===true};
     conversation.messages.push(failure);conversation.updatedAt=failure.createdAt;
   }finally{aiSending=false;aiSaveState();aiRenderScope(scope);aiUpdateComposer(scope);if(send)send.innerHTML=luzaIcon("send",16);}
 }
 function aiOpenConversation(scope,id){const item=aiConversations.find(chat=>String(chat.id)===String(id)&&chat.scopeKey===aiScopeKey(scope));if(!item)return;aiActiveByScope[aiScopeKey(scope)]=item.id;aiSaveState();aiSetMenuOpen(scope,false);aiRenderScope(scope);}
 function aiDeletePending(scope,id){aiPending[scope]=(aiPending[scope]||[]).filter(item=>item.id!==id);aiRenderPending(scope);aiUpdateComposer(scope);}
+function aiRenderModeOptions(scope){
+  if(scope==="learning")return;
+  const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu"));
+  if(!menu)return;
+  const selected=aiNormalizeMode(aiCurrentConversation(scope).aiMode);
+  menu.querySelectorAll("[data-ai-mode]").forEach(button=>{
+    const active=button.dataset.aiMode===selected;
+    button.classList.toggle("is-selected",active);
+    button.setAttribute("aria-pressed",String(active));
+  });
+}
+function aiSetConversationMode(scope,value){
+  if(scope==="learning")return;
+  const mode=aiNormalizeMode(value),conversation=aiCurrentConversation(scope);
+  conversation.aiMode=mode;
+  conversation.updatedAt=new Date().toISOString();
+  aiSaveState();
+  aiRenderModeOptions(scope);
+  toast(aiModeLabel(mode)+" seleccionado nesta conversa.");
+}
 function aiOpenAttachMenu(scope){
   const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu")),btn=$("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"));
   if(!menu||!btn)return;menu.hidden=!menu.hidden;btn.setAttribute("aria-expanded",String(!menu.hidden));
+  if(!menu.hidden)aiRenderModeOptions(scope);
 }
 function aiHandleAttach(scope,kind){
   const menu=$("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu")),plus=$("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"));
   if(menu)menu.hidden=true;if(plus)plus.setAttribute("aria-expanded","false");
   if(kind==="project"&&scope==="global"){aiOpenProjectPicker();return;}
   const input=$("#"+(scope==="project"?(kind==="photo"?"projectAiPhotoInput":"projectAiFileInput"):(kind==="photo"?"globalAiPhotoInput":"globalAiFileInput")));input?.click();
+}
+function aiRunProjectTask(kind){
+  if(aiSending){toast("A IA está a processar outro pedido. Tenta novamente quando terminar.");return;}
+  const textarea=$("#projectAiComposer");
+  if(!textarea)return;
+  const prompts={
+    diagnose:"Faz um diagnóstico detalhado do projecto actualmente aberto. Usa apenas os ficheiros e metadados que estão realmente disponíveis e autorizados nesta conversa. Avalia a estrutura, organização, dependências, riscos técnicos, acessibilidade, segurança e manutenção. Distingue problemas confirmados de hipóteses. Não alteres ficheiros, não executes código e não afirmes que fizeste testes que não foram executados. Se a leitura de ficheiros não estiver autorizada ou não houver contexto suficiente, explica exactamente o que falta.",
+    errors:"Identifica erros e problemas no código do projecto actualmente aberto. Analisa os ficheiros reais que estiverem disponíveis e autorizados, indica o ficheiro e a localização quando conseguires confirmar, explica o impacto e propõe a correcção. Separa erros confirmados de possíveis problemas. Não afirmes que executaste testes ou código se isso não aconteceu e não alteres ficheiros sem pedido e confirmação.",
+    convert:"Quero converter código deste projecto para outra linguagem, framework ou formato. Usa apenas o contexto e os ficheiros que estiverem autorizados. Primeiro identifica o que consegues realmente analisar; se eu ainda não tiver indicado o formato de destino, pergunta qual é. Não alteres ficheiros nem substituas código antes de eu confirmar a conversão."
+  };
+  const prompt=prompts[kind];
+  if(!prompt)return;
+  const menu=$("#projectAiAttachMenu"),plus=$("#projectAiPlusBtn");
+  if(menu)menu.hidden=true;
+  if(plus)plus.setAttribute("aria-expanded","false");
+  textarea.value=prompt;
+  aiUpdateComposer("project");
+  textarea.focus();
+  if(kind!=="convert")void aiSendMessage("project");
 }
 function aiCopyCode(scope,messageId,index){
   const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(messageId)),blocks=[...String(message?.content||"").matchAll(/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g)];
@@ -9530,8 +10081,8 @@ function aiOpenPermissions(scope){
   $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
   const perms=aiGetPermissions(scope);
   $("#aiPermissionsModal .ai-global-only").forEach(row=>{row.hidden=scope==="project";});
-  Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles")||(scope==="global"&&["database","deploy"].includes(key)&&!perms.allProjects);}
+  Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",createProjects:"aiPermissionCreateProjects",autoSaveProjects:"aiPermissionAutoSaveProjects",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
+    const input=$("#"+id);if(input){input.checked=key==="createProjects"?scope==="global":!!perms[key];input.disabled=key==="createProjects"||key==="runCode"||(scope==="project"&&["projectList","allProjects","createProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles")||(scope==="global"&&["database","deploy"].includes(key)&&!perms.allProjects);}
   });
   $("#aiPermissionsModal").hidden=false;
 }
@@ -9539,12 +10090,14 @@ $("#aiPermissionAllProjects")?.addEventListener("change",event=>{
   const allowed=!!event.target.checked;
   ["aiPermissionDatabase","aiPermissionDeploy"].forEach(id=>{const input=$("#"+id);if(input)input.disabled=!allowed;});
 });
-function aiSavePermissions(reset){
+async function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope,updatedAt=new Date().toISOString();
+  const modal=$("#aiPermissionsModal"),saveButton=$("[data-ai-save-permissions]");
+  if(saveButton){saveButton.disabled=true;saveButton.textContent="A confirmar no servidor…";}
   if(scope==="project"){
     const id=String(activeProjectWorkspaceId||"");
     if(reset)delete aiPermissionStore.projects[id];
-    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,allProjects:false,database:false,deploy:false,runCode:false};
+    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,allProjects:false,database:false,deploy:false,runCode:false,createProjects:false};
     if(!aiPermissionStore.projectUpdatedAt||typeof aiPermissionStore.projectUpdatedAt!=="object")aiPermissionStore.projectUpdatedAt={};
     aiPermissionStore.projectUpdatedAt[id]=updatedAt;
   }else{
@@ -9554,6 +10107,8 @@ function aiSavePermissions(reset){
       allProjects:!!$("#aiPermissionAllProjects")?.checked,
       readFiles:!!$("#aiPermissionReadFiles")?.checked||!!$("#aiPermissionAllProjects")?.checked,
       attachments:!!$("#aiPermissionAttachments")?.checked,
+      createProjects:true,
+      autoSaveProjects:!!$("#aiPermissionAutoSaveProjects")?.checked,
       editFiles:false,
       database:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDatabase")?.checked,
       deploy:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDeploy")?.checked,
@@ -9561,7 +10116,37 @@ function aiSavePermissions(reset){
     };
     aiPermissionStore.globalUpdatedAt=updatedAt;
   }
-  aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
+  aiSaveState();
+  // A autorização tem de ser gravada directamente, sem depender da sincronização das conversas.
+  // Uma falha em ai_messages/ai_conversations nunca pode impedir a gravação da permissão.
+  if(aiCloudSyncTimer){clearTimeout(aiCloudSyncTimer);aiCloudSyncTimer=null;}
+  const uid=String(activeAccountId()||"");
+  const projectId=scope==="project"?String(activeProjectWorkspaceId||""):"";
+  let synced=false,syncError="";
+  try{
+    if(!uid)throw new Error("Não existe uma sessão autenticada para guardar as permissões.");
+    if(scope==="project"&&!projectId)throw new Error("Não existe um projecto activo para guardar estas permissões.");
+    // Espera por uma sincronização já em curso para evitar que uma escrita antiga termine depois desta.
+    await aiCloudSyncQueue.catch(()=>false);
+    synced=await aiCloudSavePermission(uid,scope,projectId,aiCloudPermissionPayload(scope,projectId));
+    if(!synced)throw new Error("A sessão mudou antes de a gravação das permissões ser confirmada.");
+    writeAccountJSON(AI_PERMISSION_STORE,aiPermissionStore,uid);
+  }catch(error){
+    syncError=String(error?.message||"erro desconhecido");
+    console.warn("LUZACODE AI: não foi possível confirmar a gravação das permissões.",error);
+  }
+  if(saveButton){saveButton.disabled=false;saveButton.textContent="Guardar permissões";}
+  if(!synced){
+    if(modal)modal.hidden=false;
+    aiRenderScope(scope);
+    toast("Não foi possível confirmar as permissões no servidor. A IA continuará a bloquear a criação até a gravação ser concluída. "+syncError.slice(0,150));
+    return false;
+  }
+  if(modal)modal.hidden=true;
+  aiRenderScope(scope);
+  aiScheduleCloudSync();
+  toast(reset?"Permissões padrão restauradas e confirmadas no servidor.":"Permissões da IA guardadas e confirmadas no servidor.");
+  return true;
 }
 
 function aiRenderPlugins(){
@@ -9621,32 +10206,406 @@ async function aiExecutePluginAction(messageId,actionId){
     toast(action.error);
   }finally{aiSaveState();aiRenderScope("global");}
 }
+function aiFindProjectAction(scope,conversationId,messageId,actionId){
+  const conversation=aiConversations.find(item=>String(item.id)===String(conversationId)&&item.scopeKey===aiScopeKey(scope));
+  const message=conversation?.messages?.find(item=>String(item.id)===String(messageId));
+  const action=message?.pluginActions?.find(item=>String(item.id)===String(actionId));
+  return {conversation,message,action};
+}
+function aiOpenProjectActionReview(scope,messageId,actionId){
+  const conversation=aiCurrentConversation(scope);
+  const found=aiFindProjectAction(scope,conversation.id,messageId,actionId);
+  const action=found.action,modal=$("#aiProjectActionModal"),preview=$("#aiProjectActionPreview");
+  if(!action||!modal||!preview||["completed","processing","testing"].includes(String(action.status||"")))return;
+  if(action.type==="create_project"){
+    if(scope!=="global"||!aiGetPermissions("global").createProjects){toast("A criação de projectos só está disponível na IA principal.");return;}
+    if(!Array.isArray(action.files)||!action.files.length){toast("A proposta ainda não contém ficheiros. Pede à IA para gerar o projecto completo.");return;}
+    void aiStartProjectTest(scope,messageId,actionId);
+    return;
+  }
+  if(action.type==="update_project_files"){
+    const permissions=aiGetPermissions("project");
+    if(scope!=="project"||!projectWorkspaceOpen||!projectWorkspaceRepositoryReady||!activeRepositoryDetail||!permissions.readFiles||!permissions.editFiles||String(activeProjectWorkspaceId||"")!==String(action.projectId||"")){toast("O repositório actual e as permissões de leitura e edição têm de continuar activos.");return;}
+  }
+  const items=action.operations||[];
+  const list=items.map(item=>{
+    const path=String(item.path||"");
+    const operation=item.operation==="create"?"Criar ficheiro":"Substituir ficheiro";
+    const content=String(item.content||"");
+    const previewText=content.length>900?content.slice(0,900)+"\n… (pré-visualização truncada)":content;
+    return '<li class="ai-project-action-file"><div><strong>'+escapeHtml(path)+'</strong><small>'+operation+' · '+content.length.toLocaleString("pt-PT")+' caracteres</small></div><details><summary>Pré-visualizar código</summary><pre><code>'+escapeHtml(previewText)+'</code></pre></details></li>';
+  }).join("");
+  $("#aiProjectActionTitle").textContent="Rever alterações antes de aplicar";
+  $("#aiProjectActionDescription").textContent="Confirma cada ficheiro. As alterações só serão aplicadas ao projecto actualmente aberto depois da tua confirmação.";
+  preview.innerHTML='<div class="ai-project-action-summary"><strong>'+escapeHtml(String(action.projectName||"Projecto"))+'</strong><span>'+items.length+' alteração(ões)</span></div><ol class="ai-project-action-file-list">'+list+'</ol>';
+  modal.dataset.actionScope=scope;
+  modal.dataset.conversationId=String(conversation.id);
+  modal.dataset.messageId=String(messageId);
+  modal.dataset.actionId=String(actionId);
+  const confirmButton=$("#aiProjectActionConfirm");
+  if(confirmButton){confirmButton.disabled=false;confirmButton.textContent="Confirmar e guardar alterações";}
+  const status=$("#aiProjectActionStatus");if(status)status.textContent="";
+  modal.hidden=false;
+}
+
+function aiBuildProjectTreeFromAction(files){
+  if(!Array.isArray(files)||!files.length||files.length>18)throw new Error("A proposta não contém uma árvore de ficheiros válida.");
+  const folders=[],createdFiles=[],folderByPath=new Map(),seen=new Set();
+  let total=0;
+  for(const item of files){
+    const path=String(item?.path||"").replace(/\\/g,"/").trim();
+    const content=String(item?.content??"");
+    if(!aiSafeProjectFilePath(path)||path.split("/").some(part=>!part||part==="."||part===".."))throw new Error("Caminho de ficheiro não permitido: "+path);
+    if(seen.has(path.toLowerCase()))throw new Error("A proposta contém caminhos duplicados: "+path);
+    if(content.length>10000)throw new Error("O ficheiro "+path+" ultrapassa o limite permitido.");
+    total+=content.length;if(total>48000)throw new Error("O projecto ultrapassa o limite de conteúdo permitido.");
+    seen.add(path.toLowerCase());
+    const parts=path.split("/");let parentId=null;
+    for(let index=0;index<parts.length-1;index++){
+      const folderPath=parts.slice(0,index+1).join("/").toLowerCase();
+      let folderId=folderByPath.get(folderPath);
+      if(!folderId){
+        const name=cleanNodeName(parts[index]);if(!name)throw new Error("Nome de pasta inválido em "+path);
+        if(isNameTaken(createdFiles,folders,name,parentId,"folder"))throw new Error("Existem nomes de pasta duplicados na proposta.");
+        folderId=createNodeId("folder");
+        folders.push({id:folderId,name:name,parentId:parentId,order:folders.length});
+        folderByPath.set(folderPath,folderId);
+      }
+      parentId=folderId;
+    }
+    const name=cleanNodeName(parts[parts.length-1]);if(!name)throw new Error("Nome de ficheiro inválido em "+path);
+    if(isNameTaken(createdFiles,folders,name,parentId,"file"))throw new Error("Existem nomes de ficheiro duplicados na proposta.");
+    createdFiles.push({id:createNodeId("file"),name:name,parentId:parentId,content:content,binary:false,mimeType:mimeForFile(name),order:createdFiles.length});
+  }
+  return {files:createdFiles,folders:folders};
+}
+async function aiLoadProjectDraftFromAction(action){
+  if(!activeAccountId())throw new Error("Inicia sessão antes de testar um projecto.");
+  if(editorDirty){
+    if(!confirm("Existem alterações por guardar no Editor. Guardar o projecto actual antes de abrir o novo teste?"))throw new Error("Teste cancelado para preservar as alterações actuais.");
+    if(!await saveProject())throw new Error("Não foi possível guardar o projecto actualmente aberto.");
+  }
+  const tree=aiBuildProjectTreeFromAction(action.files);
+  const preferredPath=String(action.entryFile||"");
+  const preferred=tree.files.find(file=>projectNodePath({folders:tree.folders},file)===preferredPath)||tree.files.find(file=>file.name.toLowerCase()==="index.html")||tree.files.find(file=>["html","htm"].includes(getFileExtension(file.name)));
+  if(!preferred)throw new Error("O projecto precisa de um ficheiro HTML de entrada.");
+  const name=String(action.projectName||"").trim(),description=String(action.description||"");
+  if(name.length<2||name.length>80)throw new Error("O nome do projecto é inválido.");
+  const now=new Date().toISOString();
+  const project=normalizeProject({id:null,name:name,description:description,lang:"html",code:preferred.content,files:tree.files,folders:tree.folders,favorite:false,created:now,updated:now,projectType:["website","webapp","mobile","game2d","game3d"].includes(String(action.projectType))?String(action.projectType):"website",templateId:"ai-generated-browser",framework:String(action.framework||"HTML + CSS + JavaScript"),runtimeTarget:"browser",runtimeReady:true,templateVersion:"ai-v1",setupCommand:"",packageName:projectWizardSlug(name)});
+  const session=createEditorProjectSession(project,{currentProjectId:null,activeFileId:String(preferred.id),activeFileStrategy:"primary",dirty:true});
+  resetPreviewHistory();
+  currentProjectId=null;
+  editorProject=session.project;
+  editorProject.id=null;
+  activeFileId=session.activeFileId||String(preferred.id);
+  selectedFolderId=session.selectedFolderId;
+  expandedFolderIds.clear();
+  if(preferred.parentId)expandFolderPath(preferred.parentId);
+  window.openFileIds=session.openFileIds;
+  editorDirty=true;editorRevision++;
+  const editorPreferred=editorProject.files.find(file=>String(file.id)===String(activeFileId));
+  $("#projectName").value=name;$("#language").value="html";
+  showFileInEditor(editorPreferred);
+  window.LuzaCodeEditor?.setLanguageForFile(editorPreferred?.name||"index.html","html");
+  updateLines();renderFileSystem();resetEditorHistory();starterTemplateDraftUsed=true;
+  action.testDraftCreated=String(editorProject.created||now);
+  $("#console").textContent="Pré-visualização do projecto gerado pela IA. Revê o resultado; as alterações continuam num rascunho até decidires guardar.";
+  showPage("write");
+  window.dispatchEvent(new CustomEvent("luzacode:ai-project-test-started"));
+  runCode(activeFileId);
+  document.querySelector('[data-editor-view="preview"]')?.click();
+  window.dispatchEvent(new CustomEvent("luzacode:editor-state-changed"));
+  return action.testDraftCreated;
+}
+
+function aiEnsureActionFolder(project,folderPath,folderMap){
+  const parts=folderPath.split("/").filter(Boolean);let parentId=null;
+  for(const part of parts){
+    const key=(parentId||"root")+"/"+part.toLocaleLowerCase("pt");
+    let id=folderMap.get(key);
+    if(!id){
+      const found=(project.folders||[]).find(folder=>String(folder.parentId||"")===String(parentId||"")&&String(folder.name||"").toLocaleLowerCase("pt")===part.toLocaleLowerCase("pt"));
+      if(found)id=String(found.id);
+      else{
+        const name=cleanNodeName(part);if(!name)throw new Error("Nome de pasta inválido.");
+        id=createNodeId("folder");
+        project.folders.push({id:id,name:name,parentId:parentId,order:project.folders.length});
+      }
+      folderMap.set(key,id);
+    }
+    parentId=id;
+  }
+  return parentId;
+}
+async function aiApplyProjectFileChanges(action){
+  const permissions=aiGetPermissions("project");
+  if(!permissions.readFiles||!permissions.editFiles)throw new Error("A leitura e a edição de ficheiros têm de estar autorizadas.");
+  const projectId=String(action.projectId||"");
+  if(!projectWorkspaceOpen||!projectWorkspaceRepositoryReady||!activeRepositoryDetail||!activeRepositoryId)
+    throw new Error("O repositório do projecto ainda não está pronto para receber alterações.");
+  if(!projectId||projectId!==String(activeProjectWorkspaceId||""))
+    throw new Error("A IA só pode alterar o projecto actualmente aberto.");
+  const repo=luzacodeRepositories.find(item=>String(item.id)===String(activeRepositoryId));
+  if(!repo||String(repo.projectId||"")!==projectId)
+    throw new Error("O repositório activo não pertence ao projecto desta conversa.");
+  const branch=String(activeRepositoryDetail.branchName||activeRepositoryBranch||repo.currentBranch||"main");
+  const files=repoCopy(activeRepositoryDetail.files||[]);
+  const folders=repoCopy(activeRepositoryDetail.folders||[]);
+  const operations=Array.isArray(action.operations)?action.operations:[];
+  if(!operations.length||operations.length>12)throw new Error("A proposta de alterações não é válida.");
+  const tree={files:files,folders:folders};
+  const currentPaths=new Map(files.map(file=>[projectNodePath(tree,file).toLowerCase(),file]));
+  const folderMap=new Map();
+  for(const folder of folders)folderMap.set(projectNodePath(tree,folder).replace(/\\/g,"/").toLowerCase(),String(folder.id));
+  const seen=new Set();let total=0;
+  for(const operation of operations){
+    const path=String(operation.path||"").replace(/\\/g,"/").trim();
+    const content=String(operation.content??"");
+    const kind=String(operation.operation||"");
+    if(!aiSafeProjectFilePath(path)||path.split("/").some(part=>!part||part==="."||part===".."))
+      throw new Error("Caminho não permitido: "+path);
+    const key=path.toLowerCase();
+    if(seen.has(key))throw new Error("A proposta contém caminhos duplicados: "+path);
+    seen.add(key);
+    total+=content.length;
+    if(content.length>10000||total>40000)throw new Error("A proposta ultrapassa o limite de conteúdo permitido.");
+    const existing=currentPaths.get(key);
+    if(kind==="create"){
+      if(existing)throw new Error("O ficheiro já existe e não será substituído automaticamente: "+path);
+      const parts=path.split("/"),name=cleanNodeName(parts.pop());
+      const parentId=aiEnsureActionFolder(tree,parts.join("/"),folderMap);
+      if(!name||isNameTaken(files,folders,name,parentId,"file"))
+        throw new Error("Já existe um ficheiro ou pasta com esse nome: "+name);
+      const file={id:createNodeId("file"),name:name,parentId:parentId,content:content,binary:false,mimeType:mimeForFile(name),order:files.length};
+      files.push(file);currentPaths.set(key,file);
+    }else if(kind==="update"){
+      if(!existing||existing.binary)
+        throw new Error("O ficheiro a substituir já não existe ou não é um ficheiro de texto: "+path);
+      existing.content=content;
+    }else throw new Error("Operação não suportada: "+kind);
+  }
+  const saved=await repoSaveWorkingTree(repo.id,branch,files,folders);
+  if(repositoryEditorLoaded&&String(activeRepositoryId)===String(repo.id)&&editorProject){
+    editorProject.files=repoCopy(activeRepositoryDetail.files||[]);
+    editorProject.folders=repoCopy(activeRepositoryDetail.folders||[]);
+    if(projectWorkspaceArea==="editor"){
+      if(!getFileById(activeFileId))activeFileId=String(getPrimaryFile(editorProject)?.id||editorProject.files[0]?.id||"");
+      showFileInEditor(getFileById(activeFileId));
+      updateLines();renderFileSystem();resetEditorHistory();
+    }
+  }
+  const synced=saved===true&&!!currentUser?.uid&&!!cloudDataDb&&repo.syncState==="synced"&&!repoIsPending(repo.id,currentUser.uid);
+  return {savedLocally:true,synced:synced,branch:branch};
+}
+function aiOpenCreatedProject(projectId){
+  const id=String(projectId||"");if(!id)return;
+  void openProject(id).then(opened=>{if(opened)showPage("write");});
+}
+async function aiStartProjectTest(scope,messageId,actionId){
+  const conversation=aiCurrentConversation(scope);
+  const found=aiFindProjectAction(scope,conversation.id,messageId,actionId);
+  const action=found.action;
+  if(!action||action.type!=="create_project"||["completed","processing","testing"].includes(String(action.status||"")))return;
+  if(scope!=="global"||!aiGetPermissions("global").createProjects){toast("A criação de projectos não está autorizada nesta conversa.");return;}
+  if(!Array.isArray(action.files)||!action.files.length){toast("A proposta não contém ficheiros para testar.");return;}
+  aiProjectTestTarget={scope:scope,conversationId:String(conversation.id),messageId:String(messageId),actionId:String(actionId)};
+  action.status="testing";action.error="";
+  aiSaveState();aiRenderScope(scope);
+  try{
+    await aiLoadProjectDraftFromAction(action);
+    action.status="tested";action.updatedAt=new Date().toISOString();
+    aiSaveState();aiRenderScope(scope);
+    toast("Pré-visualização aberta no Editor. Volta à IA quando terminares o teste.");
+  }catch(error){
+    action.status="failed";action.error=String(error?.message||"Não foi possível abrir a pré-visualização.");
+    aiProjectTestTarget=null;
+    window.dispatchEvent(new CustomEvent("luzacode:ai-project-test-ended"));
+    aiSaveState();aiRenderScope(scope);toast(action.error);
+  }
+}
+function aiContinueTestedProject(scope,messageId,actionId){
+  const conversation=aiCurrentConversation(scope);
+  const found=aiFindProjectAction(scope,conversation.id,messageId,actionId);
+  const action=found.action;
+  if(!action||action.type!=="create_project"||action.status!=="tested")return;
+  if(editorProject&&String(editorProject.created||"")===String(action.testDraftCreated||"")&&!currentProjectId){
+    aiProjectTestTarget={scope:scope,conversationId:String(conversation.id),messageId:String(messageId),actionId:String(actionId)};
+    showPage("write");
+    window.dispatchEvent(new CustomEvent("luzacode:ai-project-test-started"));
+    runCode(activeFileId);
+    document.querySelector('[data-editor-view="preview"]')?.click();
+    return;
+  }
+  void aiStartProjectTest(scope,messageId,actionId);
+}
+async function aiSaveTestedProject(scope,messageId,actionId){
+  const conversation=aiCurrentConversation(scope);
+  const found=aiFindProjectAction(scope,conversation.id,messageId,actionId);
+  const action=found.action;
+  if(!action||action.type!=="create_project"||action.status!=="tested"||scope!=="global")return;
+  if(!aiGetPermissions("global").createProjects){toast("A criação de projectos deixou de estar autorizada.");return;}
+  if(!editorProject||String(editorProject.created||"")!==String(action.testDraftCreated||"")){
+    toast("O rascunho testado já não está aberto. Volta a testar o projecto antes de o guardar.");
+    return;
+  }
+  try{
+    const saved=await saveProject();
+    if(!saved||!currentProjectId)throw new Error("Não foi possível confirmar a gravação do projecto.");
+    action.projectId=String(currentProjectId);
+    let cloudSynced=true;
+    try{cloudSynced=await lastProjectSyncPromise;}catch(_){cloudSynced=false;}
+    action.syncPending=cloudSynced!==true;
+    action.status="completed";action.error="";action.updatedAt=new Date().toISOString();
+    aiSaveState();aiRenderScope(scope);
+    toast(action.syncPending?"Projecto guardado localmente; sincronização com a conta pendente.":"Projecto guardado com sucesso.");
+  }catch(error){
+    action.error=String(error?.message||"Não foi possível guardar o projecto.");
+    aiSaveState();aiRenderScope(scope);toast(action.error);
+  }
+}
+async function aiHandleProjectTestReturn(){
+  const target=aiProjectTestTarget;
+  if(!target)return;
+  aiProjectTestTarget=null;
+  const found=aiFindProjectAction(target.scope,target.conversationId,target.messageId,target.actionId);
+  const action=found.action;
+  if(!action||action.type!=="create_project"){
+    window.dispatchEvent(new CustomEvent("luzacode:ai-project-test-ended"));
+    return;
+  }
+  if(editorProject&&String(editorProject.created||"")===String(action.testDraftCreated||"")){
+    if(currentProjectId){
+      action.projectId=String(currentProjectId);
+      let cloudSynced=true;
+      try{cloudSynced=await lastProjectSyncPromise;}catch(_){cloudSynced=false;}
+      action.syncPending=cloudSynced!==true;
+      action.status="completed";
+      action.error="";
+    }else if(aiGetPermissions("global").autoSaveProjects===true){
+      try{
+        const saved=await saveProject();
+        if(!saved||!currentProjectId)throw new Error("A gravação automática não foi confirmada. Usa o botão Guardar projecto na conversa.");
+        action.projectId=String(currentProjectId);
+        let cloudSynced=true;
+        try{cloudSynced=await lastProjectSyncPromise;}catch(_){cloudSynced=false;}
+        action.syncPending=cloudSynced!==true;
+        action.status="completed";
+        action.error="";
+        toast(action.syncPending?"Projecto guardado; sincronização com a conta pendente.":"Projecto guardado automaticamente.");
+      }catch(error){
+        action.status="tested";
+        action.error=String(error?.message||"A gravação automática falhou.");
+        toast(action.error);
+      }
+    }else{
+      action.status="tested";
+      toast("O projecto foi testado e continua por guardar. Confirma a gravação no cartão da conversa.");
+    }
+  }else{
+    action.status="tested";
+    action.error="O rascunho de teste já não está activo. Testa novamente antes de guardar.";
+  }
+  action.updatedAt=new Date().toISOString();
+  aiSaveState();aiRenderScope(target.scope);
+  window.dispatchEvent(new CustomEvent("luzacode:ai-project-test-ended"));
+}
+
+async function aiConfirmProjectAction(){
+  const modal=$("#aiProjectActionModal");
+  if(!modal||modal.hidden||modal.dataset.busy==="true")return;
+  const scope=String(modal.dataset.actionScope||"");
+  const found=aiFindProjectAction(scope,modal.dataset.conversationId,modal.dataset.messageId,modal.dataset.actionId);
+  const action=found.action;
+  if(!action||["completed","failed","processing","testing"].includes(String(action.status||"")))return;
+  if(action.type==="create_project"){void aiStartProjectTest(scope,modal.dataset.messageId,modal.dataset.actionId);modal.hidden=true;return;}
+  if(action.type==="create_project"&&!aiGetPermissions("global").createProjects){toast("A permissão para criar projectos foi desactivada.");return;}
+  if(action.type==="update_project_files"){
+    const permissions=aiGetPermissions("project");
+    if(scope!=="project"||!projectWorkspaceOpen||!projectWorkspaceRepositoryReady||!activeRepositoryDetail||!permissions.readFiles||!permissions.editFiles||String(activeProjectWorkspaceId||"")!==String(action.projectId||"")){toast("A permissão ou o repositório do projecto actual mudou. Volta a rever a operação.");return;}
+  }
+  modal.dataset.busy="true";
+  const confirmButton=$("#aiProjectActionConfirm"),status=$("#aiProjectActionStatus");
+  if(confirmButton){confirmButton.disabled=true;confirmButton.textContent=action.type==="create_project"?"A criar e guardar…":"A aplicar e guardar…";}
+  if(status)status.textContent="A executar a operação confirmada.";
+  action.status="processing";aiSaveState();aiRenderScope(scope);
+  try{
+    if(action.type==="create_project")action.projectId=await aiCreateProjectFromAction(action);
+    else{
+      const saveResult=await aiApplyProjectFileChanges(action);
+      action.syncPending=saveResult?.synced!==true;
+      action.savedBranch=String(saveResult?.branch||"");
+    }
+    action.status="completed";action.updatedAt=new Date().toISOString();
+    if(status)status.textContent=action.type==="create_project"?"Projecto criado e guardado.":action.syncPending?"Alterações guardadas localmente; sincronização com a conta pendente.":"Alterações guardadas na branch "+action.savedBranch+".";
+    toast(action.type==="create_project"?"Projecto criado e guardado no Editor.":action.syncPending?"Alterações guardadas localmente; sincronização pendente.":"Alterações guardadas no repositório.");
+  }catch(error){
+    action.status="failed";action.error=String(error?.message||"Não foi possível concluir a operação.");
+    if(status)status.textContent=action.error;
+    toast(action.error);
+  }finally{
+    modal.dataset.busy="false";aiSaveState();aiRenderScope(scope);
+    if(confirmButton){confirmButton.disabled=true;confirmButton.textContent=action.status==="completed"?"Concluído":"Operação terminada";}
+  }
+}
 function aiWireScope(scope){
-  const textarea=$("#"+(scope==="project"?"projectAiComposer":"aiComposer")),send=$("#"+(scope==="project"?"projectAiSendBtn":"aiSendBtn"));
+  const learning=scope==="learning";
+  const textarea=$("#"+(scope==="project"?"projectAiComposer":learning?"learningAiComposer":"aiComposer"));
+  const send=$("#"+(scope==="project"?"projectAiSendBtn":learning?"learningAiSendBtn":"aiSendBtn"));
   textarea?.addEventListener("input",()=>aiUpdateComposer(scope));
   textarea?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void aiSendMessage(scope);}});
   send?.addEventListener("click",()=>{void aiSendMessage(scope);});
-  $("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"))?.addEventListener("click",()=>aiOpenAttachMenu(scope));
-  $("#"+(scope==="project"?"projectAiPhotoInput":"globalAiPhotoInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
-  $("#"+(scope==="project"?"projectAiFileInput":"globalAiFileInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
-  $("#"+(scope==="project"?"projectAiHistoryList":"aiHistoryList"))?.addEventListener("click",event=>{const item=event.target.closest("[data-ai-open-chat]");if(item)aiOpenConversation(scope,item.dataset.aiOpenChat);});
-  $("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-attach],[data-project-ai-attach]");if(button)aiHandleAttach(scope,button.dataset.aiAttach||button.dataset.projectAiAttach);});
-  const messages=$("#"+(scope==="project"?"projectAiMessages":"aiMessages"));
+  if(!learning){
+    $("#"+(scope==="project"?"projectAiPlusBtn":"aiPlusBtn"))?.addEventListener("click",()=>aiOpenAttachMenu(scope));
+    $("#"+(scope==="project"?"projectAiPhotoInput":"globalAiPhotoInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
+    $("#"+(scope==="project"?"projectAiFileInput":"globalAiFileInput"))?.addEventListener("change",event=>{void aiAddFiles(scope,event.target.files);event.target.value="";});
+    $("#"+(scope==="project"?"projectAiAttachMenu":"aiAttachMenu"))?.addEventListener("click",event=>{
+      const button=event.target.closest("[data-ai-mode],[data-ai-task],[data-ai-attach],[data-project-ai-attach]");
+      if(!button)return;
+      if(button.dataset.aiMode){aiSetConversationMode(scope,button.dataset.aiMode);return;}
+      if(button.dataset.aiTask){if(scope==="project")aiRunProjectTask(button.dataset.aiTask);return;}
+      aiHandleAttach(scope,button.dataset.aiAttach||button.dataset.projectAiAttach);
+    });
+  }
+  $("#"+(scope==="project"?"projectAiHistoryList":learning?"learningAiHistoryList":"aiHistoryList"))?.addEventListener("click",event=>{const item=event.target.closest("[data-ai-open-chat]");if(item)aiOpenConversation(scope,item.dataset.aiOpenChat);});
+  const messages=$("#"+(scope==="project"?"projectAiMessages":learning?"learningAiMessages":"aiMessages"));
   messages?.addEventListener("click",event=>{
+    const showActivity=event.target.closest("[data-ai-show-activity]");
+    if(showActivity){const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(showActivity.dataset.aiShowActivity));if(message){message.activityExpanded=true;aiRenderScope(scope);}return;}
+    const hideActivity=event.target.closest("[data-ai-hide-activity]");
+    if(hideActivity){const message=aiCurrentConversation(scope).messages.find(item=>String(item.id)===String(hideActivity.dataset.aiHideActivity));if(message){message.activityExpanded=false;aiRenderScope(scope);}return;}
     const copy=event.target.closest("[data-ai-copy-code]");if(copy){aiCopyCode(scope,copy.dataset.aiMessageId,copy.dataset.aiCopyCode);return;}
     const apply=event.target.closest("[data-ai-apply-code]");if(apply&&scope==="project")void aiApplyCodeBlock(apply.dataset.aiMessageId,apply.dataset.aiApplyCode);
+    const reviewAction=event.target.closest("[data-ai-review-project-action]");
+    if(reviewAction){aiOpenProjectActionReview(scope,reviewAction.dataset.aiMessageId,reviewAction.dataset.aiReviewProjectAction);return;}
+    const saveTested=event.target.closest("[data-ai-save-tested-project]");
+    if(saveTested){void aiSaveTestedProject(scope,saveTested.dataset.aiMessageId,saveTested.dataset.aiSaveTestedProject);return;}
+    const continueTested=event.target.closest("[data-ai-continue-tested-project]");
+    if(continueTested){aiContinueTestedProject(scope,continueTested.dataset.aiMessageId,continueTested.dataset.aiContinueTestedProject);return;}
+    const openCreated=event.target.closest("[data-ai-open-created-project]");
+    if(openCreated){aiOpenCreatedProject(openCreated.dataset.aiOpenCreatedProject);return;}
     const plugin=event.target.closest("[data-ai-execute-plugin]");if(plugin&&scope==="global")void aiExecutePluginAction(plugin.dataset.aiMessageId,plugin.dataset.aiExecutePlugin);
   });
-  $("#"+(scope==="project"?"projectAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{const button=event.target.closest("[data-ai-prompt]");if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}});
+  $("#"+(scope==="project"?"projectAiWelcomePanel":learning?"learningAiWelcomePanel":"aiWelcomePanel"))?.addEventListener("click",event=>{
+    const button=event.target.closest("[data-ai-prompt]");
+    if(button&&textarea){textarea.value=button.dataset.aiPrompt||"";aiUpdateComposer(scope);textarea.focus();}
+  });
   document.querySelector('[data-ai-new-chat="'+scope+'"]')?.addEventListener("click",()=>aiNewConversation(scope));
-  if(scope==="global")$("#aiHistorySearch")?.addEventListener("input",()=>aiRenderHistory("global"));
+  const historySearch=scope==="project"?"#projectAiHistorySearch":scope==="learning"?"#learningAiHistorySearch":"#aiHistorySearch";
+  $(historySearch)?.addEventListener("input",()=>aiRenderHistory(scope));
 }
-aiWireScope("global");aiWireScope("project");
+aiWireScope("global");aiWireScope("project");aiWireScope("learning");
+window.addEventListener("luzacode:learning-ai-open",()=>{
+  showPage("learning-ai");
+  aiOpenScope("learning");
+});
+$("#learningAiBackToManual")?.addEventListener("click",()=>showPage("manual"));
 // A montagem React substitui os elementos HTML estáticos. Reassociamos os eventos
 // directos aos novos controlos React, sem duplicar os listeners globais delegados.
 window.luzaAiRebind=function(){
   aiWireScope("global");
   aiWireScope("project");
+  aiWireScope("learning");
 };
 $("#aiProjectPickerConfirm")?.addEventListener("click",()=>{
   const chosen=Array.from($("#aiProjectPickerList")?.querySelectorAll('input[type="checkbox"]:checked')||[]).map(input=>String(input.value));
@@ -9654,10 +10613,15 @@ $("#aiProjectPickerConfirm")?.addEventListener("click",()=>{
   chat.updatedAt=new Date().toISOString();aiSaveState();aiRenderProjectChips();$("#aiProjectPickerModal").hidden=true;
 });
 document.addEventListener("click",event=>{
+  if(event.target.closest("[data-ai-project-action-close]")){$("#aiProjectActionModal").hidden=true;return;}
+  if(event.target.closest("#aiProjectActionConfirm")){void aiConfirmProjectAction();return;}
   const menuToggle=event.target.closest("[data-ai-toggle-menu]");
   if(menuToggle){aiSetMenuOpen(menuToggle.dataset.aiToggleMenu);return;}
   const menuClose=event.target.closest("[data-ai-close-menu]");
   if(menuClose){aiSetMenuOpen(menuClose.dataset.aiCloseMenu,false);return;}
+  const activityOpen=event.target.closest("[data-ai-open-activity]");if(activityOpen){void aiOpenActivity(activityOpen.dataset.aiOpenActivity);return;}
+  if(event.target.closest("[data-ai-close-activity]")){$("#aiActivityModal").hidden=true;return;}
+  if(event.target.closest("[data-ai-refresh-activity]")){const modal=$("#aiActivityModal");if(modal)void aiOpenActivity(modal.dataset.activityScope||"global");return;}
   const open=event.target.closest("[data-ai-open-permissions]");if(open){aiOpenPermissions(open.dataset.aiOpenPermissions);return;}
   if(event.target.closest("[data-ai-open-plugins]")){aiOpenPlugins();return;}
   if(event.target.closest("[data-ai-close-plugins]")){$("#aiPluginsModal").hidden=true;return;}
@@ -9676,6 +10640,7 @@ document.addEventListener("keydown",event=>{
     if($("#aiPermissionsModal")&&!$("#aiPermissionsModal").hidden)$("#aiPermissionsModal").hidden=true;
     if($("#aiProjectPickerModal")&&!$("#aiProjectPickerModal").hidden)$("#aiProjectPickerModal").hidden=true;
     if($("#aiPluginsModal")&&!$("#aiPluginsModal").hidden)$("#aiPluginsModal").hidden=true;
+    if($("#aiActivityModal")&&!$("#aiActivityModal").hidden)$("#aiActivityModal").hidden=true;
     if($("#aiAttachMenu"))$("#aiAttachMenu").hidden=true;if($("#projectAiAttachMenu"))$("#projectAiAttachMenu").hidden=true;
   }
 });
@@ -10281,6 +11246,45 @@ window.LuzaCodeReactBridge = {
   },
   selectShortcutManual() {
     selectShortcutManual();
+  },
+  getLearningProgress() {
+    return normalizeLearningProgressMap(learningProgress);
+  },
+  saveLearningProgress(trackId, value) {
+    const id=String(trackId||"");
+    if(!id||id.length>100||!value||typeof value!=="object")return false;
+    const single=normalizeLearningProgressMap({[id]:value})[id];
+    if(!single)return false;
+    if(!single.updatedAt)single.updatedAt=new Date().toISOString();
+    learningProgress={...normalizeLearningProgressMap(learningProgress),[id]:single};
+    storeLearningProgress(activeAccountId());
+    if(currentUser?.uid)void syncLearningProgressToCloud(id,currentUser.uid);
+    window.dispatchEvent(new CustomEvent("luzacode:learning-progress-updated"));
+    return true;
+  },
+  useLearningExample(code, language) {
+    useExample(String(code||""),String(language||"html"));
+  },
+  setLearningAIContext(value) {
+    const source=value&&typeof value==="object"?value:{};
+    const text=(input,max)=>String(input??"").replace(/\u0000/g,"").slice(0,max);
+    const list=(input,maxItems,maxChars)=>Array.isArray(input)?input.slice(0,maxItems).map(item=>text(item,maxChars)):[];
+    learningAIContext={
+      technology:text(source.technology,80),
+      level:text(source.level,50),
+      module:text(source.module,180),
+      lesson:text(source.lesson,180),
+      objective:text(source.objective,1000),
+      steps:list(source.steps,8,500),
+      exampleLanguage:text(source.exampleLanguage,30),
+      exampleCode:text(source.exampleCode,3500),
+      exercise:text(source.exercise,1000),
+      exerciseSteps:list(source.exerciseSteps,8,400),
+      hint:text(source.hint,600),
+      acceptance:list(source.acceptance,6,300)
+    };
+    window.dispatchEvent(new CustomEvent("luzacode:learning-ai-context-updated"));
+    return true;
   }
 };
  

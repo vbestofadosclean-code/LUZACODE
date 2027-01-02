@@ -3,10 +3,36 @@
  * The existing #codeEditor textarea remains the compatibility API for app.js.
  * If the CDN is unavailable, the legacy textarea remains visible and usable.
  */
+function toggleEditorDiagnosticsPanel(){
+  const panel=document.getElementById("editorDiagnostics");
+  const toggle=document.getElementById("editorDiagnosticsToggle");
+  if(!panel){
+    let fallback=document.getElementById("editorDiagnosticsFallback");
+    if(!fallback){
+      fallback=document.createElement("div");
+      fallback.id="editorDiagnosticsFallback";
+      fallback.className="editor-diagnostics-fallback";
+      fallback.setAttribute("role","status");
+      fallback.textContent="A análise automática de erros não está disponível porque o motor CodeMirror não foi carregado. O Editor continua em modo de compatibilidade.";
+      fallback.hidden=true;
+      (document.getElementById("codePanel")||document.getElementById("workspace"))?.append(fallback);
+    }
+    fallback.hidden=!fallback.hidden;
+    toggle?.setAttribute("aria-expanded",String(!fallback.hidden));
+    if(!fallback.hidden)fallback.scrollIntoView({behavior:"smooth",block:"nearest"});
+    return;
+  }
+  const open=!panel.classList.contains("is-expanded");
+  panel.classList.toggle("is-expanded",open);
+  panel.closest(".editor-status-row")?.classList.toggle("diagnostics-open",open);
+  toggle?.setAttribute("aria-expanded",String(open));
+  if(open)panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+window.addEventListener("luzacode:editor-diagnostics-toggle",toggleEditorDiagnosticsPanel);
+
 const textarea=document.getElementById("codeEditor");
 const codePanel=document.getElementById("codePanel");
 const editorWrap=codePanel?.querySelector(".editor-wrap");
-const searchButton=document.getElementById("editorSearchBtn");
 let host=null;
 let editorViewForCleanup=null;
 
@@ -19,7 +45,6 @@ if(textarea&&codePanel&&editorWrap){
       import("https://esm.sh/@codemirror/commands@6.11.2"),
       import("https://esm.sh/@codemirror/autocomplete@6.20.4"),
       import("https://esm.sh/@codemirror/lint@6.9.8"),
-      import("https://esm.sh/@codemirror/search@6.7.3"),
       import("https://esm.sh/@codemirror/lang-html@6.4.12"),
       import("https://esm.sh/@codemirror/lang-css@6.3.1"),
       import("https://esm.sh/@codemirror/lang-javascript@6.2.5"),
@@ -28,8 +53,8 @@ if(textarea&&codePanel&&editorWrap){
       import("https://esm.sh/@codemirror/theme-one-dark@6.1.3")
     ]);
     const stateMod=modules[0],viewMod=modules[1],languageMod=modules[2],commandMod=modules[3];
-    const autocompleteMod=modules[4],lintMod=modules[5],searchMod=modules[6];
-    const htmlMod=modules[7],cssMod=modules[8],javascriptMod=modules[9],jsonMod=modules[10],pythonMod=modules[11],themeMod=modules[12];
+    const autocompleteMod=modules[4],lintMod=modules[5];
+    const htmlMod=modules[6],cssMod=modules[7],javascriptMod=modules[8],jsonMod=modules[9],pythonMod=modules[10],themeMod=modules[11];
 
     const EditorState=stateMod.EditorState,Compartment=stateMod.Compartment;
     const EditorView=viewMod.EditorView,keymap=viewMod.keymap,lineNumbers=viewMod.lineNumbers;
@@ -39,7 +64,6 @@ if(textarea&&codePanel&&editorWrap){
     const autocompletion=autocompleteMod.autocompletion,completionKeymap=autocompleteMod.completionKeymap;
     const closeBrackets=autocompleteMod.closeBrackets,closeBracketsKeymap=autocompleteMod.closeBracketsKeymap;
     const linter=lintMod.linter,lintGutter=lintMod.lintGutter,setDiagnostics=lintMod.setDiagnostics,forceLinting=lintMod.forceLinting;
-    const highlightSelectionMatches=searchMod.highlightSelectionMatches,openSearchPanel=searchMod.openSearchPanel,searchKeymap=searchMod.searchKeymap;
     const html=htmlMod.html,cssLanguage=cssMod.css,javascript=javascriptMod.javascript,jsonLanguage=jsonMod.json,python=pythonMod.python;
     const oneDark=themeMod.oneDark;
 
@@ -148,32 +172,44 @@ if(textarea&&codePanel&&editorWrap){
       const panel=document.getElementById("editorDiagnostics");
       if(!panel||!targetView)return;
       const diagnostics=collectDiagnostics(targetView);
+      const errors=diagnostics.filter(item=>item.severity==="error").length;
+      const warnings=diagnostics.length-errors;
       panel.replaceChildren();
-      if(!diagnostics.length){
-        const label=document.createElement("span");
-        label.className="editor-diagnostics-empty";
-        label.textContent="Sem erros de sintaxe detectados";
-        panel.append(label);
-      }else{
-        const errors=diagnostics.filter(item=>item.severity==="error").length;
-        const warnings=diagnostics.length-errors;
-        const summary=document.createElement("span");
-        summary.className="editor-diagnostics-summary";
-        summary.textContent=errors+" erro(s) • "+warnings+" aviso(s)";
-        panel.append(summary);
-        diagnostics.slice(0,4).forEach(item=>{
-          const button=document.createElement("button");
-          button.type="button";
-          button.className="editor-diagnostic-item "+(item.severity||"warning");
-          button.textContent=item.message;
-          button.title="Ir para a posição do diagnóstico";
-          button.addEventListener("click",()=>{
-            targetView.dispatch({selection:{anchor:item.from,head:item.to},scrollIntoView:true});
-            targetView.focus();
-          });
-          panel.append(button);
-        });
+      const summary=document.createElement("strong");
+      summary.className="editor-diagnostics-summary";
+      summary.textContent=diagnostics.length
+        ?errors+" erro(s) • "+warnings+" aviso(s)"
+        :"Sem erros detectados pela análise disponível";
+      panel.append(summary);
+      const toggle=document.getElementById("editorDiagnosticsToggle");
+      const badge=toggle?.querySelector("[data-editor-error-count]");
+      if(badge){
+        badge.textContent=errors>99?"99+":String(errors);
+        badge.hidden=errors===0;
       }
+      if(toggle){
+        toggle.classList.toggle("has-errors",errors>0);
+        toggle.setAttribute("aria-label",errors
+          ?"Ver erros no código: "+errors+" erro(s)"
+          :"Ver erros e avisos no código");
+        toggle.title=errors?errors+" erro(s) detectado(s) — abrir painel":"Abrir painel de erros e avisos";
+      }
+      diagnostics.slice(0,24).forEach(item=>{
+        const position=Math.max(0,Math.min(item.from,targetView.state.doc.length));
+        const line=targetView.state.doc.lineAt(position);
+        const column=position-line.from+1;
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="editor-diagnostic-item "+(item.severity||"warning");
+        button.textContent="Linha "+line.number+", coluna "+column+": "+item.message;
+        button.title="Ir para a linha "+line.number+" e consultar o diagnóstico";
+        button.setAttribute("aria-label",button.textContent);
+        button.addEventListener("click",()=>{
+          targetView.dispatch({selection:{anchor:item.from,head:item.to},scrollIntoView:true});
+          targetView.focus();
+        });
+        panel.append(button);
+      });
       updateCursorStatus(targetView);
     }
     function updateCursorStatus(targetView){
@@ -275,9 +311,9 @@ if(textarea&&codePanel&&editorWrap){
       indentCompartment.of(indentUnit.of(" ".repeat(currentTabSize))),
       wrapCompartment.of(currentWordWrap?EditorView.lineWrapping:[]),
       oneDark,theme,drawSelection(),highlightActiveLine(),bracketMatching(),closeBrackets(),
-      indentOnInput(),foldGutter(),highlightSelectionMatches(),lintGutter(),
+      indentOnInput(),foldGutter(),lintGutter(),
       linter(targetView=>collectDiagnostics(targetView),{delay:250}),
-      keymap.of([indentWithTab,...defaultKeymap,...completionKeymap,...closeBracketsKeymap,...searchKeymap]),
+      keymap.of([indentWithTab,...defaultKeymap,...completionKeymap,...closeBracketsKeymap]),
       EditorView.contentAttributes.of({"aria-label":"Editor de código","spellcheck":"false","autocapitalize":"off"}),
       EditorView.updateListener.of(update=>{
         if(update.docChanged){
@@ -339,7 +375,6 @@ if(textarea&&codePanel&&editorWrap){
 
     codePanel.classList.add("cm-ready");
     document.getElementById("lineNums")?.setAttribute("aria-hidden","true");
-    if(searchButton)searchButton.addEventListener("click",()=>{openSearchPanel(view);view.focus();});
     function setLineNumbers(enabled){
       view.dispatch({effects:lineNumbersCompartment.reconfigure(enabled?[lineNumbers(),highlightActiveLineGutter()]:[])});
       const control=document.getElementById("lineNumbers");if(control)control.checked=!!enabled;

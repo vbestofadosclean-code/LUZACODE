@@ -98,11 +98,23 @@ export function EditorHeaderToolbar(): ReactNode {
   const snapshot = useEditorSnapshot();
   const [projectName, setProjectName] = useState(snapshot.projectName);
   const [language, setLanguage] = useState(snapshot.language);
+  const [aiTestActive, setAiTestActive] = useState(false);
 
   useEffect(() => {
     setProjectName(snapshot.projectName);
     setLanguage(snapshot.language);
   }, [snapshot.projectName, snapshot.language]);
+
+  useEffect(() => {
+    const onTestStarted = () => setAiTestActive(true);
+    const onTestEnded = () => setAiTestActive(false);
+    window.addEventListener("luzacode:ai-project-test-started", onTestStarted);
+    window.addEventListener("luzacode:ai-project-test-ended", onTestEnded);
+    return () => {
+      window.removeEventListener("luzacode:ai-project-test-started", onTestStarted);
+      window.removeEventListener("luzacode:ai-project-test-ended", onTestEnded);
+    };
+  }, []);
 
   return (
     <div className="editor-react-shell">
@@ -113,6 +125,11 @@ export function EditorHeaderToolbar(): ReactNode {
           <p>Edite os ficheiros, execute o código e acompanhe o resultado.</p>
         </div>
         <div className="editor-actions">
+          {aiTestActive && (
+            <button className="secondary" type="button" onClick={() => window.dispatchEvent(new CustomEvent("luzacode:ai-project-test-return"))}>
+              ← Voltar à IA
+            </button>
+          )}
           <input
             className="project-name"
             value={projectName}
@@ -167,18 +184,27 @@ export function EditorHeaderToolbar(): ReactNode {
           Números de linhas
         </label>
         <button type="button" title="Expandir editor" aria-label="Expandir editor" onClick={() => clickLegacyControl("fullscreenBtn")}>
-          <span aria-hidden="true">⛶</span> <span>Tela cheia</span>
+          <Icon name="maximize" size={16} /> <span>Tela cheia</span>
         </button>
-        <button type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto" onClick={() => clickLegacyControl("fontMinus")}>A−</button>
-        <button type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto" onClick={() => clickLegacyControl("fontPlus")}>A+</button>
+        <button type="button" title="Diminuir tamanho do texto" aria-label="Diminuir texto" onClick={() => clickLegacyControl("fontMinus")}>
+          <Icon name="minus" size={16} /> <span>Diminuir texto</span>
+        </button>
+        <button type="button" title="Aumentar tamanho do texto" aria-label="Aumentar texto" onClick={() => clickLegacyControl("fontPlus")}>
+          <Icon name="plus" size={16} /> <span>Aumentar texto</span>
+        </button>
         <button type="button" title="Formatar código" aria-label="Formatar código" onClick={() => clickLegacyControl("formatBtn")}>
           <Icon name="code" size={15} /> <span>Formatar</span>
         </button>
-        <button type="button" title="Localizar e substituir" aria-label="Localizar e substituir" onClick={() => clickLegacyControl("editorSearchBtn")}>
-          <Icon name="search" size={15} /> <span>Localizar</span>
+        <button id="editorDiagnosticsToggle" className="editor-diagnostics-toggle" type="button"
+          title="Ver erros e avisos no código" aria-label="Ver erros e avisos no código"
+          aria-controls="editorDiagnostics" aria-expanded="false"
+          onClick={() => window.dispatchEvent(new CustomEvent("luzacode:editor-diagnostics-toggle"))}>
+          <Icon name="alert-triangle" size={16} />
+          <span>Erros</span>
+          <span className="editor-error-count" data-editor-error-count hidden />
         </button>
         <button type="button" title="Limpar ficheiro actual" aria-label="Limpar ficheiro" onClick={() => clickLegacyControl("clearBtn")}>
-          <span aria-hidden="true">⌫</span> <span>Limpar</span>
+          <Icon name="trash" size={15} /> <span>Limpar</span>
         </button>
         <span className="shortcut">Ctrl + Shift + S para guardar • Ctrl + Enter para executar • Esc para sair da tela cheia</span>
       </div>

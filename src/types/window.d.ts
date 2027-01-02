@@ -35,6 +35,10 @@ declare global {
     createProject(): void;
     selectManualLanguage(id: string): void;
     selectShortcutManual(): void;
+    getLearningProgress(): Record<string, unknown>;
+    saveLearningProgress(trackId: string, progress: unknown): boolean;
+    useLearningExample(code: string, language: string): void;
+    setLearningAIContext(context: unknown): boolean;
   }
 
   interface LuzaEditorFileSummary {

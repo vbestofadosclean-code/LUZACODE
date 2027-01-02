@@ -20,7 +20,7 @@ for (const id of ["editorReactIsland", "editorFileTreeReactIsland", "editorFileT
   assert.ok(html.includes('id="' + id + '"'), "Ponto do Editor em falta: " + id);
 }
 assert.match(html, /id="editorLegacyControls" hidden/);
-for (const id of ["projectName", "language", "saveBtn", "runBtn", "buildBtn", "stopRuntimeBtn", "repoEditorCommitBtn", "lineNumbers", "fullscreenBtn", "fontMinus", "fontPlus", "formatBtn", "editorSearchBtn", "clearBtn"]) {
+for (const id of ["projectName", "language", "saveBtn", "runBtn", "buildBtn", "stopRuntimeBtn", "repoEditorCommitBtn", "lineNumbers", "fullscreenBtn", "fontMinus", "fontPlus", "formatBtn", "clearBtn"]) {
   assert.ok(html.includes('id="' + id + '"'), "Controlo legado necessário ao motor em falta: " + id);
 }
 for (const id of ["fileTree", "fileTreeLegacy", "fileTabs", "fileTabsLegacy", "codeEditor", "codePanel", "preview", "console", "activeFilePath", "newFileBtn", "newFolderBtn", "importFilesBtn"]) {
@@ -36,7 +36,7 @@ assert.match(main, /EditorFileTabs/);
 assert.match(main, /mountIsland\("editorReactIsland", <EditorHeaderToolbar \/>\)/);
 assert.match(main, /mountIsland\("editorFileTreeReactIsland", <EditorFileTree \/>\)/);
 assert.match(main, /mountIsland\("editorFileTabsReactIsland", <EditorFileTabs \/>\)/);
-for (const token of ["projectName", "language", "saveBtn", "runBtn", "buildBtn", "stopRuntimeBtn", "repoEditorCommitBtn", "lineNumbers", "fullscreenBtn", "fontMinus", "fontPlus", "formatBtn", "editorSearchBtn", "clearBtn"]) {
+for (const token of ["projectName", "language", "saveBtn", "runBtn", "buildBtn", "stopRuntimeBtn", "repoEditorCommitBtn", "lineNumbers", "fullscreenBtn", "fontMinus", "fontPlus", "formatBtn", "clearBtn"]) {
   assert.ok(editor.includes('"' + token + '"'), "A interface React deve continuar a encaminhar a acção para " + token + ".");
 }
 for (const selector of ["data-node-type=\"folder\"", "data-node-type=\"file\"", "data-node-action=\"rename\"", "data-node-action=\"delete\"", "data-node-action=\"duplicate\"", "data-node-action=\"import\"", "data-drop-target=\"folder\"", "data-tab-id="]) {
@@ -48,6 +48,8 @@ assert.match(editor, /updateLegacyControl\("projectName"/);
 assert.match(editor, /updateLegacyControl\("language"/);
 assert.match(editor, /clickLegacyControl\("saveBtn"\)/);
 assert.match(editor, /clickLegacyControl\("runBtn"\)/);
+assert.match(editor, /id="editorDiagnosticsToggle"/, "A interface React deve abrir o painel de erros do Editor.");
+assert.match(editor, /luzacode:editor-diagnostics-toggle/, "A área de erros deve estar ligada ao motor de diagnósticos.");
 assert.match(types, /interface LuzaCodeEditorBridge/);
 assert.match(types, /getEditorState\(\): LuzaEditorSnapshot/);
 assert.match(app, /const tree=\$\("#fileTreeLegacy"\)\|\|\$\("#fileTree"\)/);

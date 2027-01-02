@@ -231,16 +231,21 @@
   /* Permissões: configuração independente para IA principal e IA de cada projecto. */
   aiDefaultPermissions=function(){
     return {projectList:true,allProjects:false,readFiles:false,attachments:true,editFiles:false,
-      database:false,deploy:false,commits:false,branches:false,runCode:false};
+      database:false,deploy:false,commits:false,branches:false,runCode:false,
+      createProjects:false,otherProjectsRead:false,otherProjectsReadFiles:false};
   };
   aiGetPermissions=function(scope){
     aiLoadAccountState();
     const defaults=aiDefaultPermissions();
     if(scope==="project"){
       const saved=aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{};
-      return {...defaults,...saved,projectList:false,allProjects:false,runCode:false};
+      return {...defaults,...saved,projectList:false,allProjects:false,runCode:false,
+        otherProjectsRead:!!saved.otherProjectsRead,
+        otherProjectsReadFiles:!!saved.otherProjectsRead&&!!saved.otherProjectsReadFiles,
+        createProjects:false};
     }
     const saved={...defaults,...(aiPermissionStore.global||{})};
+    saved.otherProjectsRead=false;saved.otherProjectsReadFiles=false;
     return saved;
   };
   aiOpenPermissions=function(scope){
@@ -249,14 +254,16 @@
     const label=$id("aiPermissionsScopeLabel"),description=$id("aiPermissionsScopeDescription");
     if(label)label.textContent=scope==="project"?"Projecto · "+(project?.name||"Projecto actual"):"IA principal · Conta";
     if(description)description.textContent=scope==="project"
-      ?"Estas opções só se aplicam ao projecto aberto. A IA não recebe acesso aos outros projectos."
-      :"Estas opções aplicam-se à IA principal. O acesso global começa desligado.";
+      ?"A IA só pode consultar outros projectos em leitura quando activares explicitamente estas permissões."
+      :"Estas opções aplicam-se à IA principal. O acesso a projectos e a leitura do código são permissões independentes.";
     const card=document.querySelector("#aiPermissionsModal .ai-permissions-card");
     if(card)card.dataset.permissionScope=scope;
     const p=aiGetPermissions(scope);
     const values=scope==="project"
-      ?{readFilesProject:p.readFiles,attachmentsProject:p.attachments,editFiles:p.editFiles,databaseProject:p.database,deployProject:p.deploy,commits:p.commits,branches:p.branches}
-      :{allProjects:p.allProjects,projectList:p.projectList,readFiles:p.readFiles,attachments:p.attachments,database:p.database,deploy:p.deploy};
+      ?{readFilesProject:p.readFiles,attachmentsProject:p.attachments,editFiles:p.editFiles,databaseProject:p.database,deployProject:p.deploy,
+        commits:p.commits,branches:p.branches,otherProjectsRead:p.otherProjectsRead,otherProjectsReadFiles:p.otherProjectsReadFiles}
+      :{allProjects:p.allProjects,projectList:p.projectList,readFiles:p.readFiles,attachments:p.attachments,
+        database:p.database,deploy:p.deploy,createProjects:p.createProjects};
     Object.entries(values).forEach(([key,value])=>{
       const node=$id("aiPermission"+key.charAt(0).toUpperCase()+key.slice(1));
       if(node)node.checked=!!value;
@@ -264,6 +271,10 @@
     const db=$id("aiPermissionDatabase"),deploy=$id("aiPermissionDeploy");
     if(db)db.disabled=scope!=="global";
     if(deploy)deploy.disabled=scope!=="global";
+    const crossFiles=$id("aiPermissionOtherProjectsReadFiles");
+    if(crossFiles)crossFiles.disabled=scope!=="project"||!p.otherProjectsRead;
+    const createProjects=$id("aiPermissionCreateProjects");
+    if(createProjects)createProjects.disabled=scope!=="global";
     const modal=$id("aiPermissionsModal");if(modal)modal.hidden=false;
   };
   aiSavePermissions=function(reset){
@@ -281,7 +292,9 @@
         deploy:!!$id("aiPermissionDeployProject")?.checked,
         commits:!!$id("aiPermissionCommits")?.checked,
         branches:!!$id("aiPermissionBranches")?.checked,
-        runCode:false
+        otherProjectsRead:!!$id("aiPermissionOtherProjectsRead")?.checked,
+        otherProjectsReadFiles:!!$id("aiPermissionOtherProjectsRead")?.checked&&!!$id("aiPermissionOtherProjectsReadFiles")?.checked,
+        createProjects:false,runCode:false
       };
     }else{
       if(reset)aiPermissionStore.global=null;
@@ -292,9 +305,11 @@
           projectList:!!$id("aiPermissionProjectList")?.checked,
           readFiles:!!$id("aiPermissionReadFiles")?.checked,
           attachments:!!$id("aiPermissionAttachments")?.checked,
+          createProjects:!!$id("aiPermissionCreateProjects")?.checked,
           editFiles:false,database:!!$id("aiPermissionDatabase")?.checked,
           deploy:!!$id("aiPermissionDeploy")?.checked,
-          commits:false,branches:false,runCode:false
+          commits:false,branches:false,runCode:false,
+          otherProjectsRead:false,otherProjectsReadFiles:false
         };
       }
     }
@@ -303,6 +318,10 @@
     aiRenderScope(scope);
     toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
   };
+  $id("aiPermissionOtherProjectsRead")?.addEventListener("change",event=>{
+    const files=$id("aiPermissionOtherProjectsReadFiles");
+    if(files){files.disabled=!event.target.checked;if(!event.target.checked)files.checked=false;}
+  });
   /* Plugins globais: ligação validada à conta do utilizador, sem selector de projecto. */
   const PLUGIN_FIELDS={
     supabase:[{name:"accessToken",label:"Personal Access Token",type:"password",required:true,help:"Token da Management API. Use o menor conjunto de permissões necessário."}],
@@ -396,15 +415,22 @@
       button.disabled=false;button.textContent="Tentar novamente";
     }
   }
+  function aiUpdatePluginSummary(databaseCount,deployCount){
+    const database=$id("aiPluginDatabaseConnected"),deploy=$id("aiPluginDeployConnected"),total=$id("aiPluginTotalConnected");
+    if(database)database.textContent=databaseCount===null?"—":databaseCount+" / "+DB_SERVICES.length;
+    if(deploy)deploy.textContent=deployCount===null?"—":deployCount+" / "+DEPLOY_SERVICES.length;
+    if(total)total.textContent=databaseCount===null||deployCount===null?"—":String(databaseCount+deployCount);
+  }
   function renderProviderCards(kind){
     const services=kind==="database"?DB_SERVICES:DEPLOY_SERVICES;
     const target=$id(kind==="database"?"aiPluginDatabaseGrid":"aiPluginDeployGrid");
     if(!target)return;
     target.innerHTML=services.map(service=>
       '<article class="ai-plugin-provider-card" data-plugin-card="'+service.kind+'" data-provider="'+service.id+'">'+
-        '<div class="ai-plugin-provider-top"><span class="ai-plugin-provider-mark">'+escapeHtml(service.mark)+'</span><span class="ai-plugin-provider-state" data-plugin-state="'+service.id+'">A verificar</span></div>'+
-        '<strong>'+escapeHtml(service.name)+'</strong><p>'+escapeHtml(service.description)+'</p>'+
-        '<div class="ai-plugin-provider-actions"><button type="button" class="secondary" data-ai-plugin-connect="'+service.kind+'" data-provider="'+service.id+'" disabled>Conectar</button>'+
+        '<div class="ai-plugin-provider-top"><span class="ai-plugin-provider-mark">'+escapeHtml(service.mark)+'</span><span class="ai-plugin-provider-state" data-plugin-state="'+service.id+'" data-status="checking">A verificar</span></div>'+
+        '<div class="ai-plugin-provider-copy"><span class="ai-plugin-provider-category">'+(kind==="database"?"BASE DE DADOS":"DEPLOY")+'</span><strong>'+escapeHtml(service.name)+'</strong></div>'+
+        '<p>'+escapeHtml(service.description)+'</p>'+
+        '<div class="ai-plugin-provider-actions"><button type="button" class="secondary ai-plugin-connect-action" data-ai-plugin-connect="'+service.kind+'" data-provider="'+service.id+'" disabled>Conectar</button>'+
         '<button type="button" class="secondary ai-plugin-disconnect" data-ai-plugin-disconnect="'+service.id+'" hidden>Desligar</button></div>'+
       '</article>'
     ).join("");
@@ -412,7 +438,8 @@
   aiRenderPlugins=function(){
     renderProviderCards("database");renderProviderCards("deploy");
     const status=$id("aiPluginsStatus");
-    if(status)status.textContent="A consultar as ligações globais da conta…";
+    aiUpdatePluginSummary(null,null);
+    if(status)status.textContent="A verificar a disponibilidade do serviço seguro…";
     void aiCheckPluginService();
   };
   async function aiCheckPluginService(){
@@ -424,14 +451,16 @@
       const health=await response.json().catch(()=>({}));
       if(!response.ok||health.connectionsEnabled!==true){
         if(status)status.textContent="O serviço seguro de ligações ainda não está activo neste preview. Por segurança, os campos de credenciais permanecem bloqueados até a cifragem no servidor estar configurada.";
-        document.querySelectorAll("[data-plugin-state]").forEach(state=>state.textContent="Configuração pendente");
+        document.querySelectorAll("[data-plugin-state]").forEach(state=>{state.textContent="Configuração pendente";state.dataset.status="unavailable";});
+        aiUpdatePluginSummary(null,null);
         return;
       }
       buttons.forEach(button=>button.disabled=false);
       await aiRefreshPluginStatuses();
     }catch(_){
       if(status)status.textContent="O serviço seguro de ligações ainda não está disponível neste preview. Nenhuma credencial será solicitada enquanto a ligação segura não estiver pronta.";
-      document.querySelectorAll("[data-plugin-state]").forEach(state=>state.textContent="Serviço indisponível");
+      document.querySelectorAll("[data-plugin-state]").forEach(state=>{state.textContent="Serviço indisponível";state.dataset.status="unavailable";});
+      aiUpdatePluginSummary(null,null);
     }
   }
   async function aiRefreshPluginStatuses(){
@@ -450,15 +479,20 @@
         const disconnect=document.querySelector('[data-ai-plugin-disconnect="'+service.id+'"]');
         if(state){
           state.textContent=item?.status==="connected"?"Ligado à conta":"Não ligado";
+          state.dataset.status=item?.status==="connected"?"connected":"disconnected";
           state.classList.toggle("is-connected",item?.status==="connected");
         }
         if(button)button.textContent=item?.status==="connected"?"Gerir ligação":"Conectar";
         if(disconnect)disconnect.hidden=item?.status!=="connected";
       });
+      const databaseCount=DB_SERVICES.filter(service=>connected.get(service.id)?.status==="connected").length;
+      const deployCount=DEPLOY_SERVICES.filter(service=>connected.get(service.id)?.status==="connected").length;
+      aiUpdatePluginSummary(databaseCount,deployCount);
       if(status)status.textContent="As ligações são globais da conta e podem ser reutilizadas entre projectos. A IA só pode executar as operações que já estejam activadas e autorizadas.";
     }catch(error){
       if(status)status.textContent=safeError(error,"Não foi possível consultar as ligações.");
-      document.querySelectorAll("[data-plugin-state]").forEach(state=>state.textContent="Estado indisponível");
+      document.querySelectorAll("[data-plugin-state]").forEach(state=>{state.textContent="Estado indisponível";state.dataset.status="unavailable";});
+      aiUpdatePluginSummary(null,null);
     }
   }
   async function aiDisconnectPlugin(provider){
@@ -486,7 +520,7 @@
     const disconnect=event.target.closest("[data-ai-plugin-disconnect]");
     if(disconnect)void aiDisconnectPlugin(disconnect.dataset.aiPluginDisconnect);
   });
-  /* Mensagens: cartões de confirmação para deploy, branches e commits. */
+  /* Mensagens: cartões visuais de operações, estado e confirmação explícita. */
   aiRenderMessageContent=function(message,scope){
     const text=String(message?.content||""),blocks=[],re=/\x60{3}([^\n\x60]*)\n([\s\S]*?)\x60{3}/g;
     let html="",last=0,match;
@@ -502,22 +536,59 @@
     html+=aiFormatText(text.slice(last));
     if(Array.isArray(message.attachments)&&message.attachments.length)html+='<div class="ai-message-attachments">'+message.attachments.map(item=>'<span>'+luzaIcon("paperclip",14)+' '+escapeHtml(item.name||"Anexo")+'</span>').join("")+'</div>';
     if(Array.isArray(message.pluginActions)&&message.pluginActions.length){
-      html+='<div class="ai-plugin-actions">'+message.pluginActions.map(action=>{
-        const done=action.status==="completed",failed=action.status==="failed";
-        const label=providerLabel(action.provider);
-        let icon="cloud-upload",title=label+" · "+(action.projectName||"Projecto"),actionLabel="",details="",attribute="";
-        if(action.type==="create_branch"){icon="git-branch";title="Nova branch · "+(action.projectName||"Projecto");actionLabel="Confirmar criação da branch";details="Será criada a branch "+escapeHtml(action.branchName||"nova-branch")+" neste projecto.";attribute="data-ai-confirm-action";}
-        else if(action.type==="create_commit"){icon="git-commit";title="Novo commit · "+(action.projectName||"Projecto");actionLabel="Confirmar commit";details="Mensagem: "+escapeHtml(action.message||"Actualizar código");attribute="data-ai-confirm-action";}
-        else {title=label+" · "+(action.projectName||"Projecto");actionLabel="Confirmar pré-visualização";details="A publicação será feita apenas em pré-visualização. O serviço Render não é executado pela IA.";attribute="data-ai-execute-plugin";}
-        const state=done?"Concluído":failed?"Falhou":"A aguardar confirmação";
-        const url=/^https?:\/\//i.test(String(action.url||""))?String(action.url):"";
-        let result=done?(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Abrir resultado</a>':"A acção foi concluída."):failed?escapeHtml(action.error||"Verifique as permissões e tente novamente."):details;
-        const button=done||failed?"":'<button type="button" '+attribute+'="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||"")+'" data-ai-scope="'+scope+'">'+actionLabel+'</button>';
-        return '<article class="ai-plugin-action '+(done?"is-complete":failed?"is-error":"")+'"><div class="ai-plugin-action-head">'+luzaIcon(icon,18)+'<div><strong>'+escapeHtml(title)+'</strong><small>'+state+'</small></div></div><p>'+result+'</p>'+button+'</article>';
-      }).join("")+'</div>';
+      const cards=message.pluginActions.map(action=>{
+        const done=action.status==="completed",failed=action.status==="failed",type=String(action.type||"");
+        let icon="cloud-upload",title="",label="",details="",attribute="",result="",typeLabel="",notice="";
+        if(type==="create_project"&&scope==="global"){
+          icon="folder-plus";title="Novo projecto · "+String(action.projectName||"Projecto");
+          typeLabel="Criação assistida de projecto";
+          label="Rever no assistente de criação";
+          details="A IA preparou o nome e a descrição. Escolhe o tipo e o modelo e confirma a criação no assistente.";
+          notice="Nada será criado nesta conversa. O assistente abre para reveres os dados e confirmares a criação.";
+          attribute="data-ai-create-project";
+        }else if(type==="create_branch"&&scope==="project"){
+          icon="git-branch";title="Nova branch · "+String(action.projectName||"Projecto");
+          typeLabel="Alteração ao repositório";
+          label="Confirmar criação da branch";
+          details="Será criada a branch "+String(action.branchName||"nova-branch")+" neste projecto.";
+          notice="Esta operação altera o repositório do projecto actual e só será executada depois da tua confirmação.";
+          attribute="data-ai-confirm-action";
+        }else if(type==="create_commit"&&scope==="project"){
+          icon="git-commit";title="Novo commit · "+String(action.projectName||"Projecto");
+          typeLabel="Gravação no repositório";
+          label="Confirmar commit";
+          details="Mensagem: "+String(action.message||"Actualizar código");
+          notice="Um commit grava uma nova versão no repositório. Confirma a mensagem antes de continuar.";
+          attribute="data-ai-confirm-action";
+        }else if(type==="deploy_preview"){
+          icon="cloud-upload";title=providerLabel(action.provider)+" · "+String(action.projectName||"Projecto");
+          typeLabel="Publicação de pré-visualização";
+          label="Confirmar pré-visualização";
+          details="A publicação será feita apenas em pré-visualização.";
+          notice="Apenas o ambiente PREVIEW será usado. A versão de produção não será alterada.";
+          attribute="data-ai-execute-plugin";
+        }else return "";
+        const state=done?"Concluída":failed?"Falhou":"A aguardar confirmação";
+        const statusClass=done?"is-complete":failed?"is-error":"is-pending";
+        const statusIcon=done?"check-circle":failed?"alert-circle":"clock";
+        const safeUrl=/^https?:\/\//i.test(String(action.url||""))?String(action.url):"";
+        if(done)result=type==="create_project"?"Projecto criado e adicionado à tua conta.":(safeUrl?'<a href="'+escapeHtml(safeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir resultado</a>':"A operação foi concluída.");
+        else if(failed)result=escapeHtml(action.error||"Verifica as permissões e tenta novamente.");
+        else result=escapeHtml(details);
+        const button=done||failed?"":'<button type="button" class="ai-action-confirm" '+attribute+'="'+escapeHtml(action.id)+'" data-ai-message-id="'+escapeHtml(message.id||"")+'" data-ai-scope="'+scope+'" aria-label="'+escapeHtml(label)+'">'+escapeHtml(label)+'</button>';
+        return '<article class="ai-plugin-action ai-action-card '+statusClass+'" data-ai-action-type="'+escapeHtml(type)+'" aria-live="polite">'+
+          '<div class="ai-action-card-head"><span class="ai-action-icon">'+luzaIcon(icon,19)+'</span>'+
+          '<div class="ai-action-card-title"><span class="ai-action-type-label">'+escapeHtml(typeLabel)+'</span><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(scope==="project"?"Projecto actual":"IA principal")+'</small></div>'+
+          '<span class="ai-action-status">'+luzaIcon(statusIcon,13)+' '+escapeHtml(state)+'</span></div>'+
+          '<div class="ai-action-card-body"><p>'+result+'</p>'+
+          (done||failed?"":'<div class="ai-action-notice">'+luzaIcon("shield-alert",15)+'<span>'+escapeHtml(notice)+'</span></div>')+
+          button+'</div></article>';
+      }).filter(Boolean);
+      if(cards.length)html+='<div class="ai-plugin-actions ai-operation-list" aria-label="Operações propostas">'+cards.join("")+'</div>';
     }
     return html;
   };
+
 
   async function aiEnsureProjectRepository(project){
     const repo=projectRepositoryByProject(project.id);
@@ -534,6 +605,22 @@
     if(!activeRepositoryDetail)throw new Error("Não foi possível carregar o repositório do projecto.");
     return repo;
   }
+  let aiPendingProjectCreation=null;
+  function aiStartProjectCreationFromAI(messageId,actionId,scope){
+    if(scope!=="global"){toast("Só a IA principal pode propor a criação de um projecto.");return;}
+    if(!aiGetPermissions("global").createProjects){toast("Activa a permissão para criar projectos nas permissões da IA principal.");return;}
+    const conversation=aiCurrentConversation("global");
+    const message=conversation.messages.find(item=>String(item.id)===String(messageId));
+    const action=message?.pluginActions?.find(item=>String(item.id)===String(actionId));
+    if(!action||action.type!=="create_project"||action.status==="completed")return;
+    if(!confirm("Abrir o assistente de criação com os dados sugeridos pela IA? Ainda poderás rever tudo antes de criar."))return;
+    if(!openProjectWizard())return;
+    projectWizardState.name=String(action.projectName||"Meu projecto").slice(0,80);
+    projectWizardState.description=String(action.description||"").slice(0,500);
+    projectWizardState.aiActionId=String(action.id);
+    renderProjectWizardStep();
+    aiPendingProjectCreation={conversationId:String(conversation.id),messageId:String(messageId),actionId:String(actionId)};
+  }
   async function aiExecutePluginActionPhase8(messageId,actionId,scope){
     const projectScope=scope==="project";
     const permissions=aiGetPermissions(scope);
@@ -541,6 +628,7 @@
     const message=conversation.messages.find(item=>String(item.id)===String(messageId));
     const action=message?.pluginActions?.find(item=>String(item.id)===String(actionId));
     if(!action||action.status==="completed")return;
+    if(action.type==="create_project"){aiStartProjectCreationFromAI(messageId,actionId,scope);return;}
     const project=projects.find(item=>String(item.id)===String(action.projectId));
     if(!project){toast("O projecto desta acção já não está disponível.");return;}
     if(projectScope&&String(project.id)!==String(activeProjectWorkspaceId)){toast("A IA deste projecto só pode agir no projecto aberto.");return;}
@@ -551,7 +639,9 @@
       try{
         const ok=await repoCreateBranch(String(action.branchName||""));
         if(ok===false)throw new Error("A branch não foi criada.");
-        action.status="completed";action.updatedAt=new Date().toISOString();toast("Branch criada.");
+        action.status="completed";action.updatedAt=new Date().toISOString();
+        void window.luzaRecordAIActivity?.("project",project.id,"repository.branch.create","Branch "+String(action.branchName||"")+" criada.",{branchName:String(action.branchName||"")});
+        toast("Branch criada.");
       }catch(error){action.status="failed";action.error=safeError(error,"Não foi possível criar a branch.");toast(action.error);}
       aiSaveState();aiRenderScope(scope);return;
     }
@@ -562,7 +652,9 @@
       try{
         const ok=await repoCreateCommit(String(action.message||"Actualizar código"));
         if(ok===false)throw new Error("O commit não foi criado.");
-        action.status="completed";action.updatedAt=new Date().toISOString();toast("Commit criado.");
+        action.status="completed";action.updatedAt=new Date().toISOString();
+        void window.luzaRecordAIActivity?.("project",project.id,"repository.commit.create","Commit criado: "+String(action.message||"").slice(0,160),{message:String(action.message||"").slice(0,160)});
+        toast("Commit criado.");
       }catch(error){action.status="failed";action.error=safeError(error,"Não foi possível criar o commit.");toast(action.error);}
       aiSaveState();aiRenderScope(scope);return;
     }
@@ -599,6 +691,25 @@
     if(deploy){event.preventDefault();event.stopImmediatePropagation();void aiExecutePluginActionPhase8(deploy.dataset.aiMessageId,deploy.dataset.aiExecutePlugin,deploy.dataset.aiScope||"global");return;}
   },true);
   aiExecutePluginAction=aiExecutePluginActionPhase8;
+  document.addEventListener("click",event=>{
+    const create=event.target.closest("[data-ai-create-project]");
+    if(create){event.preventDefault();event.stopImmediatePropagation();
+      aiStartProjectCreationFromAI(create.dataset.aiMessageId,create.dataset.aiCreateProject,create.dataset.aiScope||"global");}
+  },true);
+  document.addEventListener("luzacode:project-created",event=>{
+    const pending=aiPendingProjectCreation;
+    if(!pending||String(event.detail?.aiActionId||"")!==pending.actionId)return;
+    const chat=aiConversations.find(item=>String(item.id)===pending.conversationId&&item.scopeKey==="global");
+    const message=chat?.messages?.find(item=>String(item.id)===pending.messageId);
+    const action=message?.pluginActions?.find(item=>String(item.id)===pending.actionId&&item.type==="create_project");
+    if(!action)return;
+    action.status="completed";action.projectId=String(event.detail?.projectId||"");
+    action.projectName=String(event.detail?.name||action.projectName||"Projecto");
+    action.updatedAt=new Date().toISOString();aiPendingProjectCreation=null;
+    aiSaveState();aiRenderScope("global");
+    void window.luzaRecordAIActivity?.("global","", "project.create",
+      "Projecto "+action.projectName+" criado com assistência da IA.",{projectName:action.projectName,projectId:action.projectId});
+  });
 
   /* Estado da área de Plugins actualiza-se sempre que for reaberta. */
   const oldScopeOpen=aiOpenScope;
