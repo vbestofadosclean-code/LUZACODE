@@ -16,10 +16,12 @@ function extract(source,start,end){
 // Server permission normalization, including fail-closed defaults.
 const normalize=vm.runInNewContext(extract(worker,"function normalizeStoredAIPermissions(","async function supabaseRestRows(")+"\nnormalizeStoredAIPermissions");
 const defaults=normalize({},"global");
-assert.equal(defaults.createProjects,false);
+assert.equal(defaults.createProjects,true);
 assert.equal(normalize({createProjects:true},"global").createProjects,true);
 assert.equal(normalize({"projects.create":true},"global").createProjects,true);
 assert.equal(normalize({createProjects:true},"project").createProjects,false);
+assert.equal(normalize({createProjects:false},"global").createProjects,true);
+assert.equal(normalize({},"project").createProjects,false);
 assert.equal(defaults.allProjects,false);
 assert.equal(defaults.readFiles,false);
 assert.equal(normalize({createProjects:true},"project").createProjects,false);
@@ -35,13 +37,15 @@ const clientPermissions=vm.runInNewContext(
   extract(app,"function aiGetPermissions(","function aiEnsureConversation(")+"\naiGetPermissions",
   {
     aiLoadAccountState:()=>true,
-    aiDefaultPermissions:()=>({projectList:false,allProjects:false,readFiles:false,attachments:false}),
+    aiDefaultPermissions:()=>({projectList:false,allProjects:false,readFiles:false,attachments:false,createProjects:false}),
     aiPermissionStore:{global:{allProjects:true,readFiles:false}},
     activeProjectWorkspaceId:"project-current"
   }
 );
 const allProjectClient=clientPermissions("global");
 assert.equal(allProjectClient.projectList,true);
+assert.equal(allProjectClient.createProjects,true,"A criação de projectos deve estar sempre activa na IA principal.");
+assert.equal(clientPermissions("project").createProjects,false,"A IA de projecto não deve receber a capacidade de criar novos projectos.");
 assert.equal(allProjectClient.readFiles,false,
   "A permissão para ver todos os projectos não pode activar automaticamente a leitura do código.");
 
