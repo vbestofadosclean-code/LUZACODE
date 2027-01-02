@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read=path=>readFile(path,"utf8");
-const [component,css,app,html,phase8,pkg]=await Promise.all([
+const [component,css,app,html,phase8,pkg,worker]=await Promise.all([
   read("src/features/ai/ai-chat-page.tsx"),
   read("src/features/ai/ai-chat.css"),
   read("app.js"),
   read("index.html"),
   read("fase8.js"),
-  read("package.json")
+  read("package.json"),
+  read("workers/ai-api.js")
 ]);
 
 // The shared control centre is present in all three independent AI experiences.
