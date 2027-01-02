@@ -8,6 +8,7 @@ const aiCss=read("../src/features/ai/ai-chat.css"),html=read("../index.html");
 function extract(source,start,end){const i=source.indexOf(start),j=i<0?-1:source.indexOf(end,i+start.length);assert.ok(i>=0&&j>i,"Bloco não encontrado: "+start);return source.slice(i,j);}
 const toolsFactory=vm.runInNewContext(extract(worker,"function aiPluginTools(scope,permissions){","async function readProjectIntegrations(")+"\naiPluginTools",{PLUGIN_PREVIEW_PROVIDERS:["cloudflare","netlify","vercel"]});
 assert.ok(toolsFactory("global",{createProjects:true}).some(x=>x.function.name==="prepare_project_build"));
+assert.ok(toolsFactory("global",{createProjects:false}).some(x=>x.function.name==="prepare_project_build"),"A IA principal deve manter a ferramenta de criação mesmo se o registo antigo disser false.");
 assert.equal(toolsFactory("project",{createProjects:true}).some(x=>x.function.name==="prepare_project_build"),false);
 assert.ok(toolsFactory("project",{readFiles:true,editFiles:true}).some(x=>x.function.name==="request_project_file_changes"));
 assert.equal(toolsFactory("project",{readFiles:true,editFiles:false}).some(x=>x.function.name==="request_project_file_changes"),false);
@@ -29,7 +30,11 @@ const built=await execute({function:{name:"prepare_project_build",arguments:JSON
 assert.equal(built.ok,true);assert.equal(built.pendingConfirmation,true);assert.equal(pending[0].type,"create_project");assert.equal(pending[0].files.length,3);assert.equal(pending[0].runtimeReady,true);
 const noCreate=await execute({function:{name:"prepare_project_build",arguments:JSON.stringify({projectName:"Sem autorização",description:"",projectType:"website",framework:"HTML + CSS + JavaScript",entryFile:"index.html",files:[files[0]]})}},
  {scope:"global",permissions:{createProjects:false},pendingActions:[],projects:[]});
-assert.equal(noCreate.ok,false);
+assert.equal(noCreate.ok,true,"A IA principal deve poder preparar propostas mesmo com createProjects=false em registos antigos.");
+assert.equal(noCreate.pendingConfirmation,true);
+const projectScopeCreate=await execute({function:{name:"prepare_project_build",arguments:JSON.stringify({projectName:"Fora do âmbito",description:"",projectType:"website",framework:"HTML + CSS + JavaScript",entryFile:"index.html",files:[files[0]]})}},
+ {scope:"project",permissions:{createProjects:true},pendingActions:[],projects:[]});
+assert.equal(projectScopeCreate.ok,false,"A IA de projecto não pode criar projectos novos.");
 const unsafe=await execute({function:{name:"prepare_project_build",arguments:JSON.stringify({projectName:"Inseguro",description:"",projectType:"website",framework:"HTML + CSS + JavaScript",entryFile:"../index.html",files:[{path:"../index.html",content:"x"}]})}},
  {scope:"global",permissions:{createProjects:true},pendingActions:[],projects:[]});
 assert.equal(unsafe.ok,false);
