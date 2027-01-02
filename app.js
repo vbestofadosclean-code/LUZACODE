@@ -9162,18 +9162,36 @@ async function aiCloudSavePermission(uid,scope,projectId,permissions){
   const found=await query.order("updated_at",{ascending:false}).limit(1).maybeSingle();
   if(found.error)throw found.error;
   const updatedAt=new Date().toISOString();
+  let saved=null;
   if(found.data?.id){
     const update=await supabaseClient.from("ai_permission_settings")
       .update({permissions:permissions,updated_at:updatedAt})
-      .eq("id",found.data.id).eq("owner_id",uid).select("id").maybeSingle();
+      .eq("id",found.data.id).eq("owner_id",uid)
+      .select("id,permissions,updated_at").maybeSingle();
     if(update.error)throw update.error;
+    saved=update.data;
+    // PostgREST pode devolver data=null sem erro quando RLS não permite actualizar a linha.
+    // Não tratar uma resposta vazia como se a permissão tivesse sido gravada.
+    if(!saved?.id)throw new Error("O Supabase não confirmou a actualização das permissões. Verifica as políticas RLS de ai_permission_settings.");
   }else{
     const insert=await supabaseClient.from("ai_permission_settings")
       .insert({owner_id:uid,scope:scope,project_id:projectId||null,permissions:permissions,updated_at:updatedAt})
-      .select("id").single();
+      .select("id,permissions,updated_at").single();
     if(insert.error)throw insert.error;
+    saved=insert.data;
+    if(!saved?.id)throw new Error("O Supabase não confirmou a criação do registo de permissões.");
   }
-  aiCloudSetPermission(scope,projectId,permissions,updatedAt);
+  const stored=saved.permissions&&typeof saved.permissions==="object"&&!Array.isArray(saved.permissions)?saved.permissions:{};
+  const mismatch=Object.entries(permissions||{}).some(([key,value])=>stored[key]!==value);
+  if(mismatch)throw new Error("O servidor recebeu as permissões, mas a leitura de confirmação não corresponde aos valores seleccionados.");
+  if(!aiCloudSessionIsCurrent(uid))return false;
+  const savedAt=saved.updated_at||updatedAt;
+  aiCloudSetPermission(scope,projectId,stored,savedAt);
+  const row={id:saved.id,owner_id:uid,scope:scope,project_id:projectId||null,permissions:stored,updated_at:savedAt};
+  const rowKey=scope==="project"?"project:"+String(projectId||""):"global";
+  aiCloudPermissionRows=[row,...(Array.isArray(aiCloudPermissionRows)?aiCloudPermissionRows:[]).filter(item=>
+    (item.scope==="project"?"project:"+String(item.project_id||""):"global")!==rowKey
+  )];
   return true;
 }
 async function aiCloudPushPermissions(uid){
@@ -10063,7 +10081,7 @@ $("#aiPermissionAllProjects")?.addEventListener("change",event=>{
 async function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope,updatedAt=new Date().toISOString();
   const modal=$("#aiPermissionsModal"),saveButton=$("[data-ai-save-permissions]");
-  if(saveButton){saveButton.disabled=true;saveButton.textContent="A sincronizar…";}
+  if(saveButton){saveButton.disabled=true;saveButton.textContent="A confirmar no servidor…";}
   if(scope==="project"){
     const id=String(activeProjectWorkspaceId||"");
     if(reset)delete aiPermissionStore.projects[id];
@@ -10086,21 +10104,35 @@ async function aiSavePermissions(reset){
     aiPermissionStore.globalUpdatedAt=updatedAt;
   }
   aiSaveState();
-  // O Worker autoriza operações com base no registo RLS do Supabase, não no estado local.
-  // Sincronizar imediatamente impede que um pedido enviado logo após Guardar leia o valor antigo.
+  // A autorização tem de ser gravada directamente, sem depender da sincronização das conversas.
+  // Uma falha em ai_messages/ai_conversations nunca pode impedir a gravação da permissão.
   if(aiCloudSyncTimer){clearTimeout(aiCloudSyncTimer);aiCloudSyncTimer=null;}
   const uid=String(activeAccountId()||"");
-  const synced=await aiFlushCloudState(uid);
+  const projectId=scope==="project"?String(activeProjectWorkspaceId||""):"";
+  let synced=false,syncError="";
+  try{
+    if(!uid)throw new Error("Não existe uma sessão autenticada para guardar as permissões.");
+    if(scope==="project"&&!projectId)throw new Error("Não existe um projecto activo para guardar estas permissões.");
+    // Espera por uma sincronização já em curso para evitar que uma escrita antiga termine depois desta.
+    await aiCloudSyncQueue.catch(()=>false);
+    synced=await aiCloudSavePermission(uid,scope,projectId,aiCloudPermissionPayload(scope,projectId));
+    if(!synced)throw new Error("A sessão mudou antes de a gravação das permissões ser confirmada.");
+    writeAccountJSON(AI_PERMISSION_STORE,aiPermissionStore,uid);
+  }catch(error){
+    syncError=String(error?.message||"erro desconhecido");
+    console.warn("LUZACODE AI: não foi possível confirmar a gravação das permissões.",error);
+  }
   if(saveButton){saveButton.disabled=false;saveButton.textContent="Guardar permissões";}
   if(!synced){
     if(modal)modal.hidden=false;
     aiRenderScope(scope);
-    toast("A permissão ficou guardada neste dispositivo, mas não foi sincronizada com o servidor. A IA ainda não a pode utilizar. Verifica a ligação e volta a guardar.");
+    toast("Não foi possível confirmar as permissões no servidor. A IA continuará a bloquear a criação até a gravação ser concluída. "+syncError.slice(0,150));
     return false;
   }
   if(modal)modal.hidden=true;
   aiRenderScope(scope);
-  toast(reset?"Permissões padrão restauradas e sincronizadas.":"Permissões da IA guardadas e sincronizadas.");
+  aiScheduleCloudSync();
+  toast(reset?"Permissões padrão restauradas e confirmadas no servidor.":"Permissões da IA guardadas e confirmadas no servidor.");
   return true;
 }
 
@@ -10429,7 +10461,7 @@ function aiWireScope(scope){
   $(historySearch)?.addEventListener("input",()=>aiRenderHistory(scope));
 }
 aiWireScope("global");aiWireScope("project");aiWireScope("learning");
-document.addEventListener("luzacode:learning-ai-open",()=>{
+window.addEventListener("luzacode:learning-ai-open",()=>{
   showPage("learning-ai");
   aiOpenScope("learning");
 });

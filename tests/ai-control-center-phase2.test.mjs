@@ -83,8 +83,14 @@ for(const needle of [".ai-action-card",".ai-action-confirm",".ai-action-notice"]
 assert.match(app,/createProjects:"aiPermissionCreateProjects"/);
 assert.match(app,/createProjects:!!\$\("#aiPermissionCreateProjects"\)\?\.checked/);
 assert.match(app,/async function aiSavePermissions\(reset\)/);
-assert.match(app,/await aiFlushCloudState\(uid\)/);
-assert.match(app,/permissão ficou guardada neste dispositivo, mas não foi sincronizada com o servidor/i);
+const savePermissionsStart=app.indexOf("async function aiSavePermissions(reset){");
+const savePermissionsEnd=app.indexOf("\\nfunction ",savePermissionsStart);
+const savePermissions=app.slice(savePermissionsStart,savePermissionsEnd>savePermissionsStart?savePermissionsEnd:savePermissionsStart+5000);
+assert.match(savePermissions,/await aiCloudSyncQueue\\.catch\\(\\(\\)=>false\\)/);
+assert.match(savePermissions,/await aiCloudSavePermission\\(uid,scope,projectId,aiCloudPermissionPayload\\(scope,projectId\\)\\)/);
+assert.doesNotMatch(savePermissions,/aiFlushCloudState/);
+assert.match(app,/if\\(!saved\\?\\.id\\)throw new Error/);
+assert.match(app,/Object\\.entries\\(permissions\\|\\|\\{\\}\\)\\.some/);
 assert.match(app,/createProjects:!!permissions\.createProjects/);
 assert.match(worker,/createProjects:scope==="global"&&has\("projects\.create","createProjects"\)/);
 
