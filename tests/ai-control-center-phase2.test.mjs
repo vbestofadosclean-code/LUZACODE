@@ -96,7 +96,7 @@ assert.ok(savePermissions.includes("await aiCloudSavePermission(uid,scope,projec
 assert.equal(savePermissions.includes("aiFlushCloudState"),false);
 assert.ok(app.includes("if(!saved?.id)throw new Error("));
 assert.ok(app.includes("Object.entries(permissions||{}).some"));
-assert.match(app,/createProjects:true,autoSaveProjects:permissions\\.autoSaveProjects===true,editFiles:false/);
+assert.match(app,/createProjects:true,autoSaveProjects:permissions\.autoSaveProjects===true,editFiles:false/);
 assert.match(worker,/createProjects:scope==="global"/);
 assert.doesNotMatch(worker,/context\.permissions\.createProjects!==true/);
 
