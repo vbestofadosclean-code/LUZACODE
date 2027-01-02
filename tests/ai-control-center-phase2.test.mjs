@@ -81,7 +81,9 @@ for(const needle of [".ai-action-card",".ai-action-confirm",".ai-action-notice"]
 
 // The create-project permission is read by the modal, saved locally and synchronised to Supabase.
 assert.match(app,/createProjects:"aiPermissionCreateProjects"/);
-assert.match(app,/createProjects:!!\$\("#aiPermissionCreateProjects"\)\?\.checked/);
+assert.match(app,/createProjects:true/);
+assert.match(app,/input.checked=key==="createProjects"\?scope==="global":!!perms\[key\];input.disabled=key==="createProjects"\|\|/);
+assert.match(html,/id="aiPermissionCreateProjects"[^>]*checked disabled/);
 assert.match(app,/async function aiSavePermissions\(reset\)/);
 const savePermissionsStart=app.indexOf("async function aiSavePermissions(reset){");
 const savePermissionsEnd=app.indexOf("\nfunction ",savePermissionsStart);
@@ -91,8 +93,9 @@ assert.ok(savePermissions.includes("await aiCloudSavePermission(uid,scope,projec
 assert.equal(savePermissions.includes("aiFlushCloudState"),false);
 assert.ok(app.includes("if(!saved?.id)throw new Error("));
 assert.ok(app.includes("Object.entries(permissions||{}).some"));
-assert.match(app,/createProjects:!!permissions\.createProjects/);
-assert.match(worker,/createProjects:scope==="global"&&has\("projects\.create","createProjects"\)/);
+assert.match(app,/createProjects:true,editFiles:false/);
+assert.match(worker,/createProjects:scope==="global"/);
+assert.doesNotMatch(worker,/context\.permissions\.createProjects!==true/);
 
 // The new regression test is wired into CI.
 assert.ok(pkg.includes("tests/dual-ai-system.test.mjs && node tests/ai-control-center-phase2.test.mjs"));
