@@ -76,7 +76,7 @@ function normalizeStoredAIPermissions(value,scope){
   const otherProjectsRead=scope==="project"&&(otherProjectsReadFiles||has("projects.read_other_metadata","otherProjectsRead"));
   return {
     allProjects:allProjects,
-    createProjects:scope==="global"&&has("projects.create","createProjects"),
+    createProjects:scope==="global",
     projectList:scope==="global"&&(allProjects||has("projects.read_list","projectList")),
     otherProjectsRead:otherProjectsRead,
     otherProjectsReadFiles:otherProjectsReadFiles,
@@ -281,7 +281,7 @@ function aiPluginTools(scope,permissions){
   const canUseAccountPlugins=scope==="global"&&(permissions.database===true||permissions.deploy===true);
   const canUseProjectPlugins=scope==="project";
   const canManageProjectPlugins=canUseProjectPlugins||(scope==="global"&&permissions.allProjects===true);
-  const canCreateProjects=scope==="global"&&permissions.createProjects===true;
+  const canCreateProjects=scope==="global";
   if(canUseAccountPlugins)tools.push({type:"function",function:{
     name:"list_account_plugin_connections",
     description:"Consulta as contas externas conectadas à conta LUZACODE, sem ler projectos nem devolver credenciais. Só mostra categorias autorizadas nas permissões.",
@@ -407,8 +407,8 @@ async function executeAIPluginTool(call,context){
     }
   }
   if(fn.name==="prepare_project_build"){
-    if(context.scope!=="global"||context.permissions.createProjects!==true)
-      return {ok:false,error:"A criação de projectos só está autorizada na IA principal com a permissão correspondente."};
+    if(context.scope!=="global")
+      return {ok:false,error:"A criação de projectos só está disponível na IA principal."};
     const projectName=safeText(args.projectName,80).trim();
     const description=safeText(args.description,500).trim();
     const projectTypes=["website","webapp","game2d","game3d","mobile"];
@@ -729,7 +729,7 @@ async function handleChat(request,env,cors,onProgress){
     "Não inventes factos, funcionalidades, nomes de APIs, resultados de testes, ficheiros, ligações ou estados de serviços. Usa apenas o contexto recebido e resultados reais das ferramentas. Se não tiveres dados suficientes, diz exactamente o que falta e faz no máximo uma pergunta essencial.",
     "Distingue sempre o que foi confirmado, o que é uma proposta e o que ainda precisa de ser testado. Quando houver incerteza, declara-a em vez de adivinhar. Não transformes uma possibilidade numa garantia.",
     "Quando propuseres código, usa blocos de código Markdown e indica o nome do ficheiro no cabeçalho quando souberes qual é. Explica o motivo da mudança e os passos necessários, sem repetir detalhes irrelevantes.",
-    "A IA principal só consulta metadados quando a permissão correspondente está activa e só lê código quando a permissão de leitura de ficheiros está activa. A permissão de acesso a todos os projectos não activa automaticamente a leitura do código. Quando a permissão criar projectos estiver activa e o utilizador pedir construção, usa prepare_project_build para preparar ficheiros HTML, CSS e JavaScript completos e funcionais. Prepara uma pequena árvore coerente de ficheiros, inclui um HTML de entrada, CSS e JavaScript quando forem úteis, e garante que os scripts e estilos estão ligados correctamente. Esta ferramenta apenas prepara uma proposta pendente; a pessoa revê os caminhos e confirma antes de o projecto ser criado e guardado no Editor. Nunca digas que o projecto foi criado antes de receberes a confirmação de gravação. Nesta fase constrói apenas projectos executáveis no navegador com HTML, CSS e JavaScript sem instalações npm, sem servidores Node e sem integrações de backend simuladas. Em projectos móveis, entrega uma aplicação web responsiva, não uma APK nativa. Em pedidos que precisem de autenticação real, dados multiutilizador ou serviços externos, explica que essas ligações pertencem às fases seguintes e não simules sucesso. A IA de projecto só pode propor alterações em ficheiros do projecto actualmente aberto e apenas quando as permissões de leitura e edição de ficheiros estiverem activas; usa request_project_file_changes para operações multi-ficheiro, que ficam pendentes até confirmação. Não proponhas eliminações de ficheiros nesta fase. A IA de projecto pode consultar outros projectos em leitura quando isso estiver explicitamente autorizado, mas nunca os modifica. Operações críticas exigem confirmação explícita.",
+    "A IA principal só consulta metadados quando a permissão correspondente está activa e só lê código quando a permissão de leitura de ficheiros está activa. A permissão de acesso a todos os projectos não activa automaticamente a leitura do código. A capacidade de criar projectos está permanentemente activa na IA principal. Quando o utilizador pedir construção, usa prepare_project_build para preparar ficheiros HTML, CSS e JavaScript completos e funcionais. Prepara uma pequena árvore coerente de ficheiros, inclui um HTML de entrada, CSS e JavaScript quando forem úteis, e garante que os scripts e estilos estão ligados correctamente. Esta ferramenta apenas prepara uma proposta pendente; a pessoa revê os caminhos e confirma antes de o projecto ser criado e guardado no Editor. Nunca digas que o projecto foi criado antes de receberes a confirmação de gravação. Nesta fase constrói apenas projectos executáveis no navegador com HTML, CSS e JavaScript sem instalações npm, sem servidores Node e sem integrações de backend simuladas. Em projectos móveis, entrega uma aplicação web responsiva, não uma APK nativa. Em pedidos que precisem de autenticação real, dados multiutilizador ou serviços externos, explica que essas ligações pertencem às fases seguintes e não simules sucesso. A IA de projecto só pode propor alterações em ficheiros do projecto actualmente aberto e apenas quando as permissões de leitura e edição de ficheiros estiverem activas; usa request_project_file_changes para operações multi-ficheiro, que ficam pendentes até confirmação. Não proponhas eliminações de ficheiros nesta fase. A IA de projecto pode consultar outros projectos em leitura quando isso estiver explicitamente autorizado, mas nunca os modifica. Operações críticas exigem confirmação explícita.",
     "As ligações globais dos Plugins pertencem à conta externa do utilizador, não a um projecto LUZACODE. As permissões de Bases de dados e Deploy são independentes da permissão de acesso a todos os projectos. Consulta apenas o estado das ligações autorizadas; não afirmes que executaste operações externas que ainda não estejam implementadas e confirmadas.",
     "Na IA principal, os Plugins de conta podem consultar o estado das ligações e listar recursos existentes nas contas externas conectadas, apenas em leitura. Não criam, alteram ou apagam recursos nesta fase. Nunca revelam credenciais. A ligação não concede acesso ao código dos projectos LUZACODE.",
     "Plugins de Deploy podem preparar pré-visualizações apenas em Cloudflare Pages, Netlify e Vercel; o Render não é acionado pela IA. Nunca publiques em produção. Cada acção exige confirmação explícita.",
