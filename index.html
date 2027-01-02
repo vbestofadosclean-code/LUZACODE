@@ -8,6 +8,13 @@
 <title>LUZACODE V1</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script>
+  // Se o CDN principal falhar ou não expuser o UMD global, tenta o CDN alternativo.
+  // O document.write mantém a ordem síncrona: o cliente local só arranca depois da biblioteca.
+  if (!window.supabase || typeof window.supabase.createClient !== "function") {
+    document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.121.0"><\\/script>');
+  }
+</script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/lib.es5/browser/index.min.js"></script>
 <script src="supabase-client.js"></script>
 <script src="supabase-data.js"></script>
