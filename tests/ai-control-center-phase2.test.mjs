@@ -78,6 +78,15 @@ for(const needle of [
 for(const needle of [".ai-action-card",".ai-action-confirm",".ai-action-notice"])
  assert.ok(css.includes(needle),"Estilo da operação em falta: "+needle);
 
+// The create-project permission is read by the modal, saved locally and synchronised to Supabase.
+assert.match(app,/createProjects:"aiPermissionCreateProjects"/);
+assert.match(app,/createProjects:!!\$\("#aiPermissionCreateProjects"\)\?\.checked/);
+assert.match(app,/async function aiSavePermissions\(reset\)/);
+assert.match(app,/await aiFlushCloudState\(uid\)/);
+assert.match(app,/permissão ficou guardada neste dispositivo, mas não foi sincronizada com o servidor/i);
+assert.match(app,/createProjects:!!permissions\.createProjects/);
+assert.match(worker,/createProjects:scope==="global"&&has\("projects\.create","createProjects"\)/);
+
 // The new regression test is wired into CI.
 assert.ok(pkg.includes("tests/dual-ai-system.test.mjs && node tests/ai-control-center-phase2.test.mjs"));
 console.log("Fase 2 — centro de controlo, conversas, permissões, Plugins, operações e histórico visual: aprovado.");

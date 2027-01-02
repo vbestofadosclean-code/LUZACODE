@@ -8898,7 +8898,7 @@ const LUZACODE_AI_API="https://luzacode-ai-fase8-preview.vbestofadosclean.worker
 const AI_CHAT_STORE="luzacode_ai_conversations_v1";
 const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
 let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[],learning:[]},aiSending=false,aiPermissionEditingScope="global";
-function aiDefaultPermissions(){return {projectList:true,allProjects:false,readFiles:false,attachments:true,editFiles:false,runCode:false,database:false,deploy:false};}
+function aiDefaultPermissions(){return {projectList:true,allProjects:false,readFiles:false,attachments:true,createProjects:false,editFiles:false,runCode:false,database:false,deploy:false};}
 function aiScopeKey(scope){
   if(scope==="project")return "project:"+String(activeProjectWorkspaceId||"none");
   if(scope==="learning")return "learning";
@@ -10051,8 +10051,8 @@ function aiOpenPermissions(scope){
   $("#aiPermissionsScopeDescription").textContent=scope==="project"?"Estas permissões aplicam-se apenas à IA dentro deste projecto.":"Estas permissões aplicam-se à IA principal e aos projectos escolhidos.";
   const perms=aiGetPermissions(scope);
   $("#aiPermissionsModal .ai-global-only").forEach(row=>{row.hidden=scope==="project";});
-  Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles")||(scope==="global"&&["database","deploy"].includes(key)&&!perms.allProjects);}
+  Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",createProjects:"aiPermissionCreateProjects",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
+    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","createProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles")||(scope==="global"&&["database","deploy"].includes(key)&&!perms.allProjects);}
   });
   $("#aiPermissionsModal").hidden=false;
 }
@@ -10060,12 +10060,14 @@ $("#aiPermissionAllProjects")?.addEventListener("change",event=>{
   const allowed=!!event.target.checked;
   ["aiPermissionDatabase","aiPermissionDeploy"].forEach(id=>{const input=$("#"+id);if(input)input.disabled=!allowed;});
 });
-function aiSavePermissions(reset){
+async function aiSavePermissions(reset){
   const scope=aiPermissionEditingScope,updatedAt=new Date().toISOString();
+  const modal=$("#aiPermissionsModal"),saveButton=$("[data-ai-save-permissions]");
+  if(saveButton){saveButton.disabled=true;saveButton.textContent="A sincronizar…";}
   if(scope==="project"){
     const id=String(activeProjectWorkspaceId||"");
     if(reset)delete aiPermissionStore.projects[id];
-    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,allProjects:false,database:false,deploy:false,runCode:false};
+    else aiPermissionStore.projects[id]={readFiles:!!$("#aiPermissionReadFiles")?.checked,attachments:!!$("#aiPermissionAttachments")?.checked,editFiles:!!$("#aiPermissionEditFiles")?.checked,projectList:false,allProjects:false,database:false,deploy:false,runCode:false,createProjects:false};
     if(!aiPermissionStore.projectUpdatedAt||typeof aiPermissionStore.projectUpdatedAt!=="object")aiPermissionStore.projectUpdatedAt={};
     aiPermissionStore.projectUpdatedAt[id]=updatedAt;
   }else{
@@ -10075,6 +10077,7 @@ function aiSavePermissions(reset){
       allProjects:!!$("#aiPermissionAllProjects")?.checked,
       readFiles:!!$("#aiPermissionReadFiles")?.checked||!!$("#aiPermissionAllProjects")?.checked,
       attachments:!!$("#aiPermissionAttachments")?.checked,
+      createProjects:!!$("#aiPermissionCreateProjects")?.checked,
       editFiles:false,
       database:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDatabase")?.checked,
       deploy:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDeploy")?.checked,
@@ -10082,7 +10085,23 @@ function aiSavePermissions(reset){
     };
     aiPermissionStore.globalUpdatedAt=updatedAt;
   }
-  aiSaveState();$("#aiPermissionsModal").hidden=true;aiRenderScope(scope);toast(reset?"Permissões padrão restauradas.":"Permissões da IA guardadas.");
+  aiSaveState();
+  // O Worker autoriza operações com base no registo RLS do Supabase, não no estado local.
+  // Sincronizar imediatamente impede que um pedido enviado logo após Guardar leia o valor antigo.
+  if(aiCloudSyncTimer){clearTimeout(aiCloudSyncTimer);aiCloudSyncTimer=null;}
+  const uid=String(activeAccountId()||"");
+  const synced=await aiFlushCloudState(uid);
+  if(saveButton){saveButton.disabled=false;saveButton.textContent="Guardar permissões";}
+  if(!synced){
+    if(modal)modal.hidden=false;
+    aiRenderScope(scope);
+    toast("A permissão ficou guardada neste dispositivo, mas não foi sincronizada com o servidor. A IA ainda não a pode utilizar. Verifica a ligação e volta a guardar.");
+    return false;
+  }
+  if(modal)modal.hidden=true;
+  aiRenderScope(scope);
+  toast(reset?"Permissões padrão restauradas e sincronizadas.":"Permissões da IA guardadas e sincronizadas.");
+  return true;
 }
 
 function aiRenderPlugins(){

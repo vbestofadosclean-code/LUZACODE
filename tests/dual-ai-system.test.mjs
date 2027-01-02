@@ -17,6 +17,9 @@ function extract(source,start,end){
 const normalize=vm.runInNewContext(extract(worker,"function normalizeStoredAIPermissions(","async function supabaseRestRows(")+"\nnormalizeStoredAIPermissions");
 const defaults=normalize({},"global");
 assert.equal(defaults.createProjects,false);
+assert.equal(normalize({createProjects:true},"global").createProjects,true);
+assert.equal(normalize({"projects.create":true},"global").createProjects,true);
+assert.equal(normalize({createProjects:true},"project").createProjects,false);
 assert.equal(defaults.allProjects,false);
 assert.equal(defaults.readFiles,false);
 assert.equal(normalize({createProjects:true},"project").createProjects,false);
