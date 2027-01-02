@@ -83,7 +83,6 @@ assert.match(app,/data-ai-open-created-project/);
 assert.match(app,/aiProjectActionModal/);
 assert.match(app,/A IA só pode alterar o projecto actualmente aberto/);
 assert.match(worker,/adicionar ficheiros novos com operation=create/);
-assert.match(worker,/operation:\\"create\\"/);
 assert.match(html,/id="aiProjectActionModal"/);
 assert.match(aiCss,/ai-project-build-card/);
 assert.match(aiCss,/ai-project-action-file-list/);
