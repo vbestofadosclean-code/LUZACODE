@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "luzacode-runtime",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "containers": [
+    {
+      "class_name": "RuntimeSandbox",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "runtime": {
+          "dockerfile": "./Dockerfile"
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RUNTIME_SANDBOX",
+        "class_name": "RuntimeSandbox"
+      }
+    ]
+  },
+  "exports": {
+    "RuntimeSandbox": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "RuntimeQuota": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "vars": {
+    "ALLOWED_APP_ORIGINS": "https://luzacode-preview.pages.dev"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": false
+    }
+  }
+}
