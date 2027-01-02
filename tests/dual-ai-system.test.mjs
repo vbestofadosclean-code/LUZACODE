@@ -38,7 +38,7 @@ const clientPermissions=vm.runInNewContext(
   {
     aiLoadAccountState:()=>true,
     aiDefaultPermissions:()=>({projectList:false,allProjects:false,readFiles:false,attachments:false,createProjects:false}),
-    aiPermissionStore:{global:{allProjects:true,readFiles:false}},
+    aiPermissionStore:{global:{allProjects:true,readFiles:false,createProjects:false},projects:{}},
     activeProjectWorkspaceId:"project-current"
   }
 );
