@@ -8898,7 +8898,7 @@ const LUZACODE_AI_API="https://luzacode-ai-fase8-preview.vbestofadosclean.worker
 const AI_CHAT_STORE="luzacode_ai_conversations_v1";
 const AI_PERMISSION_STORE="luzacode_ai_permissions_v1";
 let aiConversations=[],aiPermissionStore={global:null,projects:{}},aiLoadedAccount="",aiActiveByScope={},aiPending={global:[],project:[],learning:[]},aiSending=false,aiPermissionEditingScope="global";
-function aiDefaultPermissions(){return {projectList:true,allProjects:false,readFiles:false,attachments:true,createProjects:false,editFiles:false,runCode:false,database:false,deploy:false};}
+function aiDefaultPermissions(){return {projectList:true,allProjects:false,readFiles:false,attachments:true,createProjects:true,editFiles:false,runCode:false,database:false,deploy:false};}
 function aiScopeKey(scope){
   if(scope==="project")return "project:"+String(activeProjectWorkspaceId||"none");
   if(scope==="learning")return "learning";
@@ -9029,7 +9029,7 @@ function aiCloudPermissionPayload(scope,projectId){
   return {
     projectList:!!permissions.projectList,allProjects:!!permissions.allProjects,
     readFiles:!!permissions.readFiles,attachments:!!permissions.attachments,
-    createProjects:!!permissions.createProjects,editFiles:false,
+    createProjects:true,editFiles:false,
     database:!!permissions.database,deploy:!!permissions.deploy,
     runCode:false,otherProjectsRead:false,otherProjectsReadFiles:false
   };
@@ -9041,11 +9041,11 @@ function aiCloudReadTimestamp(scope,projectId){
 function aiCloudSetPermission(scope,projectId,permissions,updatedAt){
   const stamp=aiCloudIso(updatedAt);
   if(scope==="project"){
-    aiPermissionStore.projects[String(projectId)]={...(permissions||{})};
+    aiPermissionStore.projects[String(projectId)]={...(permissions||{}),createProjects:false};
     if(!aiPermissionStore.projectUpdatedAt||typeof aiPermissionStore.projectUpdatedAt!=="object")aiPermissionStore.projectUpdatedAt={};
     aiPermissionStore.projectUpdatedAt[String(projectId)]=stamp;
   }else{
-    aiPermissionStore.global={...(permissions||{})};
+    aiPermissionStore.global={...(permissions||{}),createProjects:true};
     aiPermissionStore.globalUpdatedAt=stamp;
   }
 }
@@ -9327,6 +9327,11 @@ async function aiSyncCloudState(options={}){
       const remoteTime=Date.parse(row.updated_at||"")||0;
       if(localTime<=remoteTime)aiCloudSetPermission(scope,projectId,row.permissions||{},row.updated_at);
     }
+    const remoteGlobal=remoteByKey.get("global");
+    if(!remoteGlobal||remoteGlobal.permissions?.createProjects!==true){
+      try{await aiCloudSavePermission(uid,"global","",aiCloudPermissionPayload("global",""));}
+      catch(error){console.warn("LUZACODE AI: não foi possível actualizar a permissão permanente de criação no Supabase.",error);}
+    }
     writeAccountJSON(AI_CHAT_STORE,aiConversations,uid);
     writeAccountJSON(AI_PERMISSION_STORE,aiPermissionStore,uid);
     writeAccountJSON("luzacode_ai_active_v1",aiActiveByScope,uid);
@@ -9350,9 +9355,9 @@ window.addEventListener("online",()=>{aiScheduleCloudSync();});
 
 function aiGetPermissions(scope){
   aiLoadAccountState();const defaults=aiDefaultPermissions();
-  if(scope==="learning")return {...defaults,projectList:false,allProjects:false,readFiles:false,attachments:false,editFiles:false,runCode:false,database:false,deploy:false};
-  if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false,allProjects:false,database:false,deploy:false,runCode:false};
-  const permissions={...defaults,...(aiPermissionStore.global||{})};
+  if(scope==="learning")return {...defaults,projectList:false,allProjects:false,readFiles:false,attachments:false,createProjects:false,editFiles:false,runCode:false,database:false,deploy:false};
+  if(scope==="project")return {...defaults,...(aiPermissionStore.projects[String(activeProjectWorkspaceId||"")]||{}),projectList:false,allProjects:false,createProjects:false,database:false,deploy:false,runCode:false};
+  const permissions={...defaults,...(aiPermissionStore.global||{}),createProjects:true};
   if(permissions.allProjects){permissions.projectList=true;}
   return permissions;
 }
@@ -10070,7 +10075,7 @@ function aiOpenPermissions(scope){
   const perms=aiGetPermissions(scope);
   $("#aiPermissionsModal .ai-global-only").forEach(row=>{row.hidden=scope==="project";});
   Object.entries({projectList:"aiPermissionProjectList",allProjects:"aiPermissionAllProjects",readFiles:"aiPermissionReadFiles",createProjects:"aiPermissionCreateProjects",attachments:"aiPermissionAttachments",editFiles:"aiPermissionEditFiles",runCode:"aiPermissionRunCode",database:"aiPermissionDatabase",deploy:"aiPermissionDeploy"}).forEach(([key,id])=>{
-    const input=$("#"+id);if(input){input.checked=!!perms[key];input.disabled=key==="runCode"||(scope==="project"&&["projectList","allProjects","createProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles")||(scope==="global"&&["database","deploy"].includes(key)&&!perms.allProjects);}
+    const input=$("#"+id);if(input){input.checked=key==="createProjects"?scope==="global":!!perms[key];input.disabled=key==="createProjects"||key==="runCode"||(scope==="project"&&["projectList","allProjects","createProjects","database","deploy"].includes(key))||(scope==="global"&&key==="editFiles")||(scope==="global"&&["database","deploy"].includes(key)&&!perms.allProjects);}
   });
   $("#aiPermissionsModal").hidden=false;
 }
@@ -10095,7 +10100,7 @@ async function aiSavePermissions(reset){
       allProjects:!!$("#aiPermissionAllProjects")?.checked,
       readFiles:!!$("#aiPermissionReadFiles")?.checked||!!$("#aiPermissionAllProjects")?.checked,
       attachments:!!$("#aiPermissionAttachments")?.checked,
-      createProjects:!!$("#aiPermissionCreateProjects")?.checked,
+      createProjects:true,
       editFiles:false,
       database:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDatabase")?.checked,
       deploy:!!$("#aiPermissionAllProjects")?.checked&&!!$("#aiPermissionDeploy")?.checked,
