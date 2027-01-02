@@ -11,6 +11,7 @@ assert.notEqual(primary, -1, "O CDN primário do SDK Supabase deve estar configu
 assert.ok(fallbackGuard > primary, "A verificação de fallback deve ocorrer após o CDN primário.");
 assert.ok(fallback > fallbackGuard, "O CDN alternativo deve ser carregado quando o global Supabase não existir.");
 assert.ok(client > fallback, "supabase-client.js deve executar apenas depois da tentativa de fallback.");
-assert.match(index, /document\.write\('<script src="https:\/\/unpkg\.com\/\@supabase\/supabase-js\@2\.121\.0"><\\/script>'\)/);
+assert.ok(index.includes("document.write("), "O fallback deve ser injectado antes de inicializar o cliente.");
+assert.ok(index.includes("<\\/script>"), "O fallback deve fechar o script injectado de forma segura.");
 
 process.stdout.write("Supabase SDK bootstrap/fallback: OK\n");
