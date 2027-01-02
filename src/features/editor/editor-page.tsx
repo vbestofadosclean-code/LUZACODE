@@ -98,11 +98,23 @@ export function EditorHeaderToolbar(): ReactNode {
   const snapshot = useEditorSnapshot();
   const [projectName, setProjectName] = useState(snapshot.projectName);
   const [language, setLanguage] = useState(snapshot.language);
+  const [aiTestActive, setAiTestActive] = useState(false);
 
   useEffect(() => {
     setProjectName(snapshot.projectName);
     setLanguage(snapshot.language);
   }, [snapshot.projectName, snapshot.language]);
+
+  useEffect(() => {
+    const onTestStarted = () => setAiTestActive(true);
+    const onTestEnded = () => setAiTestActive(false);
+    window.addEventListener("luzacode:ai-project-test-started", onTestStarted);
+    window.addEventListener("luzacode:ai-project-test-ended", onTestEnded);
+    return () => {
+      window.removeEventListener("luzacode:ai-project-test-started", onTestStarted);
+      window.removeEventListener("luzacode:ai-project-test-ended", onTestEnded);
+    };
+  }, []);
 
   return (
     <div className="editor-react-shell">
@@ -113,6 +125,11 @@ export function EditorHeaderToolbar(): ReactNode {
           <p>Edite os ficheiros, execute o código e acompanhe o resultado.</p>
         </div>
         <div className="editor-actions">
+          {aiTestActive && (
+            <button className="secondary" type="button" onClick={() => window.dispatchEvent(new CustomEvent("luzacode:ai-project-test-return"))}>
+              ← Voltar à IA
+            </button>
+          )}
           <input
             className="project-name"
             value={projectName}
